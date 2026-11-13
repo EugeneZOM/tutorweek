@@ -10,33 +10,26 @@ npm install
 npm run dev
 ```
 
-Без Firebase-конфігурації застосунок працює в **локальному режимі**: дані зберігаються лише в цьому браузері.
+Без `.env.local` застосунок працює в **локальному режимі**: дані зберігаються лише в цьому браузері.
 
 ```bash
 npm test        # тести логіки оплат і фінансів
 npm run build   # збірка в dist/
 ```
 
-## Підключення Firebase (синхронізація між пристроями)
+## Firebase
 
-Усе на безкоштовному плані Spark.
+Проєкт: `teacher-space-179ac` (див. `.firebaserc`). Конфіг вебзастосунку — у `.env.local` (не в git; приклад — `.env.example`).
+Firebase CLI встановлено в проєкт, тому команди запускаються через `npx`.
 
-1. [console.firebase.google.com](https://console.firebase.google.com) → **Add project** (Google Analytics не потрібна).
-2. **Build → Authentication → Get started → Sign-in method → Google → Enable**.
-3. **Build → Firestore Database → Create database** → регіон `eur3` або `europe-central2` → *production mode*.
-4. **Project settings → Your apps → Web (`</>`)** → зареєструвати застосунок і скопіювати конфіг.
-5. Скопіювати `.env.example` у `.env.local` і заповнити значення з конфігу.
-6. Встановити CLI і задеплоїти правила доступу та сам застосунок:
+```bash
+npx firebase login                      # один раз на комп’ютері
+npm run build && npx firebase deploy     # опублікувати застосунок і правила доступу
+```
 
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   firebase use --add            # вибрати створений проєкт
-   npm run build && firebase deploy
-   ```
-
-7. Відкривати застосунок за адресою **`https://<project-id>.firebaseapp.com`** — це той самий домен, що й
-   `authDomain`, тому вхід через Google працює і в iOS-застосунку з головного екрана.
+- Застосунок: **https://teacher-space-179ac.firebaseapp.com** (той самий домен, що й `authDomain` — вхід через Google працює і в iOS-застосунку з головного екрана).
+- Вхід: Authentication → Sign-in method → **Google** має бути увімкнений.
+- База Firestore: регіон `nam5`; правила — `firestore.rules` (кожен бачить лише `users/{свій uid}/…`).
 
 ## Встановлення на iPhone
 
