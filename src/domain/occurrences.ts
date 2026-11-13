@@ -1,0 +1,157 @@
+import { addDays, addMinutes, combine, datePart, weekday } from './dates'
+import type { AppData, Break, DateStr, DateTimeStr, EffectiveStatus, Lesson, LessonStatus, Student } from './types'
+
+/** A lesson as shown and billed: either a stored Lesson or a virtual one generated from a schedule. */
+export interface Occurrence {
+  id: string
+  studentId: string
+  scheduleId?: string
+  plannedStart?: DateTimeStr
+  start: DateTimeStr
+  end: DateTimeStr
+  duration: number
+  status: LessonStatus
+  /** Status after applying breaks and "past planned lessons count as done". */
+  effectiveStatus: EffectiveStatus
+  /** The break this scheduled lesson falls into (then effectiveStatus = 'paused'). */
+  breakId?: string
+  price: number
+  note?: string
+  subjectId?: string
+  /** true if there is a Lesson document behind it */
+  stored: boolean
+  /** true if start differs from the schedule's planned start */
+  moved: boolean
+}
+
+export function scheduleLessonId(scheduleId: string, date: DateStr): string {
+  return `${scheduleId}_${date}`
+}
+
+export function priceAt(student: Student | undefined, date: DateStr): number {
+  if (!student || student.prices.length === 0) return 0
+  const sorted = [...student.prices].sort((a, b) => a.from.localeCompare(b.from))
+  let price = sorted[0].amount
+  for (const p of sorted) if (p.from <= date) price = p.amount
+  return price
+}
+
+export function currentPrice(student: Student | undefined, date: DateStr): number {
+  return priceAt(student, date)
+}
+
+/** Lessons that count as given (and are therefore charged). */
+export function isCharged(o: Occurrence): boolean {
+  return o.effectiveStatus === 'done'
+}
+
+/** Break covering the date for this student (own break wins over the tutor's vacation). */
+export function breakFor(breaks: Break[], studentId: string, date: DateStr): Break | undefined {
+  let general: Break | undefined
+  for (const b of breaks) {
+    if (date < b.from || date > b.to) continue
+    if (b.studentId === studentId) return b
+    if (!b.studentId) general = b
+  }
+  return general
+}
+
+function effective(status: LessonStatus, end: DateTimeStr, now: DateTimeStr): LessonStatus {
+  return status === 'planned' && end <= now ? 'done' : status
+}
+
+function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, scheduleSubject?: string): Occurrence {
+  const end = addMinutes(l.start, l.duration)
+  return {
+    id: l.id,
+    studentId: l.studentId,
+    scheduleId: l.scheduleId,
+    plannedStart: l.plannedStart,
+    start: l.start,
+    end,
+    duration: l.duration,
+    status: l.status,
+    effectiveStatus: effective(l.status, end, now),
+    price: l.price ?? priceAt(student, datePart(l.start)),
+    note: l.note,
+    subjectId: l.subjectId ?? scheduleSubject,
+    stored: true,
+    moved: !!l.plannedStart && l.plannedStart !== l.start,
+  }
+}
+
+/**
+ * All lessons whose (actual) start falls within [from, to] (inclusive dates),
+ * sorted by start time.
+ */
+export function getOccurrences(
+  data: AppData,
+  from: DateStr,
+  to: DateStr,
+  now: DateTimeStr,
+): Occurrence[] {
+  const students = new Map(data.students.map((s) => [s.id, s]))
+  const lessonIds = new Set(data.lessons.map((l) => l.id))
+  const result: Occurrence[] = []
+
+  for (const s of data.schedules) {
+    const student = students.get(s.studentId)
+    if (!student || student.archived) continue
+    let d = s.from > from ? s.from : from
+    const last = s.to && s.to < to ? s.to : to
+    // jump to the first matching weekday
+    d = addDays(d, (s.weekday - weekday(d) + 7) % 7)
+    for (; d <= last; d = addDays(d, 7)) {
+      const id = scheduleLessonId(s.id, d)
+      if (lessonIds.has(id)) continue
+      const start = combine(d, s.time)
+      const end = addMinutes(start, s.duration)
+      const brk = breakFor(data.breaks, s.studentId, d)
+      result.push({
+        id,
+        studentId: s.studentId,
+        scheduleId: s.id,
+        plannedStart: start,
+        start,
+        end,
+        duration: s.duration,
+        status: 'planned',
+        effectiveStatus: brk ? 'paused' : effective('planned', end, now),
+        breakId: brk?.id,
+        price: priceAt(student, d),
+        subjectId: s.subjectId,
+        stored: false,
+        moved: false,
+      })
+    }
+  }
+
+  const scheduleSubjects = new Map(data.schedules.map((s) => [s.id, s.subjectId]))
+  for (const l of data.lessons) {
+    const d = datePart(l.start)
+    if (d < from || d > to) continue
+    result.push(fromLesson(l, students.get(l.studentId), now, l.scheduleId ? scheduleSubjects.get(l.scheduleId) : undefined))
+  }
+
+  return result.sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
+}
+
+/** Earliest date anything could have happened — the start of the billing timeline. */
+export function earliestDate(data: AppData, fallback: DateStr): DateStr {
+  let min = fallback
+  for (const s of data.schedules) if (s.from < min) min = s.from
+  for (const l of data.lessons) if (datePart(l.start) < min) min = datePart(l.start)
+  for (const p of data.payments) if (p.date < min) min = p.date
+  return min
+}
+
+/** Lessons overlapping the given one (same time window), excluding cancelled/missed. */
+export function findOverlaps(occurrences: Occurrence[], target: { id: string; start: DateTimeStr; end: DateTimeStr }) {
+  return occurrences.filter(
+    (o) =>
+      o.id !== target.id &&
+      (o.effectiveStatus === 'planned' || o.effectiveStatus === 'done') &&
+      o.start < target.end &&
+      target.start < o.end,
+  )
+}

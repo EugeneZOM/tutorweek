@@ -1,0 +1,20 @@
+import type { AppData, CollectionName } from '../domain/types'
+
+export type Doc = { id: string }
+
+export interface Store {
+  subscribe(cb: (data: AppData) => void): () => void
+  put<T extends Doc>(collection: CollectionName, doc: T): Promise<void>
+  remove(collection: CollectionName, id: string): Promise<void>
+}
+
+export const COLLECTIONS: CollectionName[] = ['subjects', 'students', 'schedules', 'lessons', 'payments', 'breaks', 'notes']
+
+export const emptyData = (): AppData => ({ subjects: [], students: [], schedules: [], lessons: [], payments: [], breaks: [], notes: [] })
+
+export const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+
+/** Drops undefined fields so docs can be stored as-is. */
+export function clean<T extends object>(doc: T): T {
+  return Object.fromEntries(Object.entries(doc).filter(([, v]) => v !== undefined && v !== '')) as T
+}

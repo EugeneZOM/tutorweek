@@ -1,0 +1,275 @@
+import { describe, expect, it } from 'vitest'
+import { allocate } from './billing'
+import { buildLedger, financeSummary } from './ledger'
+import { getOccurrences, scheduleLessonId } from './occurrences'
+import type { AppData, Payment } from './types'
+
+const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01', amount: 500 }], archived: false }
+// Mondays 16:00, 60 min, from Mon 2 Nov 2026
+const schedule = { id: 'sch1', studentId: 's1', weekday: 1, time: '16:00', duration: 60, from: '2026-11-02' }
+
+function data(partial: Partial<AppData> = {}): AppData {
+  return { subjects: [], students: [student], schedules: [schedule], lessons: [], payments: [], breaks: [], notes: [], ...partial }
+}
+
+const money = (id: string, date: string, amount: number): Payment => ({ id, studentId: 's1', date, kind: 'money', amount })
+const pkg = (id: string, date: string, amount: number, lessonsCount: number): Payment => ({
+  id, studentId: 's1', date, kind: 'package', amount, lessonsCount,
+})
+
+describe('occurrences', () => {
+  it('generates weekly lessons from a schedule', () => {
+    const occ = getOccurrences(data(), '2026-11-01', '2026-11-30', '2026-11-01T00:00')
+    expect(occ.map((o) => o.start)).toEqual([
+      '2026-11-02T16:00', '2026-11-09T16:00', '2026-11-16T16:00', '2026-11-23T16:00', '2026-11-30T16:00',
+    ])
+  })
+
+  it('treats past planned lessons as done', () => {
+    const occ = getOccurrences(data(), '2026-11-01', '2026-11-30', '2026-11-10T12:00')
+    expect(occ.map((o) => o.effectiveStatus)).toEqual(['done', 'done', 'planned', 'planned', 'planned'])
+  })
+
+  it('moving a lesson within the day keeps one lesson and marks it moved', () => {
+    const id = scheduleLessonId('sch1', '2026-11-09')
+    const lessons = [{
+      id, studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00',
+      start: '2026-11-09T14:30', duration: 60, status: 'planned' as const,
+    }]
+    const occ = getOccurrences(data({ lessons }), '2026-11-09', '2026-11-09', '2026-11-01T00:00')
+    expect(occ).toHaveLength(1)
+    expect(occ[0].start).toBe('2026-11-09T14:30')
+    expect(occ[0].moved).toBe(true)
+  })
+
+  it('moving a lesson to another day removes it from the original day', () => {
+    const id = scheduleLessonId('sch1', '2026-11-09')
+    const lessons = [{
+      id, studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00',
+      start: '2026-11-11T10:00', duration: 60, status: 'planned' as const,
+    }]
+    const occ = getOccurrences(data({ lessons }), '2026-11-09', '2026-11-11', '2026-11-01T00:00')
+    expect(occ.map((o) => o.start)).toEqual(['2026-11-11T10:00'])
+  })
+
+  it('uses the price valid on the lesson date', () => {
+    const s = { ...student, prices: [{ from: '2026-01-01', amount: 500 }, { from: '2026-11-15', amount: 600 }] }
+    const occ = getOccurrences(data({ students: [s] }), '2026-11-01', '2026-11-20', '2026-11-01T00:00')
+    expect(occ.map((o) => o.price)).toEqual([500, 500, 600])
+  })
+})
+
+describe('billing', () => {
+  const lessons = (n: number, now = '2026-12-31T00:00') =>
+    getOccurrences(data(), '2026-11-01', '2026-12-31', now).slice(0, n)
+
+  it('per-lesson payments: debt when unpaid', () => {
+    const r = allocate([money('p1', '2026-11-02', 500)], lessons(3))
+    expect(r.debtCount).toBe(2)
+    expect(r.debtAmount).toBe(1000)
+    expect(r.moneyLeft).toBe(0)
+  })
+
+  it('partial payment leaves partial debt', () => {
+    const r = allocate([money('p1', '2026-11-02', 700)], lessons(2))
+    expect(r.debtCount).toBe(1)
+    expect(r.debtAmount).toBe(300)
+  })
+
+  it('a later payment pays off the oldest debt first', () => {
+    const occ = lessons(3)
+    const r = allocate([money('p1', '2026-11-20', 500)], occ)
+    expect(r.allocations.get(occ[0].id)!.unpaid).toBe(0)
+    expect(r.allocations.get(occ[1].id)!.unpaid).toBe(500)
+  })
+
+  it('package: one unit per lesson regardless of duration, earned = unit price', () => {
+    const occ = lessons(3).map((o, i) => ({ ...o, duration: i === 1 ? 90 : 45 }))
+    const r = allocate([pkg('pk', '2026-11-01', 3600, 8)], occ)
+    expect(r.packages[0].left).toBe(5)
+    expect(r.debtCount).toBe(0)
+    expect(r.allocations.get(occ[0].id)!.earned).toBe(450)
+  })
+
+  it('package refund zeroes the remainder; later lessons become debt', () => {
+    const occ = lessons(4)
+    const refund: Payment = { id: 'r', studentId: 's1', date: '2026-11-10', kind: 'refund', amount: 2700, packageId: 'pk' }
+    const r = allocate([pkg('pk', '2026-11-01', 3600, 8), refund], occ)
+    expect(r.packages[0].left).toBe(0)
+    expect(r.packages[0].refunded).toBe(true)
+    // lessons on 2 and 9 Nov from the package; 16 and 23 Nov are debt
+    expect(r.debtCount).toBe(2)
+    expect(r.debtAmount).toBe(1000)
+  })
+
+  it('cancelled and missed lessons are not charged', () => {
+    const lessonsData = [
+      { id: scheduleLessonId('sch1', '2026-11-02'), studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-02T16:00',
+        start: '2026-11-02T16:00', duration: 60, status: 'cancelled' as const },
+      { id: scheduleLessonId('sch1', '2026-11-09'), studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00',
+        start: '2026-11-09T16:00', duration: 60, status: 'missed' as const },
+    ]
+    const ledger = buildLedger(data({ lessons: lessonsData }), '2026-11-17T00:00', '2026-11-30')
+    expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(1) // only 16 Nov
+  })
+})
+
+describe('finance', () => {
+  it('received / earned / forecast / expected for a month', () => {
+    const d = data({ payments: [money('p1', '2026-11-03', 1000)] })
+    // now = 12 Nov: lessons 2, 9 Nov given; 16, 23, 30 Nov planned
+    const ledger = buildLedger(d, '2026-11-12T00:00')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.received).toBe(1000)
+    expect(f.earned).toBe(1000)
+    expect(f.givenCount).toBe(2)
+    expect(f.forecastEarned).toBe(2500)
+    expect(f.expectedIncome).toBe(1500)
+    expect(f.debtTotal).toBe(0)
+  })
+
+  it('prepaid money reduces expected income', () => {
+    const d = data({ payments: [money('p1', '2026-11-01', 2000)] })
+    const ledger = buildLedger(d, '2026-11-12T00:00')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.expectedIncome).toBe(500)
+    expect(ledger.byStudent.get('s1')!.balance.prepaidLessons).toBe(2)
+  })
+
+  it('missed and cancelled lessons drop out of the forecast and are counted as skipped', () => {
+    const mk = (date: string, status: 'missed' | 'cancelled') => ({
+      id: scheduleLessonId('sch1', date), studentId: 's1', scheduleId: 'sch1',
+      plannedStart: `${date}T16:00`, start: `${date}T16:00`, duration: 60, status,
+    })
+    // November Mondays: 2, 9, 16, 23, 30 → two of them skipped
+    const d = data({ lessons: [mk('2026-11-09', 'missed'), mk('2026-11-23', 'cancelled')] })
+    const ledger = buildLedger(d, '2026-11-01T00:00')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.forecastEarned).toBe(1500)
+    expect(f.skippedCount).toBe(2)
+  })
+
+  it('a lesson moved to next month leaves this month and enters the next', () => {
+    const moved = {
+      id: scheduleLessonId('sch1', '2026-11-30'), studentId: 's1', scheduleId: 'sch1',
+      plannedStart: '2026-11-30T16:00', start: '2026-12-01T16:00', duration: 60, status: 'planned' as const,
+    }
+    const d = data({ lessons: [moved] })
+    const ledger = buildLedger(d, '2026-11-01T00:00', '2026-12-31')
+    expect(financeSummary(d, ledger, '2026-11-01', '2026-11-30').forecastEarned).toBe(2000)
+    expect(financeSummary(d, ledger, '2026-12-01', '2026-12-31').plannedCount).toBe(5) // 1 moved + Mondays 7, 14, 21, 28
+  })
+
+  it('splits earnings by subject; a lesson can override the schedule subject', () => {
+    const sch = { ...schedule, subjectId: 'math' }
+    const override = {
+      id: scheduleLessonId('sch1', '2026-11-09'), studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00',
+      start: '2026-11-09T16:00', duration: 60, status: 'done' as const, subjectId: 'eng',
+    }
+    const d = data({ schedules: [sch], lessons: [override] })
+    const ledger = buildLedger(d, '2026-11-12T00:00')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    const by = Object.fromEntries(f.bySubject.map((x) => [x.subjectId, x]))
+    expect(by.math.earned).toBe(500)
+    expect(by.math.planned).toBe(1500)
+    expect(by.eng.earned).toBe(500)
+  })
+})
+
+describe('demo data', () => {
+  it('produces a realistic mix: a debt, a package in use, a prepayment', async () => {
+    const { buildDemoData } = await import('../data/demo')
+    const d = buildDemoData('2026-11-13')
+    const ledger = buildLedger(d, '2026-11-13T20:00')
+    const b = (id: string) => ledger.byStudent.get(id)!.balance
+    expect(b('demo-st-petro').debtAmount).toBeGreaterThan(0)
+    expect(b('demo-st-maria').packages[0].left).toBeGreaterThan(0)
+    expect(b('demo-st-oleh').prepaidLessons).toBeGreaterThan(0)
+    expect([...Object.values(d)].flat().every((x) => (x as { demo?: boolean }).demo)).toBe(true)
+  })
+
+  it('has 1–4 lessons on working days and a student away right now', async () => {
+    const { buildDemoData } = await import('../data/demo')
+    const d = buildDemoData('2026-11-13')
+    // a regular week without breaks (14–20 Dec)
+    const occ = getOccurrences(d, '2026-12-14', '2026-12-20', '2026-11-13T20:00').filter((o) => o.effectiveStatus === 'planned')
+    const perDay = [1, 2, 3, 4, 5, 6, 7].map((wd) => occ.filter((o) => new Date(o.start).getDay() === wd % 7).length)
+    expect(perDay).toEqual([3, 2, 4, 2, 1, 3, 0])
+    const now = getOccurrences(d, '2026-11-16', '2026-11-16', '2026-11-13T20:00')
+    expect(now.find((o) => o.studentId === 'demo-st-denys')?.effectiveStatus).toBe('paused')
+  })
+})
+
+describe('breaks', () => {
+  it('pauses scheduled lessons inside a student break: not billed, not forecast', () => {
+    const d = data({ breaks: [{ id: 'b1', studentId: 's1', from: '2026-11-09', to: '2026-11-22' }] })
+    const occ = getOccurrences(d, '2026-11-01', '2026-11-30', '2026-11-01T00:00')
+    expect(occ.map((o) => o.effectiveStatus)).toEqual(['planned', 'paused', 'paused', 'planned', 'planned'])
+    const ledger = buildLedger(d, '2026-11-01T00:00')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.forecastEarned).toBe(1500)
+    expect(f.pausedCount).toBe(2)
+  })
+
+  it('past lessons in a break are not charged', () => {
+    const d = data({ breaks: [{ id: 'b1', studentId: 's1', from: '2026-11-01', to: '2026-11-10' }] })
+    const ledger = buildLedger(d, '2026-11-17T00:00')
+    expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(1) // only 16 Nov
+  })
+
+  it("the tutor's vacation (no studentId) pauses everyone", () => {
+    const d = data({ breaks: [{ id: 'v', from: '2026-11-16', to: '2026-11-16' }] })
+    const occ = getOccurrences(d, '2026-11-16', '2026-11-16', '2026-11-01T00:00')
+    expect(occ[0].effectiveStatus).toBe('paused')
+    expect(occ[0].breakId).toBe('v')
+  })
+
+  it('a lesson explicitly saved during a break happens anyway ("came back earlier")', () => {
+    const lesson = {
+      id: scheduleLessonId('sch1', '2026-11-16'), studentId: 's1', scheduleId: 'sch1',
+      plannedStart: '2026-11-16T16:00', start: '2026-11-16T16:00', duration: 60, status: 'planned' as const,
+    }
+    const d = data({ lessons: [lesson], breaks: [{ id: 'b1', studentId: 's1', from: '2026-11-09', to: '2026-11-22' }] })
+    const occ = getOccurrences(d, '2026-11-16', '2026-11-16', '2026-11-01T00:00')
+    expect(occ[0].effectiveStatus).toBe('planned')
+  })
+})
+
+describe('birthdays', async () => {
+  const { ageOn, birthdayInYear, birthdaysBetween } = await import('./people')
+  it('computes age and handles 29 February', () => {
+    expect(ageOn('2014-11-20', '2026-11-19')).toBe(11)
+    expect(ageOn('2014-11-20', '2026-11-20')).toBe(12)
+    expect(birthdayInYear('2012-02-29', 2026)).toBe('2026-02-28')
+    expect(birthdayInYear('2012-02-29', 2028)).toBe('2028-02-29')
+  })
+  it('finds student and contact birthdays across the new year', () => {
+    const d = data({
+      students: [{ ...student, birthday: '2015-01-02', contacts: [{ id: 'm', role: 'Мама', name: 'Олена', birthday: '1985-12-30' }] }],
+    })
+    const ev = birthdaysBetween(d, '2026-12-28', '2027-01-05')
+    expect(ev.map((e) => [e.date, e.name, e.age])).toEqual([
+      ['2026-12-30', 'Олена', 41],
+      ['2027-01-02', 'Петрик', 12],
+    ])
+  })
+  it('reads the legacy single contact field', async () => {
+    const { contactsOf } = await import('./people')
+    expect(contactsOf({ ...student, contact: '@mom' })[0].telegram).toBe('mom')
+    expect(contactsOf({ ...student, contact: '+380 67 000 00 00' })[0].phone).toBe('+380 67 000 00 00')
+  })
+})
+
+describe('received vs earned', () => {
+  it('splits the period earnings by when they were paid', () => {
+    // Mondays in Nov: 2, 9, 16, 23, 30 (500 each); prepaid 1000 in Oct, 500 in Nov, 500 in Dec
+    const d = data({
+      payments: [money('p1', '2026-10-20', 1000), money('p2', '2026-11-10', 1000), money('p3', '2026-12-05', 500)],
+    })
+    const ledger = buildLedger(d, '2026-12-31T00:00', '2026-12-31')
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.earned).toBe(2500)
+    expect(f.gap).toEqual({ paidBefore: 1000, paidWithin: 1000, paidAfter: 500, unpaid: 0, receivedForOther: 0 })
+    expect(f.received).toBe(1000)
+  })
+})

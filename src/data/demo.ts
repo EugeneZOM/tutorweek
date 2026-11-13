@@ -1,0 +1,237 @@
+import { addDays, combine, startOfWeek } from '../domain/dates'
+import { scheduleLessonId } from '../domain/occurrences'
+import type { AppData, Break, CollectionName, DateStr, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
+import { COLLECTIONS, type Store } from './store'
+
+/**
+ * Realistic sample data relative to `today`: 8 students, ~6 weeks of history and plans ahead.
+ * A typical week: Mon 3, Tue 2, Wed 4, Thu 2, Fri 1, Sat 3 lessons.
+ * Includes per-lesson payments, packages, debts, prepayments, a missed / cancelled / moved lesson,
+ * an extra lesson, autumn holidays, a student away right now and the tutor's upcoming vacation.
+ */
+export function buildDemoData(today: DateStr): AppData {
+  const start = addDays(startOfWeek(today), -42) // Monday six weeks ago
+  /** date in week `w` (0 = six weeks ago, 6 = current week), weekday 1..7 */
+  const day = (w: number, weekday: number) => addDays(start, w * 7 + weekday - 1)
+
+  const subjects: Subject[] = [
+    { id: 'demo-sub-math', name: 'Математика', color: 'indigo', demo: true },
+    { id: 'demo-sub-eng', name: 'Англійська мова', color: 'sky', demo: true },
+    { id: 'demo-sub-ukr', name: 'Українська мова', color: 'amber', demo: true },
+    { id: 'demo-sub-prep', name: 'Підготовка до школи', color: 'emerald', demo: true },
+  ]
+
+  /** birthday `years` ago, shifted by `inDays` from today (so it comes up soon in reminders) */
+  const bday = (years: number, inDays: number) => {
+    const d = addDays(today, inDays)
+    return `${Number(d.slice(0, 4)) - years}${d.slice(4)}`
+  }
+  const student = (id: string, name: string, price: number, extra: Partial<Student> = {}): Student => ({
+    id,
+    name,
+    prices: [{ from: '2000-01-01', amount: price }],
+    archived: false,
+    demo: true,
+    ...extra,
+  })
+  const students: Student[] = [
+    student('demo-st-petro', 'Петрик Іваненко', 500, {
+      note: '5 клас, дроби даються важко',
+      birthday: bday(11, 61),
+      contacts: [
+        { id: 'c1', role: 'Мама', name: 'Іваненко Олена Петрівна', phone: '+380 67 123 45 67', telegram: 'olena_ivanenko', birthday: bday(41, 1), note: 'Краще писати після 18:00' },
+        { id: 'c2', role: 'Тато', name: 'Іваненко Андрій', phone: '+380 50 222 33 44' },
+      ],
+    }),
+    student('demo-st-maria', 'Марія Коваль', 450, {
+      birthday: bday(12, 3),
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Коваль Ірина', telegram: 'maria_mom' }],
+    }),
+    student('demo-st-oleh', 'Олег Шевченко', 600, {
+      note: 'Готується до НМТ',
+      birthday: bday(16, 120),
+      phone: '+380 63 555 12 12',
+      telegram: 'oleh_sh',
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Шевченко Наталія', phone: '+380 63 555 00 01', email: 'n.shevchenko@example.com' }],
+    }),
+    student('demo-st-sofia', 'Софія Бондар', 400, {
+      birthday: bday(10, 200),
+      contacts: [{ id: 'c1', role: 'Бабуся', name: 'Бондар Галина Іванівна', phone: '+380 97 111 22 33', note: 'Забирає після занять' }],
+    }),
+    student('demo-st-anya', 'Аня Мельник', 450, {
+      birthday: bday(9, 40),
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Мельник Оксана', phone: '+380 50 765 43 21', birthday: bday(35, 6) }],
+    }),
+    student('demo-st-denys', 'Денис Ткаченко', 550, {
+      note: 'Олімпіадні задачі',
+      birthday: bday(13, 150),
+      contacts: [{ id: 'c1', role: 'Тато', name: 'Ткаченко Сергій', telegram: 'tkachenko_dad' }],
+    }),
+    student('demo-st-maksym', 'Максим Гончар', 350, {
+      note: '6 років, вчимо читати',
+      birthday: bday(6, 90),
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Гончар Юлія', phone: '+380 66 404 40 40', telegram: 'yulia_honchar' }],
+    }),
+    student('demo-st-liza', 'Ліза Романенко', 500, {
+      birthday: bday(14, 250),
+      telegram: 'liza_r',
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Романенко Тетяна', phone: '+380 93 321 21 21' }],
+    }),
+  ]
+
+  const sched = (id: string, studentId: string, weekday: number, time: string, duration: number, subjectId: string, from = start): Schedule => ({
+    id,
+    studentId,
+    weekday,
+    time,
+    duration,
+    from,
+    subjectId,
+    demo: true,
+  })
+  const schedules: Schedule[] = [
+    // Monday: 3
+    sched('demo-sc-petro-mon', 'demo-st-petro', 1, '16:00', 60, 'demo-sub-math'),
+    sched('demo-sc-anya-mon', 'demo-st-anya', 1, '17:30', 60, 'demo-sub-ukr'),
+    sched('demo-sc-denys-mon', 'demo-st-denys', 1, '19:00', 60, 'demo-sub-math'),
+    // Tuesday: 2
+    sched('demo-sc-sofia-tue', 'demo-st-sofia', 2, '16:00', 60, 'demo-sub-eng'),
+    sched('demo-sc-oleh-tue', 'demo-st-oleh', 2, '17:30', 90, 'demo-sub-math'),
+    // Wednesday: 4
+    sched('demo-sc-maksym-wed', 'demo-st-maksym', 3, '15:00', 45, 'demo-sub-prep'),
+    sched('demo-sc-anya-wed', 'demo-st-anya', 3, '16:00', 60, 'demo-sub-ukr'),
+    sched('demo-sc-liza-wed', 'demo-st-liza', 3, '17:15', 60, 'demo-sub-eng', day(2, 1)),
+    sched('demo-sc-sofia-wed', 'demo-st-sofia', 3, '18:30', 60, 'demo-sub-eng'),
+    // Thursday: 2
+    sched('demo-sc-petro-thu', 'demo-st-petro', 4, '16:00', 60, 'demo-sub-math'),
+    sched('demo-sc-denys-thu', 'demo-st-denys', 4, '18:00', 60, 'demo-sub-math'),
+    // Friday: 1
+    sched('demo-sc-maria-fri', 'demo-st-maria', 5, '15:00', 45, 'demo-sub-eng'),
+    // Saturday: 3
+    sched('demo-sc-maksym-sat', 'demo-st-maksym', 6, '10:00', 45, 'demo-sub-prep'),
+    sched('demo-sc-oleh-sat', 'demo-st-oleh', 6, '11:00', 60, 'demo-sub-ukr'),
+    sched('demo-sc-liza-sat', 'demo-st-liza', 6, '12:30', 60, 'demo-sub-eng', day(2, 1)),
+  ]
+
+  const override = (scheduleId: string, studentId: string, date: DateStr, time: string, duration: number, patch: Partial<Lesson>): Lesson => ({
+    id: scheduleLessonId(scheduleId, date),
+    studentId,
+    scheduleId,
+    plannedStart: combine(date, time),
+    start: combine(date, time),
+    duration,
+    status: 'planned',
+    demo: true,
+    ...patch,
+  })
+  const lessons: Lesson[] = [
+    override('demo-sc-petro-thu', 'demo-st-petro', day(6, 4), '16:00', 60, { status: 'done', note: 'Пройшли скорочення дробів' }),
+    override('demo-sc-sofia-tue', 'demo-st-sofia', day(6, 2), '16:00', 60, { status: 'done', note: 'Present Perfect — ще плутається' }),
+    override('demo-sc-petro-mon', 'demo-st-petro', day(5, 1), '16:00', 60, { status: 'missed', note: 'Не прийшов, не попередили' }),
+    override('demo-sc-oleh-tue', 'demo-st-oleh', day(6, 2), '17:30', 90, { status: 'cancelled', note: 'Шкільна олімпіада' }),
+    override('demo-sc-maria-fri', 'demo-st-maria', day(6, 5), '15:00', 45, { start: combine(day(6, 4), '14:00') }),
+    override('demo-sc-anya-wed', 'demo-st-anya', day(6, 3), '16:00', 60, { start: combine(day(6, 3), '19:30'), note: 'Перенесли на вечір' }),
+    {
+      id: 'demo-ls-sofia-extra',
+      studentId: 'demo-st-sofia',
+      start: combine(day(5, 6), '14:00'),
+      duration: 60,
+      status: 'done',
+      subjectId: 'demo-sub-eng',
+      note: 'Перед контрольною',
+      demo: true,
+    },
+  ]
+
+  const brk = (id: string, studentId: string | undefined, from: DateStr, to: DateStr, reason: string): Break => ({ id, studentId, from, to, reason, demo: true })
+  const breaks: Break[] = [
+    // autumn school holidays — past
+    brk('demo-br-petro-autumn', 'demo-st-petro', day(4, 1), day(4, 7), 'Канікули'),
+    brk('demo-br-anya-autumn', 'demo-st-anya', day(4, 1), day(4, 7), 'Канікули'),
+    brk('demo-br-maksym-autumn', 'demo-st-maksym', day(4, 1), day(4, 7), 'Канікули'),
+    // Denys is away right now, back mid next week
+    brk('demo-br-denys-trip', 'demo-st-denys', day(6, 1), day(7, 3), 'Від’їзд'),
+    // Liza's family trip in three weeks
+    brk('demo-br-liza-trip', 'demo-st-liza', day(9, 4), day(9, 7), 'Від’їзд'),
+    // the tutor's own vacation
+    brk('demo-br-me-vacation', undefined, day(12, 1), day(12, 7), 'Відпустка'),
+  ]
+
+  const pay = (id: string, studentId: string, date: DateStr, amount: number, extra: Partial<Payment> = {}): Payment => ({
+    id,
+    studentId,
+    date,
+    kind: 'money',
+    amount,
+    demo: true,
+    ...extra,
+  })
+  const payments: Payment[] = [
+    // Petro: pays now and then → owes for a few lessons
+    pay('demo-pay-petro-1', 'demo-st-petro', day(0, 1), 2000, { note: 'готівка' }),
+    pay('demo-pay-petro-2', 'demo-st-petro', day(3, 4), 1500, { note: 'на картку' }),
+    // Maria: package of 8
+    pay('demo-pay-maria-pkg', 'demo-st-maria', addDays(start, -2), 3200, { kind: 'package', lessonsCount: 8 }),
+    // Oleh: prepaid a lot
+    pay('demo-pay-oleh-1', 'demo-st-oleh', day(0, 2), 6000, { note: 'за місяць наперед' }),
+    pay('demo-pay-oleh-2', 'demo-st-oleh', day(5, 2), 4800),
+    // Sofia: every other week, slightly behind
+    pay('demo-pay-sofia-1', 'demo-st-sofia', day(0, 2), 1600),
+    pay('demo-pay-sofia-2', 'demo-st-sofia', day(2, 2), 1600),
+    pay('demo-pay-sofia-3', 'demo-st-sofia', day(4, 2), 1600),
+    pay('demo-pay-sofia-4', 'demo-st-sofia', day(6, 3), 800),
+    // Anya: always pays on time
+    pay('demo-pay-anya-1', 'demo-st-anya', day(0, 1), 1800),
+    pay('demo-pay-anya-2', 'demo-st-anya', day(2, 1), 1800),
+    pay('demo-pay-anya-3', 'demo-st-anya', day(5, 1), 1800),
+    // Denys: package of 10, topped up with money
+    pay('demo-pay-denys-pkg', 'demo-st-denys', addDays(start, -1), 5000, { kind: 'package', lessonsCount: 10 }),
+    pay('demo-pay-denys-1', 'demo-st-denys', day(5, 4), 1100, { note: 'доплата' }),
+    // Maksym: monthly, ahead
+    pay('demo-pay-maksym-1', 'demo-st-maksym', day(0, 3), 2800),
+    pay('demo-pay-maksym-2', 'demo-st-maksym', day(5, 3), 2800),
+    // Liza: started later, owes a bit
+    pay('demo-pay-liza-1', 'demo-st-liza', day(2, 3), 2000),
+    pay('demo-pay-liza-2', 'demo-st-liza', day(4, 3), 2000),
+  ]
+
+  const note = (id: string, studentId: string | undefined, date: DateStr, time: string, text: string): Note => ({
+    id,
+    studentId,
+    date: combine(date, time),
+    text,
+    demo: true,
+  })
+  const notes: Note[] = [
+    note('demo-nt-1', 'demo-st-petro', day(5, 4), '17:05', 'Мама просила більше задач на дроби. Дати додому 5 задач.'),
+    note('demo-nt-2', 'demo-st-oleh', day(6, 2), '19:10', 'Пробне НМТ 30 листопада — повторити геометрію.'),
+    note('demo-nt-3', 'demo-st-liza', day(4, 3), '18:20', 'Любить «Гаррі Поттера» — брати тексти звідти.'),
+    note('demo-nt-4', undefined, day(6, 1), '09:30', 'Купити зошити в клітинку і нові маркери.'),
+    note('demo-nt-5', 'demo-st-maksym', day(5, 6), '10:50', 'Вже читає склади, плутає «б» і «д».'),
+  ]
+
+  return { subjects, students, schedules, lessons, payments, breaks, notes }
+}
+
+export function isEmpty(data: AppData) {
+  return COLLECTIONS.every((c) => data[c].length === 0)
+}
+
+export function demoCount(data: AppData) {
+  return COLLECTIONS.reduce((n, c) => n + (data[c] as { demo?: boolean }[]).filter((d) => d.demo).length, 0)
+}
+
+export async function addDemoData(store: Store, today: DateStr) {
+  const demo = buildDemoData(today)
+  for (const c of COLLECTIONS) for (const doc of demo[c]) await store.put(c, doc)
+}
+
+/** Removes demo records and anything the user added to demo students (lessons, payments, breaks). */
+export async function removeDemoData(store: Store, data: AppData) {
+  const demoStudents = new Set(data.students.filter((s) => s.demo).map((s) => s.id))
+  for (const c of COLLECTIONS) {
+    for (const doc of data[c] as { id: string; demo?: boolean; studentId?: string }[]) {
+      if (doc.demo || (doc.studentId && demoStudents.has(doc.studentId))) await store.remove(c as CollectionName, doc.id)
+    }
+  }
+}

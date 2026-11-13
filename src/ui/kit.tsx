@@ -1,0 +1,518 @@
+import {
+  isValidElement,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from 'react'
+import { createPortal } from 'react-dom'
+import { avatarColor, cx, initials, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { IconCheck, IconInfo, IconX } from './icons'
+
+// ---------- Sheet (bottom sheet with enter / exit animation) ----------
+
+/** Counts open sheets so nested sheets / dialogs never leave the page locked. */
+let openSheets = 0
+function lockScroll() {
+  openSheets++
+  document.body.style.overflow = 'hidden'
+}
+function unlockScroll() {
+  openSheets = Math.max(0, openSheets - 1)
+  if (openSheets === 0) document.body.style.overflow = ''
+}
+
+export function Sheet({
+  title,
+  subtitle,
+  onClose,
+  children,
+  variant = 'sheet',
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  onClose: () => void
+  children: ReactNode | ((close: () => void) => ReactNode)
+  variant?: 'sheet' | 'dialog'
+}) {
+  const [closing, setClosing] = useState(false)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  const closingRef = useRef(false)
+  const close = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    setClosing(true)
+    setTimeout(() => onCloseRef.current(), 210)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKey)
+    lockScroll()
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      unlockScroll()
+    }
+  }, [close])
+
+  const dialog = variant === 'dialog'
+  return createPortal(
+    <div className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')} role="dialog" aria-modal="true">
+      <div
+        className={cx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
+        onClick={close}
+      />
+      <div
+        className={cx(
+          'relative w-full overflow-y-auto bg-white shadow-2xl dark:bg-slate-900',
+          dialog
+            ? cx('max-w-sm rounded-3xl p-6', closing ? 'animate-dialog-out' : 'animate-dialog-in')
+            : cx(
+                'max-h-[92dvh] max-w-lg rounded-t-[28px] px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[28px]',
+                closing ? 'animate-sheet-out' : 'animate-sheet-in',
+              ),
+        )}
+      >
+        {!dialog && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />}
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+            {subtitle && <div className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</div>}
+          </div>
+          {!dialog && (
+            <button
+              onClick={close}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition active:scale-90 dark:bg-slate-800"
+              aria-label="Закрити"
+            >
+              <IconX className="h-4.5 w-4.5" />
+            </button>
+          )}
+        </div>
+        {typeof children === 'function' ? children(close) : children}
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+// ---------- Buttons & inputs ----------
+
+type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success'
+const variants: Record<Variant, string> = {
+  primary:
+    'bg-linear-to-b from-indigo-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25 disabled:from-indigo-300 disabled:to-indigo-300 disabled:shadow-none dark:disabled:from-indigo-900 dark:disabled:to-indigo-900',
+  success: 'bg-linear-to-b from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/25',
+  secondary: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
+  danger: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300',
+  ghost: 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-slate-800',
+}
+
+export function Button({
+  variant = 'secondary',
+  size = 'md',
+  className,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: 'md' | 'lg' | 'sm' }) {
+  return (
+    <button
+      {...props}
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-2xl font-semibold transition-all duration-150 active:scale-[0.97] disabled:active:scale-100',
+        size === 'lg' && 'min-h-14 px-5 text-base',
+        size === 'md' && 'min-h-12 px-4 text-[15px]',
+        size === 'sm' && 'min-h-9 rounded-xl px-3 text-sm',
+        variants[variant],
+        className,
+      )}
+    />
+  )
+}
+
+/**
+ * Labelled form field. Wraps a single text input in <label> (tap on the label focuses it);
+ * groups of buttons get a plain block — a <label> would forward taps in the gaps to the first button.
+ */
+export function Field({ label, children, hint }: { label: ReactNode; children: ReactNode; hint?: ReactNode }) {
+  const single = isValidElement(children) && (children.type === Input || children.type === Select || children.type === MoneyInput)
+  const Tag = single ? 'label' : 'div'
+  return (
+    <Tag className="block min-w-0">
+      <span className="mb-1.5 block text-[13px] font-semibold text-slate-600 dark:text-slate-300">{label}</span>
+      {children}
+      {hint && <span className="mt-1.5 block text-xs leading-snug text-slate-500 dark:text-slate-400">{hint}</span>}
+    </Tag>
+  )
+}
+
+const inputCls =
+  'block w-full min-w-0 min-h-12 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-800'
+
+export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+  return <input {...props} className={cx(inputCls, props.className)} />
+}
+
+/**
+ * Non-negative amount input: accepts only digits and one decimal separator (comma or dot).
+ * `value` / `onValue` are strings so a half-typed "12," is preserved.
+ */
+export function MoneyInput({
+  value,
+  onValue,
+  integer,
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (v: string) => void; integer?: boolean }) {
+  return (
+    <Input
+      {...props}
+      type="text"
+      inputMode={integer ? 'numeric' : 'decimal'}
+      value={value}
+      onChange={(e) => {
+        let v = e.target.value.replace(',', '.').replace(integer ? /[^\d]/g : /[^\d.]/g, '')
+        const dot = v.indexOf('.')
+        if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2)
+        onValue(v)
+      }}
+    />
+  )
+}
+
+export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
+  return <select {...props} className={cx(inputCls, props.className)} />
+}
+
+/** Segmented control with a sliding highlight. */
+export function Segmented<T extends string | number>({
+  value,
+  options,
+  onChange,
+  size = 'md',
+}: {
+  value: T
+  options: { value: T; label: ReactNode }[]
+  onChange: (v: T) => void
+  size?: 'md' | 'sm'
+}) {
+  const idx = Math.max(0, options.findIndex((o) => o.value === value))
+  const n = options.length
+  return (
+    <div className="relative grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+      <div
+        className="absolute top-1 bottom-1 left-1 rounded-xl bg-white shadow-sm transition-transform duration-300 ease-(--ease-spring) dark:bg-slate-600"
+        style={{ width: `calc((100% - 0.5rem) / ${n})`, transform: `translateX(${idx * 100}%)` }}
+      />
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={cx(
+            'relative z-10 rounded-xl px-1 font-semibold transition-colors',
+            size === 'md' ? 'min-h-10 text-sm' : 'min-h-8 text-[13px]',
+            value === o.value ? 'text-slate-900 dark:text-white' : 'text-slate-500',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Wrapping chips, single choice. */
+export function Chips<T extends string | number>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T | null
+  options: { value: T; label: ReactNode }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          onClick={() => onChange(o.value)}
+          className={cx(
+            'min-h-10 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
+            value === o.value
+              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30'
+              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ---------- Display ----------
+
+type Tone = 'slate' | 'green' | 'red' | 'amber' | 'indigo'
+const tones: Record<Tone, string> = {
+  slate: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+  green: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+  red: 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+  amber: 'bg-amber-50 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300',
+  indigo: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
+}
+
+export function Badge({ tone = 'slate', children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={cx('inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', tones[tone])}>{children}</span>
+}
+
+export function Card({
+  children,
+  className,
+  onClick,
+  delay,
+}: {
+  children: ReactNode
+  className?: string
+  onClick?: () => void
+  /** stagger index for the entrance animation */
+  delay?: number
+}) {
+  const Tag = onClick ? 'button' : 'div'
+  return (
+    <Tag
+      onClick={onClick}
+      style={delay !== undefined ? { animationDelay: `${Math.min(delay, 10) * 45}ms` } : undefined}
+      className={cx(
+        className?.includes('p-0') ? '' : 'p-4',
+        'block w-full rounded-3xl bg-white text-left shadow-[0_1px_2px_rgb(15_23_42/0.04),0_8px_24px_-12px_rgb(15_23_42/0.12)] ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/5',
+        delay !== undefined && 'animate-fade-up',
+        onClick && 'transition-transform duration-150 active:scale-[0.98]',
+        className,
+      )}
+    >
+      {children}
+    </Tag>
+  )
+}
+
+export function Section({ title, action, children }: { title: ReactNode; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="space-y-2.5">
+      <div className="flex min-h-9 items-center justify-between px-1">
+        <h2 className="text-[17px] font-bold tracking-tight">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+  return (
+    <div
+      className={cx('flex shrink-0 items-center justify-center rounded-2xl bg-linear-to-br font-bold text-white shadow-sm', avatarColor(name))}
+      style={{ width: size, height: size, fontSize: size * 0.36 }}
+    >
+      {initials(name)}
+    </div>
+  )
+}
+
+/** Animated count-up number. */
+export function useCountUp(value: number, duration = 650) {
+  const [shown, setShown] = useState(value)
+  const from = useRef(value)
+  useEffect(() => {
+    const start = performance.now()
+    const a = from.current
+    let raf = 0
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / duration)
+      const eased = 1 - Math.pow(1 - p, 3)
+      setShown(a + (value - a) * eased)
+      if (p < 1) raf = requestAnimationFrame(tick)
+      else from.current = value
+    }
+    raf = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(raf)
+      from.current = value
+    }
+  }, [value, duration])
+  return Math.round(shown)
+}
+
+export function AnimatedMoney({ value }: { value: number }) {
+  const n = useCountUp(value)
+  return <>{new Intl.NumberFormat('uk-UA').format(n)} ₴</>
+}
+
+/** Card title with an (i) button; the explanation opens full-width below the title. */
+export function InfoTitle({ title, info, light }: { title: ReactNode; info: ReactNode; light?: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-2">
+        <div className={cx('text-[13px] font-semibold', light ? 'text-white/85' : 'text-slate-500 dark:text-slate-400')}>{title}</div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            setOpen(!open)
+          }}
+          className={cx(
+            '-mt-0.5 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-90',
+            light ? (open ? 'bg-white/25 text-white' : 'text-white/75') : open ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950' : 'text-slate-400',
+          )}
+          aria-label="Пояснення"
+          aria-expanded={open}
+        >
+          <IconInfo className="h-4.5 w-4.5" />
+        </button>
+      </div>
+      {open && (
+        <p
+          className={cx(
+            'mt-2 mb-1 animate-fade-in rounded-2xl p-3 text-xs leading-relaxed',
+            light ? 'bg-white/15 text-white/95' : 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+          )}
+        >
+          {info}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function Stat({
+  label,
+  value,
+  sub,
+  tone,
+  info,
+  delay,
+}: {
+  label: string
+  value: number
+  sub?: ReactNode
+  tone?: 'red' | 'green'
+  info?: ReactNode
+  delay?: number
+}) {
+  return (
+    <Card delay={delay}>
+      {info ? (
+        <InfoTitle title={label} info={info} />
+      ) : (
+        <div className="text-[13px] leading-tight font-semibold text-slate-500 dark:text-slate-400">{label}</div>
+      )}
+      <div
+        className={cx(
+          'mt-2 text-2xl font-bold tracking-tight tabular-nums',
+          tone === 'red' && 'text-rose-600 dark:text-rose-400',
+          tone === 'green' && 'text-emerald-600 dark:text-emerald-400',
+        )}
+      >
+        <AnimatedMoney value={value} />
+      </div>
+      {sub && <div className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">{sub}</div>}
+    </Card>
+  )
+}
+
+export function Empty({ icon, title, children, action }: { icon?: ReactNode; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="animate-fade-up rounded-3xl border-2 border-dashed border-slate-200 px-6 py-8 text-center dark:border-slate-800">
+      {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">{icon}</div>}
+      {title && <div className="font-semibold text-slate-700 dark:text-slate-200">{title}</div>}
+      {children && <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{children}</div>}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+export function Hint({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex gap-2.5 rounded-2xl bg-indigo-50/80 p-3.5 text-[13px] leading-relaxed text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">
+      <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
+      <div>{children}</div>
+    </div>
+  )
+}
+
+export function Warning({ children }: { children: ReactNode }) {
+  return (
+    <div className="animate-fade-in rounded-2xl bg-amber-50 p-3.5 text-[13px] leading-relaxed text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+      {children}
+    </div>
+  )
+}
+
+// ---------- Global hosts ----------
+
+export function ToastHost() {
+  const [items, setItems] = useState<ToastItem[]>([])
+  useEffect(() => subscribeToasts(setItems), [])
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+      {items.map((t) => (
+        <div
+          key={t.id}
+          className={cx(
+            'flex items-center gap-2.5 rounded-full bg-slate-900/90 py-2.5 pr-5 pl-3 text-sm font-medium text-white shadow-xl backdrop-blur dark:bg-white/95 dark:text-slate-900',
+            t.leaving ? 'animate-toast-out' : 'animate-toast-in',
+          )}
+        >
+          <span className="flex h-6 w-6 animate-pop items-center justify-center rounded-full bg-emerald-500 text-white">
+            <IconCheck className="h-4 w-4" strokeWidth={2.6} />
+          </span>
+          {t.text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ConfirmHost() {
+  const [req, setReq] = useState<ConfirmRequest | null>(null)
+  useEffect(() => {
+    setConfirmListener(setReq)
+    return () => setConfirmListener(null)
+  }, [])
+  if (!req) return null
+  const done = (ok: boolean) => {
+    req.resolve(ok)
+    setReq(null)
+  }
+  return (
+    <Sheet variant="dialog" title={req.title} onClose={() => done(false)}>
+      {(close) => (
+        <div className="space-y-5">
+          {req.message && <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={close}>Ні</Button>
+            <Button
+              variant={req.danger ? 'danger' : 'primary'}
+              className={req.danger ? 'bg-rose-600! text-white! dark:bg-rose-600!' : ''}
+              onClick={() => {
+                req.resolve(true)
+                close()
+              }}
+            >
+              {req.confirmLabel}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Sheet>
+  )
+}

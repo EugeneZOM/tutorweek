@@ -1,0 +1,34 @@
+import tailwindcss from '@tailwindcss/vite'
+import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icon-180.png'],
+      manifest: {
+        name: 'Репетитор — розклад і оплати',
+        short_name: 'Репетитор',
+        description: 'Розклад, оплати й фінанси репетитора',
+        lang: 'uk',
+        display: 'standalone',
+        start_url: '/',
+        background_color: '#f8fafc',
+        theme_color: '#4f46e5',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Firebase auth helper pages must never be served from the cache
+        navigateFallbackDenylist: [/^\/__\//],
+      },
+    }),
+  ],
+})

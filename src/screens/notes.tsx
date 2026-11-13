@@ -1,0 +1,241 @@
+import { useMemo, useRef, useState } from 'react'
+import { useData } from '../data/DataContext'
+import { newId } from '../data/store'
+import { datePart, formatDayShort, nowStr, timePart } from '../domain/dates'
+import type { Occurrence } from '../domain/occurrences'
+import type { Note, Student } from '../domain/types'
+import { confirmAction, cx, toast } from '../ui/format'
+import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
+import { Avatar, Button, Card, Empty, Input, Section, Sheet } from '../ui/kit'
+import { LessonSheet } from './LessonSheet'
+
+/** A note shown in a feed: a free note or a lesson's note. */
+type FeedItem = { kind: 'note'; at: string; note: Note } | { kind: 'lesson'; at: string; lesson: Occurrence }
+
+function useFeed(studentId?: string | null) {
+  const { data, ledger } = useData()
+  return useMemo(() => {
+    const items: FeedItem[] = []
+    for (const n of data.notes) {
+      if (studentId === undefined || (studentId === null ? !n.studentId : n.studentId === studentId)) items.push({ kind: 'note', at: n.date, note: n })
+    }
+    if (studentId !== null) {
+      for (const sl of ledger.byStudent.values()) {
+        if (studentId !== undefined && sl.student.id !== studentId) continue
+        for (const o of sl.occurrences) if (o.note) items.push({ kind: 'lesson', at: o.start, lesson: o })
+      }
+    }
+    return items.sort((a, b) => b.at.localeCompare(a.at))
+  }, [data.notes, ledger, studentId])
+}
+
+function whenText(at: string) {
+  return `${formatDayShort(datePart(at))} ${at.slice(0, 4) !== nowStr().slice(0, 4) ? at.slice(0, 4) + ' ' : ''}· ${timePart(at)}`
+}
+
+/** Textarea + button to add a note. */
+function Composer({ studentId, placeholder }: { studentId?: string; placeholder: string }) {
+  const { store } = useData()
+  const [text, setText] = useState('')
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const add = () => {
+    if (!text.trim()) return
+    void store.put('notes', { id: newId(), studentId, date: nowStr(), text: text.trim() } satisfies Note)
+    setText('')
+    toast('Нотатку додано')
+  }
+  return (
+    <Card className="space-y-2 p-3!">
+      <textarea
+        ref={ref}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          e.target.style.height = 'auto'
+          e.target.style.height = `${e.target.scrollHeight}px`
+        }}
+        rows={2}
+        placeholder={placeholder}
+        className="block w-full resize-none rounded-2xl bg-slate-50 px-3.5 py-3 text-base outline-none placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-800"
+      />
+      {text.trim() && (
+        <div className="flex animate-fade-in justify-end">
+          <Button variant="primary" size="sm" onClick={add}>
+            Додати нотатку
+          </Button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function FeedRow({ item, showStudent, onOpenNote, onOpenLesson }: { item: FeedItem; showStudent?: boolean; onOpenNote: (n: Note) => void; onOpenLesson: (o: Occurrence) => void }) {
+  const { data } = useData()
+  const sid = item.kind === 'note' ? item.note.studentId : item.lesson.studentId
+  const student = sid ? data.students.find((s) => s.id === sid) : undefined
+  return (
+    <button
+      onClick={() => (item.kind === 'note' ? onOpenNote(item.note) : onOpenLesson(item.lesson))}
+      className="flex w-full gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800"
+    >
+      {showStudent ? (
+        student ? <Avatar name={student.name} size={32} /> : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-800"><IconNote className="h-4 w-4" /></div>
+      ) : (
+        <div className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', item.kind === 'lesson' ? 'bg-indigo-50 text-indigo-500 dark:bg-indigo-950' : 'bg-amber-50 text-amber-500 dark:bg-amber-950')}>
+          {item.kind === 'lesson' ? <IconCalendar className="h-4 w-4" /> : <IconNote className="h-4 w-4" />}
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-slate-500">
+          {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? 'Загальна'} · </span>}
+          {item.kind === 'lesson' ? `заняття ${formatDayShort(datePart(item.at))}, ${timePart(item.at)}` : whenText(item.at)}
+        </div>
+        <div className="mt-0.5 text-[15px] leading-snug whitespace-pre-wrap">{item.kind === 'note' ? item.note.text : item.lesson.note}</div>
+      </div>
+    </button>
+  )
+}
+
+/** Notes section on a student's page: free notes + lesson notes, newest first. */
+export function StudentNotes({ student, onOpenLesson }: { student: Student; onOpenLesson: (o: Occurrence) => void }) {
+  const feed = useFeed(student.id)
+  const [all, setAll] = useState(false)
+  const [editing, setEditing] = useState<Note | null>(null)
+  const shown = all ? feed : feed.slice(0, 5)
+  return (
+    <Section title="Нотатки">
+      <Composer studentId={student.id} placeholder="Нова нотатка про учня…" />
+      {feed.length > 0 && (
+        <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
+          {shown.map((it) => (
+            <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
+          ))}
+        </Card>
+      )}
+      {feed.length > 5 && !all && (
+        <button className="w-full py-1 text-sm font-medium text-indigo-600" onClick={() => setAll(true)}>
+          Показати всі ({feed.length})
+        </button>
+      )}
+      {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
+    </Section>
+  )
+}
+
+/** All notes across students, with search and a filter. */
+export function NotesView({ onBack }: { onBack: () => void }) {
+  const { data } = useData()
+  const [filter, setFilter] = useState<string | undefined | null>(undefined) // undefined = all, null = general
+  const [q, setQ] = useState('')
+  const [editing, setEditing] = useState<Note | null>(null)
+  const [lesson, setLesson] = useState<Occurrence | null>(null)
+  const feed = useFeed(filter)
+  const allFeed = useFeed(undefined)
+  const query = q.trim().toLowerCase()
+  const items = query
+    ? feed.filter((it) => (it.kind === 'note' ? it.note.text : it.lesson.note ?? '').toLowerCase().includes(query))
+    : feed
+
+  const withNotes = new Set(allFeed.map((it) => (it.kind === 'note' ? it.note.studentId : it.lesson.studentId)).filter(Boolean) as string[])
+  const students = data.students.filter((s) => withNotes.has(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+
+  return (
+    <div className="space-y-5">
+      <div className="animate-fade-up">
+        <button className="-ml-1 flex items-center gap-0.5 py-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" onClick={onBack}>
+          <IconChevronLeft className="h-5 w-5" /> Учні
+        </button>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Нотатки</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">Ваші нотатки та нотатки до занять — в одному місці.</p>
+      </div>
+
+      <Composer studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? 'Нотатка про учня…' : 'Загальна нотатка: напр. купити зошити'} />
+
+      <div className="relative">
+        <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук у нотатках" className="pl-11" />
+      </div>
+
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        {[
+          { key: 'all', label: 'Усі', value: undefined as string | undefined | null },
+          { key: 'general', label: 'Загальні', value: null },
+          ...students.map((s) => ({ key: s.id, label: s.name, value: s.id })),
+        ].map((c) => (
+          <button
+            key={c.key}
+            onClick={() => setFilter(c.value)}
+            className={cx(
+              'min-h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition active:scale-95',
+              filter === c.value ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-white text-slate-600 ring-1 ring-slate-900/5 dark:bg-slate-800 dark:text-slate-300',
+            )}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      {items.length === 0 ? (
+        <Empty icon={<IconNote className="h-6 w-6" />} title={query ? 'Нічого не знайдено' : 'Нотаток ще немає'}>
+          {!query && 'Пишіть нотатки тут, на сторінці учня або в картці заняття.'}
+        </Empty>
+      ) : (
+        <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
+          {items.map((it) => (
+            <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} showStudent={filter === undefined} onOpenNote={setEditing} onOpenLesson={setLesson} />
+          ))}
+        </Card>
+      )}
+
+      {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
+      {lesson && <LessonSheet occurrence={lesson} onClose={() => setLesson(null)} />}
+    </div>
+  )
+}
+
+function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
+  const { data, store } = useData()
+  const [text, setText] = useState(note.text)
+  const student = data.students.find((s) => s.id === note.studentId)
+  return (
+    <Sheet title="Нотатка" subtitle={`${student?.name ?? 'Загальна'} · ${whenText(note.date)}`} onClose={onClose}>
+      {(close) => (
+        <div className="space-y-4">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={5}
+            className="block w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-base outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
+          />
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            disabled={!text.trim() || text === note.text}
+            onClick={() => {
+              void store.put('notes', { ...note, text: text.trim() })
+              toast('Збережено')
+              close()
+            }}
+          >
+            Зберегти
+          </Button>
+          <Button
+            variant="danger"
+            size="sm"
+            className="w-full"
+            onClick={async () => {
+              const ok = await confirmAction({ title: 'Видалити нотатку?', confirmLabel: 'Видалити', danger: true })
+              if (!ok) return
+              void store.remove('notes', note.id)
+              toast('Нотатку видалено')
+              close()
+            }}
+          >
+            <IconTrash className="h-4 w-4" /> Видалити
+          </Button>
+        </div>
+      )}
+    </Sheet>
+  )
+}

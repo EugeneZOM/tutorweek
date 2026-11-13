@@ -1,0 +1,49 @@
+import type { AppData, CollectionName } from '../domain/types'
+import { clean, emptyData, type Doc, type Store } from './store'
+
+const KEY = 'teacher-space:data:v1'
+
+/** Device-only store used when Firebase is not configured (development / demo). */
+export class LocalStore implements Store {
+  private data: AppData
+  private listeners = new Set<(d: AppData) => void>()
+
+  constructor() {
+    this.data = emptyData()
+    try {
+      const raw = localStorage.getItem(KEY)
+      if (raw) this.data = { ...emptyData(), ...JSON.parse(raw) }
+    } catch {
+      // storage unavailable or corrupt: start empty
+    }
+  }
+
+  subscribe(cb: (d: AppData) => void) {
+    this.listeners.add(cb)
+    cb(this.data)
+    return () => {
+      this.listeners.delete(cb)
+    }
+  }
+
+  async put<T extends Doc>(collection: CollectionName, doc: T) {
+    const list = this.data[collection] as Doc[]
+    const next = [...list.filter((d) => d.id !== doc.id), clean(doc)]
+    this.commit({ ...this.data, [collection]: next })
+  }
+
+  async remove(collection: CollectionName, id: string) {
+    const list = this.data[collection] as Doc[]
+    this.commit({ ...this.data, [collection]: list.filter((d) => d.id !== id) })
+  }
+
+  private commit(next: AppData) {
+    this.data = next
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next))
+    } catch {
+      // ignore quota / private mode errors
+    }
+    for (const l of this.listeners) l(next)
+  }
+}
