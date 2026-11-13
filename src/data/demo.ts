@@ -72,6 +72,18 @@ export function buildDemoData(today: DateStr): AppData {
       birthday: bday(6, 90),
       contacts: [{ id: 'c1', role: 'Мама', name: 'Гончар Юлія', phone: '+380 66 404 40 40', telegram: 'yulia_honchar' }],
     }),
+    // finished studying three weeks ago — in the archive, history kept
+    student('demo-st-ihor', 'Ігор Савчук', 500, {
+      note: 'Підготовка до вступу — склав іспит 🎉',
+      archived: true,
+      endedAt: day(3, 5),
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Савчук Леся', phone: '+380 68 777 88 99' }],
+    }),
+    // a brand-new student starting next week
+    student('demo-st-veronika', 'Вероніка Лисенко', 450, {
+      birthday: bday(8, 300),
+      contacts: [{ id: 'c1', role: 'Мама', name: 'Лисенко Марина', telegram: 'maryna_lys' }],
+    }),
     student('demo-st-liza', 'Ліза Романенко', 500, {
       birthday: bday(14, 250),
       telegram: 'liza_r',
@@ -107,6 +119,9 @@ export function buildDemoData(today: DateStr): AppData {
     sched('demo-sc-denys-thu', 'demo-st-denys', 4, '18:00', 60, 'demo-sub-math'),
     // Friday: 1
     sched('demo-sc-maria-fri', 'demo-st-maria', 5, '15:00', 45, 'demo-sub-eng'),
+    sched('demo-sc-veronika-tue', 'demo-st-veronika', 2, '18:00', 60, 'demo-sub-eng', day(7, 1)),
+    // Friday (finished)
+    sched('demo-sc-ihor-fri', 'demo-st-ihor', 5, '17:00', 60, 'demo-sub-math'),
     // Saturday: 3
     sched('demo-sc-maksym-sat', 'demo-st-maksym', 6, '10:00', 45, 'demo-sub-prep'),
     sched('demo-sc-oleh-sat', 'demo-st-oleh', 6, '11:00', 60, 'demo-sub-ukr'),
@@ -190,6 +205,8 @@ export function buildDemoData(today: DateStr): AppData {
     // Maksym: monthly, ahead
     pay('demo-pay-maksym-1', 'demo-st-maksym', day(0, 3), 2800),
     pay('demo-pay-maksym-2', 'demo-st-maksym', day(5, 3), 2800),
+    // Ihor: paid for everything before finishing
+    pay('demo-pay-ihor-1', 'demo-st-ihor', day(0, 5), 2000),
     // Liza: started later, owes a bit
     pay('demo-pay-liza-1', 'demo-st-liza', day(2, 3), 2000),
     pay('demo-pay-liza-2', 'demo-st-liza', day(4, 3), 2000),

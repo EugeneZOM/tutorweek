@@ -82,5 +82,6 @@ export const STATUS_META = {
 
 export function StatusBadge({ o }: { o: Occurrence }) {
   const m = STATUS_META[o.effectiveStatus]
+  if (o.effectiveStatus === 'missed' && o.charged) return <Badge tone="amber">Пропуск · оплачується</Badge>
   return <Badge tone={m.tone}>{m.label}</Badge>
 }

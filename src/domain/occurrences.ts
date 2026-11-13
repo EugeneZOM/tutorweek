@@ -15,6 +15,8 @@ export interface Occurrence {
   effectiveStatus: EffectiveStatus
   /** The break this scheduled lesson falls into (then effectiveStatus = 'paused'). */
   breakId?: string
+  /** Billed and counted as earned: given lessons and paid misses. */
+  charged: boolean
   price: number
   note?: string
   subjectId?: string
@@ -40,9 +42,9 @@ export function currentPrice(student: Student | undefined, date: DateStr): numbe
   return priceAt(student, date)
 }
 
-/** Lessons that count as given (and are therefore charged). */
+/** Lessons that are billed: given ones and misses marked as paid. */
 export function isCharged(o: Occurrence): boolean {
-  return o.effectiveStatus === 'done'
+  return o.charged
 }
 
 /** Break covering the date for this student (own break wins over the tutor's vacation). */
@@ -72,6 +74,7 @@ function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, s
     duration: l.duration,
     status: l.status,
     effectiveStatus: effective(l.status, end, now),
+    charged: effective(l.status, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed),
     price: l.price ?? priceAt(student, datePart(l.start)),
     note: l.note,
     subjectId: l.subjectId ?? scheduleSubject,
@@ -96,9 +99,12 @@ export function getOccurrences(
 
   for (const s of data.schedules) {
     const student = students.get(s.studentId)
-    if (!student || student.archived) continue
+    if (!student) continue
     let d = s.from > from ? s.from : from
-    const last = s.to && s.to < to ? s.to : to
+    // studies ended (or archived by an older version without a date): no lessons after that day
+    const studentEnd = student.endedAt ?? (student.archived ? datePart(now) : undefined)
+    let last = s.to && s.to < to ? s.to : to
+    if (studentEnd && studentEnd < last) last = studentEnd
     // jump to the first matching weekday
     d = addDays(d, (s.weekday - weekday(d) + 7) % 7)
     for (; d <= last; d = addDays(d, 7)) {
@@ -117,6 +123,7 @@ export function getOccurrences(
         duration: s.duration,
         status: 'planned',
         effectiveStatus: brk ? 'paused' : effective('planned', end, now),
+        charged: !brk && end <= now,
         breakId: brk?.id,
         price: priceAt(student, d),
         subjectId: s.subjectId,
@@ -154,4 +161,21 @@ export function findOverlaps(occurrences: Occurrence[], target: { id: string; st
       o.start < target.end &&
       target.start < o.end,
   )
+}
+
+/** A lesson that actually happens (or will): given, planned or a paid miss. */
+export function isActiveLesson(o: Occurrence): boolean {
+  return o.charged || o.effectiveStatus === 'planned' || o.effectiveStatus === 'done'
+}
+
+/** First and last real lesson of a student (occurrences sorted by start). */
+export function lessonSpan(occurrences: Occurrence[]): { first?: Occurrence; last?: Occurrence } {
+  let first: Occurrence | undefined
+  let last: Occurrence | undefined
+  for (const o of occurrences) {
+    if (!isActiveLesson(o)) continue
+    if (!first) first = o
+    last = o
+  }
+  return { first, last }
 }

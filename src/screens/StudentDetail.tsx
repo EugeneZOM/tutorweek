@@ -3,13 +3,14 @@ import { useData } from '../data/DataContext'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
-import { currentPrice, type Occurrence } from '../domain/occurrences'
+import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconPlus, IconSend, IconTrash, IconUndo, IconWallet } from '../ui/icons'
 import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet } from '../ui/kit'
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
+import { EndStudiesSheet } from './EndStudies'
 import { AboutStudent, ContactsSection, telegramUrl, telUrl } from './contacts'
 import { StudentNotes } from './notes'
 import { contactsOf, migrateContacts } from '../domain/people'
@@ -21,7 +22,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const { data, ledger, store, now } = useData()
   const sl = ledger.byStudent.get(student.id)
   const b = sl?.balance
-  const [sheet, setSheet] = useState<'payment' | 'edit' | 'slot' | null>(null)
+  const [sheet, setSheet] = useState<'payment' | 'refund' | 'edit' | 'slot' | 'end' | null>(null)
   const [breakEdit, setBreakEdit] = useState<Break | 'new' | null>(null)
   const [lesson, setLesson] = useState<Occurrence | null>(null)
   const [showAllLessons, setShowAllLessons] = useState(false)
@@ -61,17 +62,17 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
     toast('Оплату видалено')
   }
 
-  const toggleArchive = async () => {
-    if (!student.archived) {
-      const ok = await confirmAction({
-        title: 'Перенести в архів?',
-        message: 'Учень зникне зі списку, а його заняття — з розкладу. Історія оплат збережеться, і учня можна буде повернути.',
-        confirmLabel: 'В архів',
-      })
-      if (!ok) return
-    }
+  const span = lessonSpan(occurrences)
+  const startedOn = span.first ? datePart(span.first.start) : schedules[0]?.from
+  const ended = !!student.endedAt || student.archived
+
+  const resume = () => {
+    void store.put('students', { ...student, endedAt: undefined, archived: false })
+    toast('Учня повернуто — додайте дні в розклад')
+  }
+  const toggleArchive = () => {
     void store.put('students', { ...student, archived: !student.archived })
-    toast(student.archived ? 'Учня повернуто з архіву' : 'Учня перенесено в архів')
+    toast(student.archived ? 'Учень знову у списку' : 'Учня перенесено в архів')
     if (!student.archived) onBack()
   }
 
@@ -94,6 +95,15 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold tracking-tight">{student.name}</h1>
             <div className="text-sm text-slate-500 dark:text-slate-400">{fmtMoney(price)} за заняття</div>
+            {startedOn && (
+              <div className="text-xs text-slate-400">
+                {student.endedAt
+                  ? `Заняття: ${formatDayShort(startedOn)} ${startedOn.slice(0, 4)} – ${formatDayShort(student.endedAt)} ${student.endedAt.slice(0, 4)}`
+                  : startedOn > today()
+                    ? `Перше заняття ${formatDayShort(startedOn)}`
+                    : `Займається з ${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`}
+              </div>
+            )}
           </div>
           <button
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
@@ -277,12 +287,27 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
         )}
       </Section>
 
-      <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
-        {student.archived ? <IconUndo className="h-4 w-4" /> : <IconArchive className="h-4 w-4" />}
-        {student.archived ? 'Повернути з архіву' : 'Перенести в архів'}
-      </Button>
+      {ended ? (
+        <div className="space-y-2">
+          <div className="rounded-2xl bg-slate-200/60 p-3.5 text-center text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            👋 Навчання завершено{student.endedAt && ` ${formatDayShort(student.endedAt)}`}
+          </div>
+          <Button variant="primary" className="w-full" onClick={resume}>
+            <IconUndo className="h-4 w-4" /> Учень повертається до занять
+          </Button>
+          <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
+            <IconArchive className="h-4 w-4" /> {student.archived ? 'Показати у списку учнів' : 'Сховати в архів'}
+          </Button>
+        </div>
+      ) : (
+        <Button variant="secondary" className="w-full text-slate-500" onClick={() => setSheet('end')}>
+          👋 Завершити навчання
+        </Button>
+      )}
 
       {sheet === 'payment' && <PaymentSheet student={student} onClose={() => setSheet(null)} />}
+      {sheet === 'refund' && <PaymentSheet student={student} initialKind="refund" onClose={() => setSheet(null)} />}
+      {sheet === 'end' && <EndStudiesSheet student={student} onClose={() => setSheet(null)} onRefund={() => setSheet('refund')} onArchived={onBack} />}
       {sheet === 'edit' && <EditStudentSheet student={student} onClose={() => setSheet(null)} />}
       {sheet === 'slot' && <AddSlotSheet student={student} onClose={() => setSheet(null)} />}
       {breakEdit && (
@@ -350,16 +375,22 @@ const PAYMENT_META: Record<PaymentKind, { label: string; desc: string; icon: Rea
   },
 }
 
-function PaymentSheet({ student, onClose }: { student: Student; onClose: () => void }) {
+function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: Student; onClose: () => void; initialKind?: PaymentKind }) {
   const { ledger, store } = useData()
   const b = ledger.byStudent.get(student.id)?.balance
   const price = currentPrice(student, today())
   const openPackages = (b?.packages ?? []).filter((p) => p.left > 0)
   const canRefund = openPackages.length > 0 || (b?.moneyLeft ?? 0) > 0
 
-  const [kind, setKind] = useState<PaymentKind>('money')
+  const [kind, setKind] = useState<PaymentKind>(initialKind)
   const [date, setDate] = useState(today())
-  const [amount, setAmount] = useState(String(b && b.debtAmount > 0 ? b.debtAmount : price || ''))
+  const [amount, setAmount] = useState(() => {
+    if (initialKind === 'refund') {
+      const pkg = openPackages[0]
+      return pkg ? String(Math.round(pkg.left * pkg.unitPrice)) : String(b?.moneyLeft ?? '')
+    }
+    return String(b && b.debtAmount > 0 ? b.debtAmount : price || '')
+  })
   const [count, setCount] = useState(8)
   const [packageId, setPackageId] = useState(openPackages[0]?.paymentId ?? '')
   const [note, setNote] = useState('')

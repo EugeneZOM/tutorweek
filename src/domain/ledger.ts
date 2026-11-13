@@ -40,7 +40,7 @@ export function buildLedger(data: AppData, now: DateTimeStr, horizon?: DateStr):
     const price = currentPrice(student, nowDate)
     const balance = studentBalance(payments, occurrences, price, now)
     const willBeCharged = occurrences.filter(
-      (o) => o.effectiveStatus === 'done' || (o.effectiveStatus === 'planned' && o.start > now),
+      (o) => o.charged || (o.effectiveStatus === 'planned' && o.start > now),
     )
     const forecast = allocate(payments, willBeCharged).allocations
     byStudent.set(student.id, { student, price, occurrences, balance, forecast })
@@ -127,7 +127,7 @@ export function financeSummary(data: AppData, ledger: Ledger, from: DateStr, to:
     for (const o of sl.occurrences) {
       const d = datePart(o.start)
       if (d < from || d > to) continue
-      if (o.effectiveStatus === 'cancelled' || o.effectiveStatus === 'missed') {
+      if (o.effectiveStatus === 'cancelled' || (o.effectiveStatus === 'missed' && !o.charged)) {
         skippedCount++
         continue
       }
@@ -139,7 +139,7 @@ export function financeSummary(data: AppData, ledger: Ledger, from: DateStr, to:
       if (!alloc) continue
       const sp = split(o.subjectId)
       sp.count++
-      if (o.effectiveStatus === 'done') {
+      if (o.charged) {
         earned += alloc.earned
         sp.earned += alloc.earned
         givenCount++

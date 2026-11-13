@@ -169,7 +169,7 @@ export function studentBalance(
   price: number,
   now: DateTimeStr,
 ): StudentBalance {
-  const charged = occurrences.filter((o) => o.effectiveStatus === 'done' && o.start <= now)
+  const charged = occurrences.filter((o) => o.charged && o.start <= now)
   const res = allocate(payments, charged)
   const packageLeft = res.packages.reduce((s, p) => s + p.left, 0)
   const prepaidLessons = packageLeft + (price > 0 ? Math.floor((res.moneyLeft + EPS) / price) : 0)

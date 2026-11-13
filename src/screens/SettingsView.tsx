@@ -9,6 +9,7 @@ import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons
 import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } from '../ui/kit'
 import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
+import { BackupSection } from './BackupSection'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
 import { BreakList, BreakSheet } from './breaks'
@@ -169,6 +170,8 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
         </p>
       </Section>
 
+      <BackupSection />
+
       <Section title="Збереження даних">
         <Card className="space-y-3">
           {cloud ? (
@@ -191,7 +194,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
         </Card>
       </Section>
 
-      <p className="pb-2 text-center text-xs text-slate-400">Репетитор · версія 0.2</p>
+      <p className="pb-2 text-center text-xs text-slate-400">Репетитор · версія 0.3</p>
 
       {vacation && <BreakSheet existing={vacation === 'new' ? undefined : vacation} onClose={() => setVacation(null)} />}
       {editing && <SubjectSheet subject={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}

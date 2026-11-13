@@ -75,6 +75,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       note: note.trim() || undefined,
       // store only when it differs from the schedule's subject
       subjectId: subjectId !== scheduleSubject ? subjectId : undefined,
+      chargeMissed: o.status === 'missed' && o.charged ? true : undefined,
       ...patch,
     }
   }
@@ -136,7 +137,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                     key={t.status}
                     onClick={() => {
                       if (on) return
-                      void store.put('lessons', build({ status: t.status, start: o.start, duration: o.duration }))
+                      void store.put('lessons', build({ status: t.status, start: o.start, duration: o.duration, chargeMissed: undefined }))
                       toast(STATUS_TOAST[t.status])
                       close()
                     }}
@@ -156,7 +157,29 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 )
               })}
             </div>
-            <p className="px-1 text-xs text-slate-500 dark:text-slate-400">Скасовані заняття і пропуски не потрібно оплачувати.</p>
+            {o.effectiveStatus === 'missed' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !(o.status === 'missed' && o.charged)
+                  void store.put('lessons', build({ status: 'missed', start: o.start, duration: o.duration, chargeMissed: next || undefined }))
+                  toast(next ? 'Пропуск буде оплачено' : 'Пропуск без оплати')
+                  close()
+                }}
+                className="flex w-full animate-fade-in items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left transition active:scale-[0.98] dark:bg-amber-950/40"
+              >
+                <span className="text-xl">💰</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold">Пропуск оплачується</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Якщо учень не попередив — заняття оплачується, як проведене.</span>
+                </span>
+                <span className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300', (o.status === 'missed' && o.charged) ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-600')}>
+                  <span className={cx('absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-300 ease-(--ease-spring)', (o.status === 'missed' && o.charged) && 'translate-x-5')} />
+                </span>
+              </button>
+            ) : (
+              <p className="px-1 text-xs text-slate-500 dark:text-slate-400">Скасовані заняття і пропуски не потрібно оплачувати (пропуск можна зробити платним).</p>
+            )}
           </section>
 
           <section className="space-y-3">

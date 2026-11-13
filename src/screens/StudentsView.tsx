@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useData } from '../data/DataContext'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
-import { today, weekdayShort } from '../domain/dates'
+import { addDays, datePart, formatDayShort, today, weekdayShort } from '../domain/dates'
+import { lessonSpan } from '../domain/occurrences'
 import type { Contact, Schedule, Student } from '../domain/types'
 import { fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconNote, IconPlus, IconUsers } from '../ui/icons'
@@ -18,7 +19,21 @@ export function BalanceLine({ b }: { b: StudentBalance | undefined }) {
   if (!b) return null
   if (b.debtAmount > 0) return <Badge tone="red">не оплачено {lessonsWord(b.debtCount)} · {fmtMoney(b.debtAmount)}</Badge>
   if (b.prepaidLessons > 0) return <Badge tone="green">оплачено наперед: {lessonsWord(b.prepaidLessons)}</Badge>
+  if (b.allocations.size === 0) return null // no lessons yet — nothing to pay for
   return <Badge>все оплачено ✓</Badge>
+}
+
+/** "New" for the first two weeks, "starts on …" before the first lesson, "finished" after the end. */
+function StageBadge({ student }: { student: Student }) {
+  const { ledger } = useData()
+  if (student.endedAt) return <Badge>👋 навчання завершено</Badge>
+  const first = lessonSpan(ledger.byStudent.get(student.id)?.occurrences ?? []).first
+  if (!first) return null
+  const d = datePart(first.start)
+  const t = today()
+  if (d > t) return <Badge tone="indigo">🌱 починає {formatDayShort(d)}</Badge>
+  if (d >= addDays(t, -14)) return <Badge tone="indigo">🌱 новий</Badge>
+  return null
 }
 
 export function scheduleSummary(schedules: Schedule[], studentId: string) {
@@ -127,6 +142,7 @@ export function StudentsView({
                     {studentSubjects(data.schedules, s.id).map((id) => (
                       <SubjectBadge key={id} subjectId={id} />
                     ))}
+                    <StageBadge student={s} />
                     <BalanceLine b={ledger.byStudent.get(s.id)?.balance} />
                     <BreakBadge studentId={s.id} />
                   </div>

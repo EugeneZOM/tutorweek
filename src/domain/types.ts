@@ -43,7 +43,10 @@ export interface Student extends DemoFlag {
   contact?: string
   note?: string
   prices: PricePoint[]
+  /** hidden from the students list (history, payments and debts are kept) */
   archived: boolean
+  /** last day of studies: no scheduled lessons after it */
+  endedAt?: DateStr
   birthday?: DateStr
   /** the student's own phone / Telegram */
   phone?: string
@@ -105,6 +108,8 @@ export interface Lesson extends DemoFlag {
   note?: string
   /** Overrides the schedule's subject (or sets it for one-off lessons). */
   subjectId?: string
+  /** status 'missed' only: the student didn't warn — the lesson is paid as if given */
+  chargeMissed?: boolean
 }
 
 export type PaymentKind = 'money' | 'package' | 'refund'

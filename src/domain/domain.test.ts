@@ -194,7 +194,7 @@ describe('demo data', () => {
     // a regular week without breaks (14–20 Dec)
     const occ = getOccurrences(d, '2026-12-14', '2026-12-20', '2026-11-13T20:00').filter((o) => o.effectiveStatus === 'planned')
     const perDay = [1, 2, 3, 4, 5, 6, 7].map((wd) => occ.filter((o) => new Date(o.start).getDay() === wd % 7).length)
-    expect(perDay).toEqual([3, 2, 4, 2, 1, 3, 0])
+    expect(perDay).toEqual([3, 3, 4, 2, 1, 3, 0])
     const now = getOccurrences(d, '2026-11-16', '2026-11-16', '2026-11-13T20:00')
     expect(now.find((o) => o.studentId === 'demo-st-denys')?.effectiveStatus).toBe('paused')
   })
@@ -271,5 +271,49 @@ describe('received vs earned', () => {
     expect(f.earned).toBe(2500)
     expect(f.gap).toEqual({ paidBefore: 1000, paidWithin: 1000, paidAfter: 500, unpaid: 0, receivedForOther: 0 })
     expect(f.received).toBe(1000)
+  })
+})
+
+describe('end of studies', () => {
+  it('keeps history and debts but stops lessons after endedAt', () => {
+    const d = data({ students: [{ ...student, endedAt: '2026-11-10', archived: true }] })
+    const occ = getOccurrences(d, '2026-11-01', '2026-11-30', '2026-11-20T00:00')
+    expect(occ.map((o) => o.start)).toEqual(['2026-11-02T16:00', '2026-11-09T16:00'])
+    const ledger = buildLedger(d, '2026-11-20T00:00')
+    expect(ledger.byStudent.get('s1')!.balance.debtAmount).toBe(1000)
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.earned).toBe(1000)
+    expect(f.debtors).toHaveLength(1)
+  })
+})
+
+describe('paid miss', () => {
+  it('a missed lesson marked as paid is billed and earned', () => {
+    const lesson = {
+      id: scheduleLessonId('sch1', '2026-11-09'), studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00',
+      start: '2026-11-09T16:00', duration: 60, status: 'missed' as const, chargeMissed: true,
+    }
+    const d = data({ lessons: [lesson] })
+    const ledger = buildLedger(d, '2026-11-12T00:00')
+    expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(2)
+    const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
+    expect(f.earned).toBe(1000)
+    expect(f.skippedCount).toBe(0)
+  })
+})
+
+describe('backup', () => {
+  it('round-trips all data and rejects foreign files', async () => {
+    const { backupJson, parseBackup, lessonsCsv, paymentsCsv } = await import('../data/backup')
+    const { buildDemoData } = await import('../data/demo')
+    const d = buildDemoData('2026-11-13')
+    const parsed = parseBackup(backupJson(d))
+    expect(parsed.data).toEqual(d)
+    expect(parsed.counts.students).toBe(d.students.length)
+    expect(() => parseBackup('{"hello":1}')).toThrow(/не схожий/)
+    expect(() => parseBackup('not json')).toThrow(/JSON/)
+    const ledger = buildLedger(d, '2026-11-13T20:00')
+    expect(lessonsCsv(d, ledger).split('\r\n')[0]).toBe('﻿Дата;Час;Учень;Предмет;Тривалість;Статус;Ціна, ₴;Не оплачено, ₴;Нотатка')
+    expect(paymentsCsv(d).split('\r\n').length).toBe(d.payments.length + 1)
   })
 })

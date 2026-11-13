@@ -14,7 +14,7 @@ import {
   today,
   weekdayShort,
 } from '../domain/dates'
-import { getOccurrences, type Occurrence } from '../domain/occurrences'
+import { getOccurrences, lessonSpan, type Occurrence } from '../domain/occurrences'
 import { cx, fmtMoney, greeting, lessonsWord, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSparkles, IconUsers, IconWallet } from '../ui/icons'
 import { addDemoData, isEmpty } from '../data/demo'
@@ -68,6 +68,15 @@ export function DayView({
     return result.sort((a, b) => a.plannedStart!.localeCompare(b.plannedStart!))
   }, [data, date, now])
   const students = new Map(data.students.map((s) => [s.id, s]))
+  // first lesson of every student, last one of those who finished studying
+  const spans = useMemo(() => {
+    const m = new Map<string, { first?: string; last?: string }>()
+    for (const sl of ledger.byStudent.values()) {
+      const sp = lessonSpan(sl.occurrences)
+      m.set(sl.student.id, { first: sp.first?.id, last: sl.student.endedAt ? sp.last?.id : undefined })
+    }
+    return m
+  }, [ledger])
 
   const go = (next: string) => {
     const d = next > date ? 'right' : 'left'
@@ -223,6 +232,8 @@ export function DayView({
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SubjectBadge subjectId={o.subjectId} />
                         <StatusBadge o={o} />
+                        {spans.get(o.studentId)?.first === o.id && <Badge tone="green">🌱 перше заняття</Badge>}
+                        {spans.get(o.studentId)?.last === o.id && <Badge>👋 останнє заняття</Badge>}
                         {o.moved && o.plannedStart && (
                           <Badge tone="amber">
                             перенесено з{' '}
