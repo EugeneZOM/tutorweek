@@ -6,10 +6,11 @@ import { today } from '../domain/dates'
 import type { Break, Subject, SubjectColor } from '../domain/types'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons'
-import { Button, Card, Empty, Field, Hint, Input, Section, Sheet } from '../ui/kit'
+import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } from '../ui/kit'
 import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { isStandalone } from '../ui/install'
+import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
 import { BreakList, BreakSheet } from './breaks'
 
 export interface Account {
@@ -22,6 +23,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
   const [editing, setEditing] = useState<Subject | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
   const [vacation, setVacation] = useState<Break | 'new' | null>(null)
+  const [theme, setTheme] = useState<ThemePref>(getThemePref)
   const empty = isEmpty(data)
   const demo = demoCount(data)
   const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
@@ -109,7 +111,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
           ) : empty ? (
             <>
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Хочете спершу роздивитися, як усе працює? Додамо 4 вигаданих учнів з розкладом, оплатами, пакетом, боргом і перенесеними заняттями.
+                Хочете спершу роздивитися, як усе працює? Додамо 8 вигаданих учнів з розкладом, оплатами, пакетами, боргами, канікулами й днями народження.
               </p>
               <Button
                 variant="primary"
@@ -131,6 +133,24 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
             </p>
           )}
         </Card>
+      </Section>
+
+      <Section title="Оформлення">
+        <Segmented
+          value={theme}
+          onChange={(t) => {
+            setTheme(t)
+            setThemePref(t)
+          }}
+          options={[
+            { value: 'system', label: '🌓 Авто' },
+            { value: 'light', label: '☀️ Світла' },
+            { value: 'dark', label: '🌙 Темна' },
+          ]}
+        />
+        <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+          {theme === 'system' ? 'Авто — як на телефоні чи комп’ютері: вдень світла, ввечері темна (якщо так налаштовано).' : 'Тема зберігається для цього пристрою.'}
+        </p>
       </Section>
 
       <Section title="Застосунок на пристрої">
