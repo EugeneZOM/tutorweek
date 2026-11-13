@@ -3,12 +3,19 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const BUILD_TIME = new Date().toISOString()
+
 export default defineConfig({
+  define: {
+    __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // the new version waits until the user taps "Оновити" (see src/ui/pwa.ts) — no surprise reloads mid-input
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['favicon.svg', 'icon-180.png'],
       manifest: {
         name: 'Репетитор — розклад і оплати',

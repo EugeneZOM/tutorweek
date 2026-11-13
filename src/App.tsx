@@ -12,6 +12,7 @@ import { today } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
 import { Button, ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
+import { UpdatePrompt } from './screens/UpdatePrompt'
 import { bannerDismissed, detectPlatform, dismissBanner, isStandalone } from './ui/install'
 
 type Tab = 'day' | 'students' | 'finance' | 'settings'
@@ -177,5 +178,10 @@ export function Splash() {
 
 export default function App() {
   if (window.location.pathname.startsWith('/install')) return <InstallPage />
-  return isFirebaseConfigured ? <CloudApp /> : <LocalApp />
+  return (
+    <>
+      {isFirebaseConfigured ? <CloudApp /> : <LocalApp />}
+      <UpdatePrompt />
+    </>
+  )
 }

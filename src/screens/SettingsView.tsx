@@ -12,6 +12,7 @@ import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
+import { buildLabel, checkForUpdate, isUpdateReady } from '../ui/pwa'
 import { BreakList, BreakSheet } from './breaks'
 
 export interface Account {
@@ -25,6 +26,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
   const [busy, setBusy] = useState(false)
   const [vacation, setVacation] = useState<Break | 'new' | null>(null)
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
+  const [checking, setChecking] = useState(false)
   const empty = isEmpty(data)
   const demo = demoCount(data)
   const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
@@ -194,7 +196,23 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
         </Card>
       </Section>
 
-      <p className="pb-2 text-center text-xs text-slate-400">Репетитор · версія 0.3</p>
+      <div className="space-y-2 pb-2 text-center">
+        <p className="text-xs text-slate-400">Репетитор · версія 0.3 · збірка {buildLabel()}</p>
+        <button
+          className="text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
+          disabled={checking}
+          onClick={async () => {
+            setChecking(true)
+            const found = await checkForUpdate(true)
+            // give a freshly found version a moment to download
+            if (found && !isUpdateReady()) await new Promise((r) => setTimeout(r, 2500))
+            setChecking(false)
+            if (!found && !isUpdateReady()) toast('У вас остання версія ✓')
+          }}
+        >
+          {checking ? 'Перевіряю…' : 'Перевірити оновлення'}
+        </button>
+      </div>
 
       {vacation && <BreakSheet existing={vacation === 'new' ? undefined : vacation} onClose={() => setVacation(null)} />}
       {editing && <SubjectSheet subject={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
