@@ -95,6 +95,7 @@ export function getOccurrences(
 ): Occurrence[] {
   const students = new Map(data.students.map((s) => [s.id, s]))
   const lessonIds = new Set(data.lessons.map((l) => l.id))
+  const legacyEnd = legacyArchiveEnds(data)
   const result: Occurrence[] = []
 
   for (const s of data.schedules) {
@@ -102,7 +103,7 @@ export function getOccurrences(
     if (!student) continue
     let d = s.from > from ? s.from : from
     // studies ended (or archived by an older version without a date): no lessons after that day
-    const studentEnd = student.endedAt ?? (student.archived ? datePart(now) : undefined)
+    const studentEnd = student.endedAt ?? (student.archived ? (legacyEnd.get(student.id) ?? datePart(now)) : undefined)
     let last = s.to && s.to < to ? s.to : to
     if (studentEnd && studentEnd < last) last = studentEnd
     // jump to the first matching weekday
@@ -141,6 +142,22 @@ export function getOccurrences(
   }
 
   return result.sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id))
+}
+
+/**
+ * Students archived by an early version had no end date. Their lessons stop at their last recorded
+ * activity (a payment or a saved lesson) instead of running on until today.
+ */
+function legacyArchiveEnds(data: AppData): Map<string, DateStr> {
+  const result = new Map<string, DateStr>()
+  const legacy = new Set(data.students.filter((s) => s.archived && !s.endedAt).map((s) => s.id))
+  if (legacy.size === 0) return result
+  const bump = (id: string, d: DateStr) => {
+    if (legacy.has(id) && (!result.has(id) || d > result.get(id)!)) result.set(id, d)
+  }
+  for (const p of data.payments) bump(p.studentId, p.date)
+  for (const l of data.lessons) bump(l.studentId, datePart(l.start))
+  return result
 }
 
 /** Earliest date anything could have happened — the start of the billing timeline. */

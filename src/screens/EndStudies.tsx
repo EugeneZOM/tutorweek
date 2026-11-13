@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../data/DataContext'
-import { datePart, formatDayShort, today } from '../domain/dates'
+import { datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
+import { planResume, previousSlots } from '../domain/studies'
+import { newId } from '../data/store'
 import { lessonSpan } from '../domain/occurrences'
 import type { Student } from '../domain/types'
 import { cx, fmtMoney, lessonsWord, toast } from '../ui/format'
@@ -102,6 +104,67 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
             }}
           >
             👋 Завершити навчання
+          </Button>
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+/** "The student is back": choose the return date and optionally restore the previous weekly slots. */
+export function ResumeSheet({ student, onClose }: { student: Student; onClose: () => void }) {
+  const { data, store } = useData()
+  const slots = previousSlots(data, student)
+  const [date, setDate] = useState(today())
+  const [restore, setRestore] = useState(slots.length > 0)
+
+  return (
+    <Sheet title="Учень повертається" subtitle={student.name} onClose={onClose}>
+      {(close) => (
+        <div className="space-y-5">
+          <Field label="З якого дня заняття знову">
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          {student.endedAt && (
+            <Hint>
+              Між {formatDayShort(student.endedAt)} і {date ? formatDayShort(date) : '…'} занять не буде — нічого не з’явиться «заднім числом» і не
+              порахується в оплатах.
+            </Hint>
+          )}
+          {slots.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setRestore(!restore)}
+              className="flex w-full items-start gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] dark:bg-slate-800/60"
+            >
+              <span className={cx('mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition', restore ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 dark:border-slate-600')}>
+                {restore && '✓'}
+              </span>
+              <span>
+                <span className="block text-sm font-semibold">Відновити попередній розклад</span>
+                <span className="block text-xs text-slate-500">
+                  {slots.map((s) => `${weekdayEvery(s.weekday)} о ${s.time}`).join(', ')}
+                </span>
+              </span>
+            </button>
+          ) : (
+            <p className="text-sm text-slate-500">Після повернення додайте дні занять у розділі «Розклад».</p>
+          )}
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            disabled={!date}
+            onClick={() => {
+              const plan = planResume(data, student, date, restore)
+              for (const s of plan.close) void store.put('schedules', s)
+              for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
+              void store.put('students', plan.student)
+              toast(plan.create.length ? `Заняття знову з ${formatDayShort(date)}` : 'Учня повернуто — додайте дні в розклад')
+              close()
+            }}
+          >
+            Повернути до занять
           </Button>
         </div>
       )}

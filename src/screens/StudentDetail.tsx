@@ -10,7 +10,7 @@ import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconP
 import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet } from '../ui/kit'
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
-import { EndStudiesSheet } from './EndStudies'
+import { EndStudiesSheet, ResumeSheet } from './EndStudies'
 import { AboutStudent, ContactsSection, telegramUrl, telUrl } from './contacts'
 import { StudentNotes } from './notes'
 import { contactsOf, migrateContacts } from '../domain/people'
@@ -22,7 +22,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const { data, ledger, store, now } = useData()
   const sl = ledger.byStudent.get(student.id)
   const b = sl?.balance
-  const [sheet, setSheet] = useState<'payment' | 'refund' | 'edit' | 'slot' | 'end' | null>(null)
+  const [sheet, setSheet] = useState<'payment' | 'refund' | 'edit' | 'slot' | 'end' | 'resume' | null>(null)
   const [breakEdit, setBreakEdit] = useState<Break | 'new' | null>(null)
   const [lesson, setLesson] = useState<Occurrence | null>(null)
   const [showAllLessons, setShowAllLessons] = useState(false)
@@ -66,10 +66,6 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const startedOn = span.first ? datePart(span.first.start) : schedules[0]?.from
   const ended = !!student.endedAt || student.archived
 
-  const resume = () => {
-    void store.put('students', { ...student, endedAt: undefined, archived: false })
-    toast('Учня повернуто — додайте дні в розклад')
-  }
   const toggleArchive = () => {
     void store.put('students', { ...student, archived: !student.archived })
     toast(student.archived ? 'Учень знову у списку' : 'Учня перенесено в архів')
@@ -292,7 +288,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <div className="rounded-2xl bg-slate-200/60 p-3.5 text-center text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             👋 Навчання завершено{student.endedAt && ` ${formatDayShort(student.endedAt)}`}
           </div>
-          <Button variant="primary" className="w-full" onClick={resume}>
+          <Button variant="primary" className="w-full" onClick={() => setSheet('resume')}>
             <IconUndo className="h-4 w-4" /> Учень повертається до занять
           </Button>
           <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
@@ -307,6 +303,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
 
       {sheet === 'payment' && <PaymentSheet student={student} onClose={() => setSheet(null)} />}
       {sheet === 'refund' && <PaymentSheet student={student} initialKind="refund" onClose={() => setSheet(null)} />}
+      {sheet === 'resume' && <ResumeSheet student={student} onClose={() => setSheet(null)} />}
       {sheet === 'end' && <EndStudiesSheet student={student} onClose={() => setSheet(null)} onRefund={() => setSheet('refund')} onArchived={onBack} />}
       {sheet === 'edit' && <EditStudentSheet student={student} onClose={() => setSheet(null)} />}
       {sheet === 'slot' && <AddSlotSheet student={student} onClose={() => setSheet(null)} />}

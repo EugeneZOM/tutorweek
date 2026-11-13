@@ -317,3 +317,28 @@ describe('backup', () => {
     expect(paymentsCsv(d).split('\r\n').length).toBe(d.payments.length + 1)
   })
 })
+
+describe('resume studies', () => {
+  it('leaves the gap empty and restores the old slots from the return date', async () => {
+    const { planResume } = await import('./studies')
+    const ended = { ...student, endedAt: '2026-11-09', archived: true }
+    const sch = { ...schedule, to: undefined }
+    const d0 = data({ students: [ended], schedules: [sch], payments: [money('p', '2026-11-01', 1000)] })
+    const plan = planResume(d0, ended, '2026-11-30', true)
+    const d = data({
+      students: [plan.student],
+      schedules: [...plan.close, ...plan.create.map((c, i) => ({ ...c, id: `n${i}` }))],
+      payments: d0.payments,
+    })
+    const occ = getOccurrences(d, '2026-11-01', '2026-12-07', '2026-12-01T00:00').map((o) => o.start)
+    expect(occ).toEqual(['2026-11-02T16:00', '2026-11-09T16:00', '2026-11-30T16:00', '2026-12-07T16:00'])
+    const ledger = buildLedger(d, '2026-11-29T00:00')
+    expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(0)
+  })
+
+  it('a student archived by an old version stops at the last activity, not today', () => {
+    const d = data({ students: [{ ...student, archived: true }], payments: [money('p', '2026-11-09', 1000)] })
+    const ledger = buildLedger(d, '2026-11-30T00:00')
+    expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(0)
+  })
+})

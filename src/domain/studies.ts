@@ -1,0 +1,43 @@
+import { addDays } from './dates'
+import type { AppData, DateStr, Schedule, Student } from './types'
+
+/** The weekly slots the student had when they stopped (to offer restoring them). */
+export function previousSlots(data: AppData, student: Student): Schedule[] {
+  const own = data.schedules.filter((s) => s.studentId === student.id)
+  if (own.length === 0) return []
+  // slots that were running on the last day (endedAt, or the latest `to` among them)
+  const lastDay = student.endedAt ?? own.reduce<DateStr>((m, s) => (s.to && s.to > m ? s.to : m), '')
+  const active = own.filter((s) => s.from <= lastDay && (!s.to || s.to >= lastDay))
+  const seen = new Set<string>()
+  return active
+    .filter((s) => {
+      const key = `${s.weekday}-${s.time}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time))
+}
+
+export interface ResumePlan {
+  /** existing schedules to close (so nothing appears between the end and the return) */
+  close: Schedule[]
+  /** new schedules starting on the return date */
+  create: Omit<Schedule, 'id'>[]
+  student: Student
+}
+
+/**
+ * Bring a student back: the gap between the last lesson and `resumeOn` stays empty,
+ * optionally the previous weekly slots start again on `resumeOn`.
+ */
+export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
+  const endDay = student.endedAt ?? addDays(resumeOn, -1)
+  const close = data.schedules
+    .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && s.from <= endDay)
+    .map((s) => ({ ...s, to: endDay }))
+  const create = restoreSlots
+    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
+    : []
+  return { close, create, student: { ...student, endedAt: undefined, archived: false } }
+}

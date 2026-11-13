@@ -121,7 +121,7 @@ export function buildDemoData(today: DateStr): AppData {
     sched('demo-sc-maria-fri', 'demo-st-maria', 5, '15:00', 45, 'demo-sub-eng'),
     sched('demo-sc-veronika-tue', 'demo-st-veronika', 2, '18:00', 60, 'demo-sub-eng', day(7, 1)),
     // Friday (finished)
-    sched('demo-sc-ihor-fri', 'demo-st-ihor', 5, '17:00', 60, 'demo-sub-math'),
+    { ...sched('demo-sc-ihor-fri', 'demo-st-ihor', 5, '17:00', 60, 'demo-sub-math'), to: day(3, 5) },
     // Saturday: 3
     sched('demo-sc-maksym-sat', 'demo-st-maksym', 6, '10:00', 45, 'demo-sub-prep'),
     sched('demo-sc-oleh-sat', 'demo-st-oleh', 6, '11:00', 60, 'demo-sub-ukr'),
