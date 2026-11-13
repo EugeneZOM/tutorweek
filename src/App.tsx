@@ -10,7 +10,9 @@ import { StudentForm, StudentsView } from './screens/StudentsView'
 import { cx } from './ui/format'
 import { today } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
-import { Button, ConfirmHost, ToastHost } from './ui/kit'
+import { Button, ConfirmHost, Sheet, ToastHost } from './ui/kit'
+import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
+import { bannerDismissed, detectPlatform, dismissBanner, isStandalone } from './ui/install'
 
 type Tab = 'day' | 'students' | 'finance' | 'settings'
 
@@ -26,6 +28,10 @@ function Shell({ account }: { account?: Account }) {
   const [openStudent, setOpenStudent] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState(false)
   const [dayDate, setDayDate] = useState(today)
+  const [installOpen, setInstallOpen] = useState(false)
+  const [showBanner, setShowBanner] = useState(
+    () => !isStandalone() && !bannerDismissed() && ['ios', 'android'].includes(detectPlatform()),
+  )
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -36,6 +42,17 @@ function Shell({ account }: { account?: Account }) {
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
       <main className="px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]">
+        {tab === 'day' && showBanner && (
+          <div className="mb-4">
+            <InstallBanner
+              onOpen={() => setInstallOpen(true)}
+              onDismiss={() => {
+                dismissBanner()
+                setShowBanner(false)
+              }}
+            />
+          </div>
+        )}
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">
           {tab === 'day' && (
             <DayView
@@ -48,7 +65,7 @@ function Shell({ account }: { account?: Account }) {
               }}
             />
           )}
-          {tab === 'settings' && <SettingsView account={account} cloud={isFirebaseConfigured} />}
+          {tab === 'settings' && <SettingsView account={account} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
           {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={() => setNewStudent(true)} />}
           {tab === 'finance' && (
             <FinanceView
@@ -95,6 +112,11 @@ function Shell({ account }: { account?: Account }) {
           }}
         />
       )}
+      {installOpen && (
+        <Sheet title="Встановити на пристрій" subtitle="Щоб відкривати як звичайну програму" onClose={() => setInstallOpen(false)}>
+          <InstallGuide />
+        </Sheet>
+      )}
       <ToastHost />
       <ConfirmHost />
     </div>
@@ -129,6 +151,11 @@ function CloudApp() {
           Увійти через Google
         </Button>
         <p className="max-w-xs text-xs text-slate-400">Вхід потрібен, щоб дані були однакові на телефоні й комп’ютері.</p>
+        {!isStandalone() && (
+          <a href="/install" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+            📲 Як встановити на телефон чи комп’ютер →
+          </a>
+        )}
         {error && <p className="text-sm text-rose-600">Не вдалося увійти. Спробуйте ще раз.</p>}
       </div>
     )
@@ -149,5 +176,6 @@ export function Splash() {
 }
 
 export default function App() {
+  if (window.location.pathname.startsWith('/install')) return <InstallPage />
   return isFirebaseConfigured ? <CloudApp /> : <LocalApp />
 }

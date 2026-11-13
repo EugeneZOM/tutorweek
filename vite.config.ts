@@ -13,7 +13,14 @@ export default defineConfig({
       manifest: {
         name: 'Репетитор — розклад і оплати',
         short_name: 'Репетитор',
-        description: 'Розклад, оплати й фінанси репетитора',
+        description: 'Розклад занять, оплати учнів, борги, канікули та заробіток репетитора',
+        id: '/',
+        scope: '/',
+        categories: ['education', 'productivity', 'business'],
+        shortcuts: [
+          { name: 'Розклад', url: '/', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Як встановити', url: '/install', icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+        ],
         lang: 'uk',
         display: 'standalone',
         start_url: '/',

@@ -9,6 +9,7 @@ import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons
 import { Button, Card, Empty, Field, Hint, Input, Section, Sheet } from '../ui/kit'
 import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
+import { isStandalone } from '../ui/install'
 import { BreakList, BreakSheet } from './breaks'
 
 export interface Account {
@@ -16,7 +17,7 @@ export interface Account {
   onSignOut: () => void
 }
 
-export function SettingsView({ account, cloud }: { account?: Account; cloud: boolean }) {
+export function SettingsView({ account, cloud, onInstall }: { account?: Account; cloud: boolean; onInstall: () => void }) {
   const { data, store } = useData()
   const [editing, setEditing] = useState<Subject | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -130,6 +131,22 @@ export function SettingsView({ account, cloud }: { account?: Account; cloud: boo
             </p>
           )}
         </Card>
+      </Section>
+
+      <Section title="Застосунок на пристрої">
+        <Card className="flex items-center gap-3">
+          <img src="/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{isStandalone() ? 'Встановлено ✓' : 'Встановіть як програму'}</div>
+            <div className="text-xs text-slate-500">iPhone, Android, Mac, Windows</div>
+          </div>
+          <Button size="sm" onClick={onInstall}>
+            Інструкція
+          </Button>
+        </Card>
+        <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+          Поділитися з іншим репетитором: <a className="font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
+        </p>
       </Section>
 
       <Section title="Збереження даних">
