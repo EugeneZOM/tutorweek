@@ -5,55 +5,55 @@
     <script>
       // apply the saved theme before first paint (no light/dark flash)
       try {
-        var t = localStorage.getItem('teacher-space:theme')
+        var t = localStorage.getItem('tutorweek:theme') || localStorage.getItem('teacher-space:theme')
         if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
       } catch (e) {}
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <title>Репетитор — розклад занять, оплати учнів і заробіток</title>
+    <title>TutorWeek — розклад і оплати репетитора</title>
     <meta
       name="description"
-      content="Безкоштовний застосунок для репетитора: розклад занять, перенесення, оплати поштучно й пакетами, борги учнів, канікули та заробіток за тиждень, місяць і рік. Працює на телефоні без App Store."
+      content="TutorWeek — безкоштовний застосунок для репетитора: розклад занять, перенесення, оплати поштучно й пакетами, борги учнів, канікули та заробіток за тиждень, місяць і рік. Працює на телефоні без App Store."
     />
-    <meta name="keywords" content="репетитор, розклад занять, облік оплат, облік учнів, застосунок для репетитора, приватні уроки, заробіток репетитора" />
-    <link rel="canonical" href="https://teacher-space-179ac.firebaseapp.com/" />
+    <meta name="keywords" content="TutorWeek, репетитор, розклад занять, облік оплат, облік учнів, застосунок для репетитора, приватні уроки, заробіток репетитора" />
+    <link rel="canonical" href="https://tutorweek.web.app/" />
     <meta name="robots" content="index, follow" />
 
     <!-- Open Graph (Telegram, Viber, Facebook…) -->
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="uk_UA" />
-    <meta property="og:site_name" content="Репетитор" />
-    <meta property="og:title" content="Репетитор — розклад, оплати й заробіток в одному застосунку" />
+    <meta property="og:site_name" content="TutorWeek" />
+    <meta property="og:title" content="TutorWeek — розклад, оплати й заробіток репетитора" />
     <meta property="og:description" content="Розклад занять, оплати учнів, борги, канікули та заробіток. Безкоштовно, на телефоні й комп’ютері." />
-    <meta property="og:url" content="https://teacher-space-179ac.firebaseapp.com/" />
-    <meta property="og:image" content="https://teacher-space-179ac.firebaseapp.com/og-image.jpg" />
+    <meta property="og:url" content="https://tutorweek.web.app/" />
+    <meta property="og:image" content="https://tutorweek.web.app/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Репетитор — розклад занять, оплати учнів і заробіток" />
+    <meta property="og:image:alt" content="TutorWeek — розклад і оплати репетитора" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Репетитор — розклад, оплати й заробіток" />
+    <meta name="twitter:title" content="TutorWeek — розклад і оплати репетитора" />
     <meta name="twitter:description" content="Розклад занять, оплати учнів, борги, канікули та заробіток. Безкоштовно." />
-    <meta name="twitter:image" content="https://teacher-space-179ac.firebaseapp.com/og-image.jpg" />
+    <meta name="twitter:image" content="https://tutorweek.web.app/og-image.jpg" />
 
     <!-- App / PWA -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-180.png" />
     <meta name="theme-color" content="#f1f5f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#020617" media="(prefers-color-scheme: dark)" />
-    <meta name="application-name" content="Репетитор" />
+    <meta name="application-name" content="TutorWeek" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Репетитор" />
+    <meta name="apple-mobile-web-app-title" content="TutorWeek" />
     <meta name="format-detection" content="telephone=no" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
-        "name": "Репетитор",
-        "url": "https://teacher-space-179ac.firebaseapp.com/",
+        "name": "TutorWeek",
+        "url": "https://tutorweek.web.app/",
         "description": "Застосунок для репетитора: розклад занять, оплати учнів поштучно й пакетами, борги, канікули та заробіток.",
         "applicationCategory": "BusinessApplication",
         "operatingSystem": "iOS, Android, macOS, Windows",
@@ -66,7 +66,7 @@
   <body>
     <div id="root"></div>
     <noscript>
-      <h1>Репетитор — розклад занять, оплати учнів і заробіток</h1>
+      <h1>TutorWeek — розклад і оплати репетитора</h1>
       <p>Застосунок для репетитора: розклад, перенесення занять, оплати поштучно й пакетами, борги, канікули та заробіток. Для роботи увімкніть JavaScript.</p>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>

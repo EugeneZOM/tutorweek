@@ -72,7 +72,7 @@ export async function promptInstall(): Promise<boolean> {
   return outcome === 'accepted'
 }
 
-const BANNER_KEY = 'teacher-space:install-banner-dismissed'
+const BANNER_KEY = 'tutorweek:install-banner-dismissed'
 
 export function bannerDismissed(): boolean {
   try {

@@ -3,7 +3,9 @@ import type { Ledger } from '../domain/ledger'
 import type { AppData, CollectionName } from '../domain/types'
 import { COLLECTIONS, emptyData, type Store } from './store'
 
-const APP = 'teacher-space'
+const APP = 'tutorweek'
+/** the app's former name: backups saved under it must still restore */
+const OLD_APP = 'teacher-space'
 const VERSION = 1
 
 export interface BackupFile {
@@ -33,8 +35,8 @@ export function parseBackup(text: string): ParsedBackup {
     throw new Error('Це не файл резервної копії (не вдалося прочитати JSON).')
   }
   const file = raw as Partial<BackupFile>
-  if (!file || typeof file !== 'object' || file.app !== APP || typeof file.data !== 'object' || !file.data) {
-    throw new Error('Цей файл не схожий на резервну копію застосунку «Репетитор».')
+  if (!file || typeof file !== 'object' || ![APP, OLD_APP].includes(file.app as string) || typeof file.data !== 'object' || !file.data) {
+    throw new Error('Цей файл не схожий на резервну копію застосунку «TutorWeek».')
   }
   const data = emptyData()
   const counts = {} as Record<CollectionName, number>
@@ -134,9 +136,9 @@ export async function saveFile(name: string, content: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-export const backupName = (ext: string, kind = 'backup') => `repetytor-${kind}-${today()}.${ext}`
+export const backupName = (ext: string, kind = 'backup') => `tutorweek-${kind}-${today()}.${ext}`
 
-const LAST_KEY = 'teacher-space:last-backup'
+const LAST_KEY = 'tutorweek:last-backup'
 export function lastBackupDate(): string | null {
   try {
     return localStorage.getItem(LAST_KEY)

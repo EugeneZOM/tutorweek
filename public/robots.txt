@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://teacher-space-179ac.firebaseapp.com/sitemap.xml
+Sitemap: https://tutorweek.web.app/sitemap.xml

@@ -197,7 +197,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
       </Section>
 
       <div className="space-y-2 pb-2 text-center">
-        <p className="text-xs text-slate-400">Репетитор · версія 0.3 · збірка {buildLabel()}</p>
+        <p className="text-xs text-slate-400">TutorWeek · версія 0.3 · збірка {buildLabel()}</p>
         <button
           className="text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
           disabled={checking}

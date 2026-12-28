@@ -10,7 +10,7 @@ import { registerSW } from 'virtual:pwa-register'
 
 const CHECK_EVERY_MS = 60 * 60 * 1000
 const MIN_GAP_MS = 60 * 1000
-const UPDATED_FLAG = 'teacher-space:just-updated'
+const UPDATED_FLAG = 'tutorweek:just-updated'
 
 let needRefresh = false
 let registration: ServiceWorkerRegistration | undefined

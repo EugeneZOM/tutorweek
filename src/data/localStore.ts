@@ -1,7 +1,7 @@
 import type { AppData, CollectionName } from '../domain/types'
 import { clean, emptyData, type Doc, type Store } from './store'
 
-const KEY = 'teacher-space:data:v1'
+const KEY = 'tutorweek:data:v1'
 
 /** Device-only store used when Firebase is not configured (development / demo). */
 export class LocalStore implements Store {

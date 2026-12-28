@@ -1,7 +1,7 @@
 /** Theme preference: follow the device, or force light / dark. Stored per device. */
 export type ThemePref = 'system' | 'light' | 'dark'
 
-const KEY = 'teacher-space:theme'
+const KEY = 'tutorweek:theme'
 const media = typeof window !== 'undefined' ? window.matchMedia('(prefers-color-scheme: dark)') : null
 
 export function getThemePref(): ThemePref {

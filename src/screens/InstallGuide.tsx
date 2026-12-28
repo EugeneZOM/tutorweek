@@ -55,7 +55,7 @@ const GUIDES: Record<Platform, Guide[]> = {
         <>Натисніть <B>«Поділитися»</B> <ShareIcon /> — внизу екрана на iPhone, вгорі праворуч на iPad.</>,
         <>Прогорніть список і оберіть <B>«На початковий екран»</B> <AddSquareIcon />.</>,
         <>Якщо є перемикач <B>«Відкривати як вебпрограму»</B> — залиште його увімкненим. Натисніть <B>«Додати»</B>.</>,
-        <>Відкривайте <B>«Репетитор»</B> іконкою на головному екрані й увійдіть через Google уже там.</>,
+        <>Відкривайте <B>«TutorWeek»</B> іконкою на головному екрані й увійдіть через Google уже там.</>,
       ],
     },
   ],
@@ -67,7 +67,7 @@ const GUIDES: Record<Platform, Guide[]> = {
         <>Відкрийте цю сторінку в <B>Chrome</B>.</>,
         <>Натисніть меню <DotsIcon /> праворуч угорі.</>,
         <>Оберіть <B>«Встановити застосунок»</B> або <B>«Додати на головний екран»</B> → <B>«Встановити»</B>.</>,
-        <>Іконка <B>«Репетитор»</B> з’явиться на головному екрані та серед програм.</>,
+        <>Іконка <B>«TutorWeek»</B> з’явиться на головному екрані та серед програм.</>,
       ],
     },
     {
@@ -167,7 +167,7 @@ export function InstallGuide() {
             }}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-semibold text-indigo-700 transition active:scale-[0.97]"
           >
-            <IconPlus className="h-5 w-5" /> Встановити «Репетитор»
+            <IconPlus className="h-5 w-5" /> Встановити «TutorWeek»
           </button>
         </Card>
       )}
@@ -219,7 +219,7 @@ export function InstallPage() {
       <header className="mb-6 flex animate-fade-up items-center gap-4">
         <img src="/icon-192.png" alt="" className="h-16 w-16 rounded-[18px] shadow-lg shadow-indigo-500/30" />
         <div>
-          <h1 className="text-2xl leading-tight font-bold tracking-tight">Як встановити «Репетитор»</h1>
+          <h1 className="text-2xl leading-tight font-bold tracking-tight">Як встановити «TutorWeek»</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">На телефон чи комп’ютер — без App Store</p>
         </div>
       </header>

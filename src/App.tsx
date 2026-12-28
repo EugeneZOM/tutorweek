@@ -145,7 +145,7 @@ function CloudApp() {
       <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
         <div className="animate-fade-up">
           <img src="/icon-192.png" alt="" className="mx-auto h-20 w-20 rounded-[22px] shadow-xl shadow-indigo-500/30" />
-          <h1 className="mt-5 text-3xl font-bold tracking-tight">Репетитор</h1>
+          <h1 className="mt-5 text-3xl font-bold tracking-tight">TutorWeek</h1>
           <p className="mt-2 text-slate-500">Розклад, оплати й заробіток — в одному місці</p>
         </div>
         <Button variant="primary" size="lg" className="w-full max-w-xs animate-fade-up [animation-delay:120ms]" onClick={() => signIn().catch((e) => setError(String(e?.message ?? e)))}>

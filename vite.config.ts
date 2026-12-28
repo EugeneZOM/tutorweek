@@ -18,8 +18,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icon-180.png'],
       manifest: {
-        name: 'Репетитор — розклад і оплати',
-        short_name: 'Репетитор',
+        name: 'TutorWeek — розклад і оплати репетитора',
+        short_name: 'TutorWeek',
         description: 'Розклад занять, оплати учнів, борги, канікули та заробіток репетитора',
         id: '/',
         scope: '/',
