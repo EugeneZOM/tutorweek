@@ -23,5 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 
+# own Firebase project and site (see .firebaserc.example)
+.firebaserc
+
 # Firebase deploy cache
 .firebase/

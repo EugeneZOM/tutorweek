@@ -1,15 +1,17 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import { sitePlugin } from './vite.site.ts'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const BUILD_TIME = new Date().toISOString()
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: {
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
   },
   plugins: [
+    sitePlugin(loadEnv(mode, process.cwd()).VITE_SITE_URL),
     react(),
     tailwindcss(),
     VitePWA({
@@ -45,4 +47,4 @@ export default defineConfig({
       },
     }),
   ],
-})
+}))

@@ -39,20 +39,31 @@ npm test        # тести логіки оплат і фінансів
 npm run build   # збірка в dist/
 ```
 
-## Firebase
+## Свій проєкт
 
-Проєкт: `teacher-space-179ac` (див. `.firebaserc`). Конфіг вебзастосунку — у `.env.local` (не в git; приклад — `.env.example`).
-Firebase CLI встановлено в проєкт, тому команди запускаються через `npx`.
+Щоб опублікувати власну копію застосунку:
 
-```bash
-npx firebase login                      # один раз на комп’ютері
-npm run build && npx firebase deploy     # опублікувати застосунок і правила доступу
-```
+1. Створіть проєкт у [консолі Firebase](https://console.firebase.google.com) і додайте в нього вебзастосунок.
+2. Увімкніть Authentication → Sign-in method → **Google** та створіть базу Firestore.
+3. Скопіюйте приклади налаштувань і впишіть свої значення:
 
-- Застосунок: **https://tutorweek.web.app** (сайт `tutorweek` у проєкті Firebase, заданий у `firebase.json`).
-- Для входу через Google `tutorweek.web.app` має бути в Authentication → Authorized domains, а `https://tutorweek.web.app/__/auth/handler` — у дозволених redirect URI OAuth-клієнта. `VITE_FIREBASE_AUTH_DOMAIN=tutorweek.web.app`.
-- Вхід: Authentication → Sign-in method → **Google** має бути увімкнений.
-- База Firestore: регіон `nam5`; правила — `firestore.rules` (кожен бачить лише `users/{свій uid}/…`).
+   ```bash
+   cp .env.example .env.local
+   cp .firebaserc.example .firebaserc
+   ```
+
+4. Увійдіть у Firebase і опублікуйте застосунок разом із правилами доступу:
+
+   ```bash
+   npx firebase login
+   npm run build && npx firebase deploy
+   ```
+
+Обидва файли з вашими значеннями в git не потрапляють. Firebase CLI встановлено в проєкт, тому команди запускаються через `npx`.
+
+- ID сайту за замовчуванням збігається з ID проєкту.
+- Якщо `VITE_FIREBASE_AUTH_DOMAIN` — не типовий `*.firebaseapp.com`, додайте домен в Authentication → Authorized domains, а `https://<домен>/__/auth/handler` — у дозволені redirect URI OAuth-клієнта.
+- Правила доступу — `firestore.rules`: кожен бачить лише `users/{свій uid}/…`.
 
 ## Встановлення на iPhone
 
