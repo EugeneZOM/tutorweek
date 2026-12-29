@@ -3,7 +3,7 @@ import { allocate, refundable } from './billing'
 import { buildLedger, financeSummary } from './ledger'
 import { getOccurrences, priceToSave, scheduleLessonId, settleEnd } from './occurrences'
 import { emptyData } from '../data/store'
-import { lessonsReleased, lessonsUnderBreak, planResume, previousSlots } from './studies'
+import { lessonsReleased, lessonsToDetach, lessonsUnderBreak, planResume, previousSlots } from './studies'
 import type { AppData, Lesson, Payment } from './types'
 
 const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01', amount: 500 }], archived: false }
@@ -441,6 +441,35 @@ describe('resuming after an early archive', () => {
       const schedules = [...data.schedules.map((s) => plan.close.find((c) => c.id === s.id) ?? s), ...plan.create.map((c) => ({ ...c, id: 'n' }))]
       const after = { ...data, students: [plan.student], schedules }
       expect(buildLedger(after, '2027-12-29T12:00').byStudent.get('s')!.balance.debtCount).toBe(0)
+    }
+  })
+})
+
+describe('pauses and the end of studies', () => {
+  const ended = { id: 's', name: 'A', archived: false, prices: [], endedAt: '2026-12-28' }
+  const cancelled: Lesson = { id: 'x', studentId: 's', start: '2027-01-11T15:00', duration: 60, status: 'cancelled', pausedBy: 'p' }
+  const pause = { id: 'p', studentId: 's', from: '2027-01-08', to: '2027-01-15' }
+
+  it('does not bring a lesson back for a student who has finished', () => {
+    expect(lessonsReleased({ ...emptyData(), students: [ended], lessons: [cancelled], breaks: [pause] }, 'p')).toEqual([])
+  })
+
+  it('forgets the pause for lessons after the end, so a later return cannot revive them', () => {
+    const data = { ...emptyData(), lessons: [cancelled, { ...cancelled, id: 'before', start: '2026-12-21T15:00' }] }
+    expect(lessonsToDetach(data, 's', '2026-12-28')).toEqual([{ ...cancelled, pausedBy: undefined }])
+  })
+})
+
+describe('a day added to a finished student', () => {
+  const student = { id: 's', name: 'A', archived: false, prices: [], endedAt: '2026-12-14' }
+  const added = { id: 'w', studentId: 's', weekday: 3, time: '10:00', duration: 60, from: '2027-02-03' }
+
+  it('keeps its own later start on return', () => {
+    const data = { ...emptyData(), students: [student], schedules: [added] }
+    for (const restore of [true, false]) {
+      const plan = planResume(data, student, '2027-01-04', restore)
+      expect(plan.close).toEqual([])
+      expect(plan.create).toEqual([])
     }
   })
 })

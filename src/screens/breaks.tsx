@@ -216,7 +216,7 @@ export function BreakSheet({
                       changed.current = true
                       void store.remove('breaks', existing.id)
                       release()
-                    } else save({ to: addDays(todayDate, -1) })
+                    } else save({ from: existing.from, to: addDays(todayDate, -1) })
                     toast(forStudent ? t.breaks.ended : t.breaks.vacationEnded)
                     close()
                   }}

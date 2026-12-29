@@ -36,8 +36,9 @@ export interface ResumePlan {
 export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
   const endDay = student.endedAt ?? addDays(resumeOn, -1)
   const close = data.schedules
-    // one that would only start after the end must not come alive and bill the gap
-    .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && (s.from <= endDay || !!student.endedAt))
+    // one that starts inside the gap must not come alive and bill it; one that starts on the return date
+    // or later keeps its own start
+    .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && (s.from <= endDay || (!!student.endedAt && s.from < resumeOn)))
     .map((s) => ({ ...s, to: endDay }))
   // back before (or right after) the end: there is no gap, so the old slots simply go on. New ones
   // would either bill the same days twice or start later than the chosen date.
@@ -46,7 +47,9 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
     return { close: reopen, create: [], student: { ...student, endedAt: undefined, archived: false } }
   }
   const create = restoreSlots
-    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
+    ? previousSlots(data, student)
+        .filter((s) => s.from <= endDay || s.from < resumeOn)
+        .map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
     : []
   return { close, create, student: { ...student, endedAt: undefined, archived: false } }
 }
@@ -160,8 +163,21 @@ export function lessonsReleased(data: AppData, breakId: string, next?: Break): L
     if (l.pausedBy !== breakId || l.status !== 'cancelled') return []
     const holder = breaks.find((b) => covers(b, l.studentId, datePart(l.start)))
     if (holder?.id === breakId) return []
+    // finished since: there is nothing to bring back
+    const endedAt = data.students.find((s) => s.id === l.studentId)?.endedAt
+    if (endedAt && datePart(l.start) > endedAt) return []
     return [holder ? { ...l, pausedBy: holder.id } : { ...l, status: 'planned', pausedBy: undefined }]
   })
+}
+
+/**
+ * When studies end, lessons after that day stop being the pause's: otherwise removing the pause after
+ * a later return would bill them inside the gap. Returns the lessons to write.
+ */
+export function lessonsToDetach(data: AppData, studentId: string, end: DateStr): Lesson[] {
+  return data.lessons
+    .filter((l) => l.studentId === studentId && l.pausedBy && datePart(l.start) > end)
+    .map((l) => ({ ...l, pausedBy: undefined }))
 }
 
 /**

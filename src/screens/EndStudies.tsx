@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
 import { addDays, datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
-import { planResume, previousSlots } from '../domain/studies'
+import { lessonsToDetach, planResume, previousSlots } from '../domain/studies'
 import { newId } from '../data/store'
 import { lessonSpan, settleEnd } from '../domain/occurrences'
 import type { Student } from '../domain/types'
@@ -38,6 +38,7 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
     for (const l of data.lessons) {
       if (l.studentId === student.id && datePart(l.start) > end && l.status === 'planned') void store.remove('lessons', l.id)
     }
+    for (const l of lessonsToDetach(data, student.id, end)) void store.put('lessons', l)
     void store.put('students', { ...student, endedAt: end, archived: archive })
     toast(archive ? t.endStudies.doneArchived : t.endStudies.done)
   }

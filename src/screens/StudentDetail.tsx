@@ -387,6 +387,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
   const openPackages = (b?.packages ?? []).filter((p) => p.left > 0)
   const canRefund = openPackages.length > 0 || (b?.moneyLeft ?? 0) > 0
 
+  const [saving, setSaving] = useState(false)
   const [kind, setKind] = useState<PaymentKind>(initialKind)
   const [date, setDate] = useState(today())
   const refundSuggestion = (pid: string) => String((b && refundable(b, pid)) || '')
@@ -544,7 +545,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
             </Field>
           </div>
 
-          {kind === 'refund' && Number(amount) > refundLeft && <Warning>{t.student.refundOver(fmtMoney(refundLeft))}</Warning>}
+          {kind === 'refund' && !saving && Number(amount) > refundLeft && <Warning>{t.student.refundOver(fmtMoney(refundLeft))}</Warning>}
 
           <Button
             variant="primary"
@@ -562,6 +563,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 packageId: kind === 'refund' && packageId ? packageId : undefined,
                 note: note.trim() || undefined,
               }
+              setSaving(true)
               void store.put('payments', p)
               toast(kind === 'refund' ? t.student.refundSaved : t.student.paymentSaved(fmtMoney(p.amount)))
               close()
