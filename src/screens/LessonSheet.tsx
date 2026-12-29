@@ -1,5 +1,6 @@
+import { breakEmoji } from './breakUtils'
 import { useMemo, useState, type ReactNode } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
 import { findOverlaps, getOccurrences, priceAt, type Occurrence } from '../domain/occurrences'
@@ -8,7 +9,7 @@ import { confirmAction, cx, fmtMoney, toast } from '../ui/format'
 import { IconBan, IconCheck, IconClock, IconTrash, IconUndo, IconUserX } from '../ui/icons'
 import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet, Warning } from '../ui/kit'
 import { DurationPicker } from './common'
-import { BreakSheet, breakEmoji } from './breaks'
+import { BreakSheet } from './breaks'
 import { SubjectBadge, SubjectPicker } from './subjects'
 
 function useOverlapWarning(id: string, date: string, time: string, duration: number) {

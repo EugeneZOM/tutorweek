@@ -1,17 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { nowStr } from '../domain/dates'
-import { buildLedger, type Ledger } from '../domain/ledger'
+import { buildLedger } from '../domain/ledger'
 import type { AppData } from '../domain/types'
 import type { Store } from './store'
-
-interface DataContextValue {
-  data: AppData
-  ledger: Ledger
-  store: Store
-  now: string
-}
-
-const Ctx = createContext<DataContextValue | null>(null)
+import { Ctx } from './useData'
 
 /** Re-renders every minute so "past planned = done" stays current. */
 function useNow() {
@@ -39,10 +31,4 @@ export function DataProvider({ store, children }: { store: Store; children: Reac
     )
   }
   return <Ctx.Provider value={{ data, ledger, store, now }}>{children}</Ctx.Provider>
-}
-
-export function useData() {
-  const v = useContext(Ctx)
-  if (!v) throw new Error('useData outside DataProvider')
-  return v
 }

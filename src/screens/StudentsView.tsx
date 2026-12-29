@@ -1,5 +1,6 @@
+import { studentSubjects } from './studentUtils'
 import { useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayShort, today, weekdayShort } from '../domain/dates'
@@ -36,7 +37,7 @@ function StageBadge({ student }: { student: Student }) {
   return null
 }
 
-export function scheduleSummary(schedules: Schedule[], studentId: string) {
+function scheduleSummary(schedules: Schedule[], studentId: string) {
   const d = today()
   const list = schedules
     .filter((s) => s.studentId === studentId && (!s.to || s.to >= d))
@@ -46,13 +47,6 @@ export function scheduleSummary(schedules: Schedule[], studentId: string) {
   return sameTime
     ? `${list.map((s) => weekdayShort(s.weekday)).join(', ')} о ${list[0].time}`
     : list.map((s) => `${weekdayShort(s.weekday)} ${s.time}`).join(', ')
-}
-
-/** Subjects of the student's active schedules. */
-export function studentSubjects(schedules: Schedule[], studentId: string): string[] {
-  const d = today()
-  const ids = schedules.filter((s) => s.studentId === studentId && (!s.to || s.to >= d) && s.subjectId).map((s) => s.subjectId!)
-  return [...new Set(ids)]
 }
 
 function contactFromText(text: string): Contact[] {

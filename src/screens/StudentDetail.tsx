@@ -1,5 +1,7 @@
+import { studentSubjects } from './studentUtils'
+import { telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
@@ -11,11 +13,10 @@ import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, 
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
 import { EndStudiesSheet, ResumeSheet } from './EndStudies'
-import { AboutStudent, ContactsSection, telegramUrl, telUrl } from './contacts'
+import { AboutStudent, ContactsSection } from './contacts'
 import { StudentNotes } from './notes'
 import { contactsOf, migrateContacts } from '../domain/people'
 import { BreakBadge, BreakList, BreakSheet } from './breaks'
-import { studentSubjects } from './StudentsView'
 import { SubjectBadge, SubjectPicker } from './subjects'
 
 export function StudentDetail({ student, onBack }: { student: Student; onBack: () => void }) {

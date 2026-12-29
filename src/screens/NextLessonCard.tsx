@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { addDays, datePart, formatDayMedium, parseDate, timePart } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
 import { IconChevronRight, IconClock } from '../ui/icons'

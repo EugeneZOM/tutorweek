@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { backupJson, backupName, lastBackupDate, lessonsCsv, markBackupDone, parseBackup, paymentsCsv, restoreBackup, saveFile } from '../data/backup'
 import { daysUntil } from '../domain/people'
 import { formatDayShort, today } from '../domain/dates'

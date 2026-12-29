@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { formatPeriod, periodPhrase, periodRange, shiftPeriod, today, type Period } from '../domain/dates'
 import { buildLedger, financeSummary } from '../domain/ledger'
 import type { FinanceSummary, SubjectSplit } from '../domain/ledger'

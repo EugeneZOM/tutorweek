@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { datePart, formatDayMedium } from '../domain/dates'
 import { daysUntil, upcomingBirthdays, yearsWord, type BirthdayEvent } from '../domain/people'
 import { cx, plural } from '../ui/format'
@@ -8,7 +8,7 @@ import { Avatar, Card } from '../ui/kit'
 
 export const BIRTHDAY_LOOKAHEAD_DAYS = 7
 
-export function whenBirthday(today: string, date: string) {
+function whenBirthday(today: string, date: string) {
   const n = daysUntil(today, date)
   if (n === 0) return 'сьогодні 🎉'
   if (n === 1) return 'завтра'
@@ -16,7 +16,7 @@ export function whenBirthday(today: string, date: string) {
 }
 
 /** Who: "Марія Коваль" or "Олена Іваненко · мама, Петрик Іваненко". */
-export function birthdayWho(e: BirthdayEvent) {
+function birthdayWho(e: BirthdayEvent) {
   if (e.isStudent) return { title: e.name, sub: '' }
   const first = e.studentName.split(/[\s,]+/)[0]
   return { title: `${e.role ?? 'Контакт'} (${first})`, sub: e.name !== e.role ? e.name : '' }

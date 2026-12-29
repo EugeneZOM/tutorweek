@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { addDemoData, demoCount, isEmpty, removeDemoData } from '../data/demo'
 import { newId } from '../data/store'
 import { today } from '../domain/dates'

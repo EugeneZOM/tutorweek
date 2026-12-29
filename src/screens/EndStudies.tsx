@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
 import { planResume, previousSlots } from '../domain/studies'
 import { newId } from '../data/store'

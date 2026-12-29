@@ -29,15 +29,29 @@ React · TypeScript · Vite · Tailwind CSS · Firebase (Auth, Firestore, Hostin
 
 ```bash
 npm install
-npm run dev
+npm run dev:local   # локальний режим: дані лише в цьому браузері
 ```
 
-Без `.env.local` застосунок працює в **локальному режимі**: дані зберігаються лише в цьому браузері.
+`npm run dev` бере налаштування з `.env.local` і працює зі **справжньою базою**. Без `.env.local` обидві команди запускають локальний режим.
 
 ```bash
+npm run lint    # без попереджень
 npm test        # тести логіки оплат і фінансів
 npm run build   # збірка в dist/
 ```
+
+## Як вносити зміни
+
+1. Нова гілка від свіжого `main`: `git switch main && git pull && git switch -c feature/назва`.
+2. Розробка в `npm run dev:local`; для змін у `src/domain/` — тести.
+3. `npm run lint && npm test && npm run build`.
+4. Push гілки та pull request у `main`.
+5. Merge, коли **Checks** зелені й інший учасник переглянув зміни.
+6. Публікація окремо: Actions → Deploy → Run workflow.
+
+У `main` напряму не пушимо. GitHub це не блокує, тож це домовленість між нами.
+
+Короткі повідомлення комітів англійською. Правила проєкту для людей і помічників — у [CLAUDE.md](CLAUDE.md). Раз на місяць Dependabot пропонує оновлення залежностей окремими pull request.
 
 ## Свій проєкт
 

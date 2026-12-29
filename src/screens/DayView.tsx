@@ -1,5 +1,7 @@
+import { STATUS_META } from './statusMeta'
+import { breakEmoji } from './breakUtils'
 import { useMemo, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import {
   addDays,
   datePart,
@@ -19,13 +21,12 @@ import { cx, fmtMoney, greeting, lessonsWord, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSparkles, IconUsers, IconWallet } from '../ui/icons'
 import { addDemoData, isEmpty } from '../data/demo'
 import { Avatar, Badge, Button, Card, Empty } from '../ui/kit'
-import { STATUS_META, StatusBadge } from './common'
+import { StatusBadge } from './common'
 import { LessonSheet, NewLessonSheet } from './LessonSheet'
 import { SubjectBadge } from './subjects'
 import { NextLessonCard } from './NextLessonCard'
 import { BirthdayReminders, DayBirthdays } from './birthdays'
 import { birthdaysBetween } from '../domain/people'
-import { breakEmoji } from './breaks'
 
 /** "пт 13.11" */
 function shortDay(d: string) {

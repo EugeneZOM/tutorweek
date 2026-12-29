@@ -7,6 +7,21 @@ import { VitePWA } from 'vite-plugin-pwa'
 const BUILD_TIME = new Date().toISOString()
 
 export default defineConfig(({ mode }) => ({
+  build: {
+    // Firestore is a single module of about 560 kB that can't be split further
+    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      output: {
+        // Firebase in separate files: they change rarely, so they stay cached between releases
+        codeSplitting: {
+          groups: [
+            { name: 'firestore', test: /node_modules[\\/]@firebase[\\/]firestore/ },
+            { name: 'firebase', test: /node_modules[\\/]@?firebase[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   define: {
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
   },
