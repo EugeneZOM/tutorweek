@@ -1,7 +1,7 @@
 import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useRef, useState } from 'react'
 import { useData } from '../data/useData'
-import { lessonsUnderBreak } from '../domain/studies'
+import { lessonsReleased, lessonsUnderBreak } from '../domain/studies'
 import { newId } from '../data/store'
 import { addDays, datePart, formatRange, today } from '../domain/dates'
 import { getOccurrences } from '../domain/occurrences'
@@ -105,7 +105,7 @@ export function BreakSheet({
   defaultTo?: string
   /** `changed` is false when the sheet was only dismissed */
   onClose: (changed: boolean) => void
-  onSaved?: (from: string, to: string) => void
+  onSaved?: (pause: Break) => void
 }) {
   const { data, store, now } = useData()
   const forStudent = existing ? existing.studentId : studentId
@@ -138,6 +138,14 @@ export function BreakSheet({
     changed.current = true
     const b: Break = { ...(existing ?? { id: newId() }), studentId: forStudent, from, to, reason: reason.trim() || undefined, ...patch }
     void store.put('breaks', b)
+    release(b)
+    return b
+  }
+
+  /** Lessons the pause had cancelled and no longer covers. */
+  const release = (next?: Break) => {
+    if (!existing) return
+    for (const l of lessonsReleased(data, existing.id, next)) void store.put('lessons', l)
   }
 
   const isNow = existing && breakState(existing, todayDate) === 'now'
@@ -187,10 +195,10 @@ export function BreakSheet({
             className="w-full"
             disabled={!valid}
             onClick={() => {
-              save()
+              const pause = save()
               for (const id of saved.drop) void store.remove('lessons', id)
-              for (const l of saved.cancel) void store.put('lessons', l)
-              onSaved?.(from, to)
+              for (const l of saved.cancel) void store.put('lessons', { ...l, pausedBy: pause.id })
+              onSaved?.(pause)
               toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
               close()
             }}
@@ -207,6 +215,7 @@ export function BreakSheet({
                     if (existing.from >= todayDate) {
                       changed.current = true
                       void store.remove('breaks', existing.id)
+                      release()
                     } else save({ to: addDays(todayDate, -1) })
                     toast(forStudent ? t.breaks.ended : t.breaks.vacationEnded)
                     close()
@@ -229,6 +238,7 @@ export function BreakSheet({
                   if (!ok) return
                   changed.current = true
                   void store.remove('breaks', existing.id)
+                  release()
                   toast(t.breaks.deleted)
                   close()
                 }}

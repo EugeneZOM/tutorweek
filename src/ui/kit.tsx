@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
-import { hasLayers, openLayer, tabTarget } from './sheetStack'
+import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
 
@@ -28,6 +28,9 @@ function unlockScroll() {
   openSheets = Math.max(0, openSheets - 1)
   if (openSheets === 0) document.body.style.overflow = ''
 }
+
+/** What had the focus when each open dialog appeared. */
+const openersOf = new WeakMap<Element, HTMLElement[]>()
 
 export function Sheet({
   title,
@@ -51,7 +54,13 @@ export function Sheet({
   const subtitleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   // read while rendering: an autoFocus field inside takes the focus before any effect runs
-  const [opener] = useState(() => document.activeElement as HTMLElement | null)
+  const [openers] = useState(() => {
+    const active = document.activeElement as HTMLElement | null
+    if (!active) return []
+    // opened from another sheet that may be gone by the time this one closes: fall back to its opener
+    const host = active.closest('[aria-modal]')
+    return [active, ...((host && openersOf.get(host)) ?? [])]
+  })
   const [closing, setClosing] = useState(false)
   // over another sheet of the same colour, it takes a darker backdrop and an edge to tell them apart
   const [stacked] = useState(hasLayers)
@@ -60,15 +69,20 @@ export function Sheet({
     onCloseRef.current = onClose
   }, [onClose])
 
-  const close = useCallback(() => setClosing(true), [])
+  const [layerId] = useState(() => Symbol())
+  const close = useCallback(() => {
+    leaveLayer(layerId)
+    setClosing(true)
+  }, [layerId])
   // let the exit animation finish before the parent removes the sheet
   useEffect(() => {
     if (closing) setTimeout(() => onCloseRef.current(), 210)
   }, [closing])
 
   useEffect(() => {
-    const layer = openLayer()
+    const layer = openLayer(layerId)
     const panel = panelRef.current!
+    openersOf.set(panel.parentElement!, openers)
     // the panel, not the first field: that would open the keyboard on a phone
     if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent) => {
@@ -90,10 +104,14 @@ export function Sheet({
       unlockScroll()
       // later, so that a re-run of the effect (the panel stays) doesn't move the focus
       queueMicrotask(() => {
-        if (!panel.isConnected && opener?.isConnected) opener.focus({ preventScroll: true })
+        if (panel.isConnected) return
+        const opener = openers.find((el) => el.isConnected)
+        // another dialog has the focus (one that replaced this one): don't pull it out from there
+        const holder = document.activeElement?.closest('[aria-modal]')
+        if (opener && (!holder || holder.contains(opener))) opener.focus({ preventScroll: true })
       })
     }
-  }, [close, opener])
+  }, [close, layerId, openers])
 
   const dialog = variant === 'dialog'
   return createPortal(

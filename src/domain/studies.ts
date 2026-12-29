@@ -8,7 +8,8 @@ export function previousSlots(data: AppData, student: Student): Schedule[] {
   if (own.length === 0) return []
   // slots that were running on the last day (endedAt, or the latest `to` among them)
   const lastDay = student.endedAt ?? own.reduce<DateStr>((m, s) => (s.to && s.to > m ? s.to : m), '')
-  const active = own.filter((s) => s.from <= lastDay && (!s.to || s.to >= lastDay))
+  // a slot still open that starts after the end is left over from an early archive: offer it too
+  const active = own.filter((s) => (s.from <= lastDay ? !s.to || s.to >= lastDay : !!student.endedAt && !s.to))
   const seen = new Set<string>()
   return active
     .filter((s) => {
@@ -35,7 +36,8 @@ export interface ResumePlan {
 export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
   const endDay = student.endedAt ?? addDays(resumeOn, -1)
   const close = data.schedules
-    .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && s.from <= endDay)
+    // one that would only start after the end must not come alive and bill the gap
+    .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && (s.from <= endDay || !!student.endedAt))
     .map((s) => ({ ...s, to: endDay }))
   // back before (or right after) the end: there is no gap, so the old slots simply go on. New ones
   // would either bill the same days twice or start later than the chosen date.
@@ -144,6 +146,24 @@ export function breakEffect(data: AppData, lessonId: string, from: DateStr, to: 
   return untouched && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
 }
 
+const covers = (b: Break, studentId: string, day: DateStr) =>
+  (!b.studentId || b.studentId === studentId) && day >= b.from && day <= b.to
+
+/**
+ * The lessons to write when a pause is removed or its days change (`next`, absent when removed). A lesson
+ * it had cancelled is planned again, unless it or another pause still covers the day.
+ */
+export function lessonsReleased(data: AppData, breakId: string, next?: Break): Lesson[] {
+  const breaks = data.breaks.filter((b) => b.id !== breakId)
+  if (next) breaks.unshift(next)
+  return data.lessons.flatMap((l): Lesson[] => {
+    if (l.pausedBy !== breakId || l.status !== 'cancelled') return []
+    const holder = breaks.find((b) => covers(b, l.studentId, datePart(l.start)))
+    if (holder?.id === breakId) return []
+    return [holder ? { ...l, pausedBy: holder.id } : { ...l, status: 'planned', pausedBy: undefined }]
+  })
+}
+
 /**
  * The saved, still planned lessons a new or widened pause covers: without this they would override it
  * and be billed. Days the pause already had are left alone ("the lesson happens anyway").
@@ -154,6 +174,8 @@ export function lessonsUnderBreak(data: AppData, pause: Omit<Break, 'id'>, previ
     if (l.status !== 'planned' || (pause.studentId && l.studentId !== pause.studentId)) continue
     const day = datePart(l.start)
     if (previous && day >= previous.from && day <= previous.to) continue
+    // saved on a day another pause already covers: it was meant to happen
+    if (data.breaks.some((b) => b.id !== previous?.id && covers(b, l.studentId, day))) continue
     const effect = breakEffect(data, l.id, pause.from, pause.to)
     if (effect === 'drop') result.drop.push(l.id)
     else if (effect === 'cancel') result.cancel.push({ ...l, status: 'cancelled' })

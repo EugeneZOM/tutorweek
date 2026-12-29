@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
-import { breakEffect, stillScheduled } from '../domain/studies'
+import { breakEffect, lessonsReleased, stillScheduled } from '../domain/studies'
 import { findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
@@ -79,6 +79,8 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       // store only when it differs from the schedule's subject
       subjectId: subjectId !== scheduleSubject ? subjectId : undefined,
       chargeMissed: o.status === 'missed' && o.charged ? true : undefined,
+      // saved by hand: no longer the pause's to bring back
+      pausedBy: undefined,
       ...patch,
     }
   }
@@ -304,12 +306,12 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               existing={breakSheet.existing}
               defaultFrom={breakSheet.from}
               defaultTo={breakSheet.to}
-              onSaved={(from, to) => {
+              onSaved={({ id, from, to }) => {
                 if (!o.stored) return
                 const effect = breakEffect(data, o.id, from, to)
                 const saved = data.lessons.find((l) => l.id === o.id)
                 if (effect === 'drop') void store.remove('lessons', o.id)
-                else if (effect === 'cancel' && saved) void store.put('lessons', { ...saved, status: 'cancelled' })
+                else if (effect === 'cancel' && saved) void store.put('lessons', { ...saved, status: 'cancelled', pausedBy: id })
               }}
               onClose={(changed) => {
                 setBreakSheet(null)
@@ -378,7 +380,9 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
               <Button
                 className="w-full"
                 onClick={() => {
-                  void store.put('breaks', { ...brk, to: addDays(d, -1) })
+                  const shortened = { ...brk, to: addDays(d, -1) }
+                  void store.put('breaks', shortened)
+                  for (const l of lessonsReleased(data, brk.id, shortened)) void store.put('lessons', l)
                   toast(own ? t.lesson.returnedEarly(formatDayMedium(d)) : t.lesson.vacationShortened)
                   close()
                 }}
