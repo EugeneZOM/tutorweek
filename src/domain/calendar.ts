@@ -15,13 +15,17 @@ export const PAST_DAYS = 7
 export const FUTURE_DAYS = 56
 export const REMINDER_MINUTES = 30
 
-export function calendarWindow(today: DateStr) {
-  return { from: addDays(today, -PAST_DAYS), to: addDays(today, FUTURE_DAYS) }
+/**
+ * `since`: the day of the last sync. Lessons changed after it must be corrected even if
+ * they are older than a week by now.
+ */
+export function calendarWindow(today: DateStr, since: DateStr = today) {
+  return { from: addDays(since < today ? since : today, -PAST_DAYS), to: addDays(today, FUTURE_DAYS) }
 }
 
 /** Real lessons around today: no cancelled ones, none during holidays, no demo students. */
-export function calendarEvents(data: AppData, now: DateTimeStr): CalendarEvent[] {
-  const { from, to } = calendarWindow(datePart(now))
+export function calendarEvents(data: AppData, now: DateTimeStr, since?: DateStr): CalendarEvent[] {
+  const { from, to } = calendarWindow(datePart(now), since)
   const students = new Map(data.students.filter((s) => !s.demo).map((s) => [s.id, s]))
   const subjects = new Map(data.subjects.map((s) => [s.id, s.name]))
   return getOccurrences(data, from, to, now)

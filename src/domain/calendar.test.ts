@@ -30,6 +30,13 @@ describe('calendar', () => {
     expect(events.every((e) => e.title.startsWith('Аня'))).toBe(true)
   })
 
+  it('reaches back to the last sync, so late changes are corrected', () => {
+    const late = calendarEvents(data, '2026-03-02T09:00')
+    expect(late[0].start.slice(0, 10)).toBe('2026-02-23')
+    const since = calendarEvents(data, '2026-03-02T09:00', '2026-02-02')
+    expect(since[0].start.slice(0, 10)).toBe('2026-01-26')
+  })
+
   it('writes an .ics file with reminders and short lines', () => {
     const ics = toIcs([{ ...events[0], title: 'Дуже довге ім’я учня, якому не вистачає одного рядка; і ще трохи' }])
     expect(ics).toContain('UID:s_2026-01-05@tutorweek')

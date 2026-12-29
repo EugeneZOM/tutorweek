@@ -4,7 +4,8 @@ import { eventsKey, syncCalendar, type CalendarAccess, type CalendarSettings } f
 import { demoCount } from '../data/demo'
 import { useData } from '../data/useData'
 import { REMINDER_MINUTES, calendarEvents, toIcs } from '../domain/calendar'
-import { toast } from '../ui/format'
+import { today } from '../domain/dates'
+import { confirmAction, toast } from '../ui/format'
 import { Button, Card, Section, Warning } from '../ui/kit'
 
 export function CalendarSection({ access }: { access?: CalendarAccess }) {
@@ -24,8 +25,10 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
     setBusy(true)
     try {
       const token = await access.getToken()
-      const calendarId = await syncCalendar(token, settings?.calendarId, events)
-      access.save({ enabled: true, calendarId, syncedKey: eventsKey(events) })
+      const since = settings?.syncedOn
+      const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, since), since)
+      // the key covers the usual window only: that is what `changed` compares with
+      access.save({ enabled: true, calendarId, syncedKey: eventsKey(events), syncedOn: today() })
       toast('Календар оновлено ✓')
     } catch (e) {
       const code = (e as { code?: string }).code
@@ -35,6 +38,18 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
     } finally {
       setBusy(false)
     }
+  }
+
+  const turnOff = async () => {
+    if (!access || !settings) return
+    const ok = await confirmAction({
+      title: 'Вимкнути синхронізацію?',
+      message:
+        'Календар «TutorWeek» і заняття в ньому залишаться в Google, але більше не оновлюватимуться. ' +
+        'Щоб видалити його: calendar.google.com на комп’ютері → ⚙️ Налаштування → «TutorWeek» → «Вилучити календар» → «Видалити».',
+      confirmLabel: 'Вимкнути',
+    })
+    if (ok) access.save({ ...settings, enabled: false })
   }
 
   const exportFile = async () => {
@@ -60,8 +75,8 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
               {busy ? 'Оновлюю…' : enabled ? '🔄 Синхронізувати з календарем' : 'Увімкнути Google Calendar'}
             </Button>
             {enabled && (
-              <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={() => access.save({ ...settings, enabled: false })}>
-                Вимкнути (календар у Google залишиться)
+              <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={turnOff}>
+                Вимкнути синхронізацію
               </Button>
             )}
           </>

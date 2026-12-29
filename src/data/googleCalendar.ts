@@ -1,5 +1,6 @@
 import { REMINDER_MINUTES, calendarWindow, type CalendarEvent } from '../domain/calendar'
 import { parseDate, today } from '../domain/dates'
+import type { DateStr } from '../domain/types'
 
 /** The narrowest scope: only calendars this app creates, never the user's own events. */
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
@@ -9,6 +10,8 @@ export interface CalendarSettings {
   calendarId?: string
   /** `eventsKey` of what was sent last, to tell whether something changed since */
   syncedKey?: string
+  /** the day of the last sync */
+  syncedOn?: DateStr
 }
 
 /** What the signed-in account provides (see CloudApp). */
@@ -61,8 +64,8 @@ function body(e: CalendarEvent) {
   }
 }
 
-async function listEvents(token: string, calendar: string): Promise<RemoteEvent[]> {
-  const { from, to } = calendarWindow(today())
+async function listEvents(token: string, calendar: string, since?: DateStr): Promise<RemoteEvent[]> {
+  const { from, to } = calendarWindow(today(), since)
   const result: RemoteEvent[] = []
   let page: string | undefined
   do {
@@ -82,14 +85,20 @@ async function listEvents(token: string, calendar: string): Promise<RemoteEvent[
 
 /**
  * Makes the app's Google calendar match `events` within the sync window: adds, updates and removes.
+ * Older events stay as history. `events` and `since` must describe the same window.
  * Returns the calendar id (a new one if there was none or the user deleted it).
  */
-export async function syncCalendar(token: string, calendarId: string | undefined, events: CalendarEvent[]): Promise<string> {
+export async function syncCalendar(
+  token: string,
+  calendarId: string | undefined,
+  events: CalendarEvent[],
+  since?: DateStr,
+): Promise<string> {
   let id = calendarId
   let remote: RemoteEvent[] = []
   if (id) {
     try {
-      remote = await listEvents(token, `calendars/${encodeURIComponent(id)}`)
+      remote = await listEvents(token, `calendars/${encodeURIComponent(id)}`, since)
     } catch (e) {
       if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e
       id = undefined
