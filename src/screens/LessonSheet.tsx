@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
+import { stillScheduled } from '../domain/studies'
 import { findOverlaps, getOccurrences, priceAt, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
@@ -60,6 +61,8 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
 
   const build = (patch: Partial<Lesson>): Lesson => {
     const defaultPrice = priceAt(student, date)
+    // a price field that is empty or half typed keeps the lesson's price
+    const entered = price.trim() !== '' && Number.isFinite(Number(price)) ? Number(price) : Number.isFinite(o.price) ? o.price : defaultPrice
     return {
       id: o.id,
       studentId: o.studentId,
@@ -68,7 +71,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       start: newStart,
       duration,
       status: o.status,
-      price: Number(price) !== defaultPrice ? Number(price) : undefined,
+      price: entered !== defaultPrice ? entered : undefined,
       note: note.trim() || undefined,
       // store only when it differs from the schedule's subject
       subjectId: subjectId !== scheduleSubject ? subjectId : undefined,
@@ -255,7 +258,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 {t.lesson.away}
               </Button>
             )}
-            {o.scheduleId && o.stored && (
+            {o.stored && stillScheduled(data, o) && (
               <Button
                 variant="ghost"
                 size="sm"

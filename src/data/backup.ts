@@ -1,7 +1,7 @@
 import { datePart, formatDuration, nowStr, timePart, today } from '../domain/dates'
 import { t } from '../i18n'
 import type { Ledger } from '../domain/ledger'
-import { isValidRecord } from '../domain/validate'
+import { describeRecord, isValidRecord, type BrokenRecord } from '../domain/validate'
 import type { AppData, CollectionName } from '../domain/types'
 import { COLLECTIONS, emptyData, type Store } from './store'
 
@@ -26,6 +26,8 @@ export interface ParsedBackup {
   data: AppData
   exportedAt?: string
   counts: Record<CollectionName, number>
+  /** broken records that are left out of the restore */
+  skipped: BrokenRecord[]
 }
 
 /** Validates a backup file. Throws a message for the user on bad input. */
@@ -42,15 +44,18 @@ export function parseBackup(text: string): ParsedBackup {
   }
   const data = emptyData()
   const counts = {} as Record<CollectionName, number>
+  const skipped: BrokenRecord[] = []
   for (const c of COLLECTIONS) {
     const list = (file.data as Partial<AppData>)[c] ?? []
-    if (!Array.isArray(list) || !list.every((d) => isValidRecord(c, d))) {
-      throw new Error(t.backup.damaged(c))
-    }
-    ;(data[c] as unknown[]) = list
-    counts[c] = list.length
+    if (!Array.isArray(list)) throw new Error(t.backup.damaged(c))
+    const good = (list as unknown[]).filter((d) => isValidRecord(c, d))
+    skipped.push(...(list as unknown[]).filter((d) => !isValidRecord(c, d)).map((d) => describeRecord(c, d)))
+    ;(data[c] as unknown[]) = good
+    counts[c] = good.length
   }
-  return { data, exportedAt: file.exportedAt, counts }
+  // nothing usable at all: better to say so than to "restore" an empty copy
+  if (skipped.length > 0 && COLLECTIONS.every((c) => counts[c] === 0)) throw new Error(t.backup.damaged(skipped[0].collection))
+  return { data, exportedAt: file.exportedAt, counts, skipped }
 }
 
 /** Writes every record from the backup. Records with the same id are replaced; others are kept. */

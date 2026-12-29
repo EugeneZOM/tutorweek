@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/useData'
+import { listLabels } from '../domain/validate'
 import { backupJson, backupName, lastBackupDate, lessonsCsv, markBackupDone, parseBackup, paymentsCsv, restoreBackup, saveFile } from '../data/backup'
 import { demoCount, removeDemoData } from '../data/demo'
 import { daysUntil } from '../domain/people'
@@ -43,6 +44,7 @@ export function BackupSection() {
           parsed.exportedAt && t.backup.copyFrom(`${formatDayShort(parsed.exportedAt.slice(0, 10))} ${parsed.exportedAt.slice(0, 4)}`),
           t.backup.summary(c.students, c.payments, c.lessons, c.notes),
           t.backup.merge,
+          parsed.skipped.length > 0 && t.backup.skipped(parsed.skipped.length, listLabels(parsed.skipped)),
           demoCount(data) > 0 && t.backup.demoRemoved,
         ]
           .filter(Boolean)

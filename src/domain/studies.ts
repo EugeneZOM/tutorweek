@@ -45,12 +45,18 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
 
 /**
  * Saved lessons that go together with a removed weekly slot: those still ahead that belonged to it
- * from today on, moved or changed. Past lessons stay, and so does one rescheduled from an earlier week.
+ * from today on, moved or changed. Past lessons stay, and so do a miss that is to be paid for and a
+ * lesson rescheduled from an earlier week.
  */
 export function lessonsToDrop(data: AppData, scheduleId: string, now: DateTimeStr): Lesson[] {
   const today = datePart(now)
   return data.lessons.filter(
-    (l) => l.scheduleId === scheduleId && l.start > now && l.status !== 'done' && datePart(l.plannedStart ?? l.start) >= today,
+    (l) =>
+      l.scheduleId === scheduleId &&
+      l.start > now &&
+      l.status !== 'done' &&
+      !(l.status === 'missed' && l.chargeMissed) &&
+      datePart(l.plannedStart ?? l.start) >= today,
   )
 }
 
@@ -65,4 +71,36 @@ export function lessonToKeep(data: AppData, schedule: Schedule, now: DateTimeStr
   if (!o) return undefined
   const { studentId, scheduleId, plannedStart, start, duration, status, subjectId } = o
   return { id, studentId, scheduleId, plannedStart, start, duration, status, subjectId }
+}
+
+export interface SlotRemoval {
+  /** the slot closed as of yesterday, or null when nothing of it is left and it can be deleted */
+  schedule: Schedule | null
+  save: Lesson[]
+  remove: string[]
+}
+
+/** Everything that removing a weekly slot writes. */
+export function planSlotRemoval(data: AppData, schedule: Schedule, now: DateTimeStr): SlotRemoval {
+  const today = datePart(now)
+  const remove = lessonsToDrop(data, schedule.id, now).map((l) => l.id)
+  const happened = lessonToKeep(data, schedule, now)
+  const save = happened ? [happened] : []
+  const closed = schedule.from >= today ? null : { ...schedule, to: addDays(today, -1) }
+  // saved lessons take the subject from their slot: hand it over before the slot is deleted
+  if (!closed && schedule.subjectId) {
+    for (const l of data.lessons) {
+      if (l.scheduleId === schedule.id && !l.subjectId && !remove.includes(l.id)) save.push({ ...l, subjectId: schedule.subjectId })
+    }
+  }
+  return { schedule: closed, save, remove }
+}
+
+/** Would the slot still produce this lesson if its saved copy were deleted? */
+export function stillScheduled(data: AppData, lesson: { studentId: string; scheduleId?: string; plannedStart?: DateTimeStr; start: DateTimeStr }): boolean {
+  const slot = data.schedules.find((s) => s.id === lesson.scheduleId)
+  if (!slot) return false
+  const day = datePart(lesson.plannedStart ?? lesson.start)
+  const ended = data.students.find((s) => s.id === lesson.studentId)?.endedAt
+  return day >= slot.from && (!slot.to || day <= slot.to) && (!ended || day <= ended)
 }

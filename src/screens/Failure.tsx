@@ -1,11 +1,22 @@
 import { useState } from 'react'
 import { backupJson, backupName, saveFile } from '../data/backup'
 import type { AppData } from '../domain/types'
+import { listLabels, type BrokenRecord } from '../domain/validate'
 import { t } from '../i18n'
 import { Button } from '../ui/kit'
 
 /** Shown instead of the app when it cannot work. With `data`, the user can still take a copy of it. */
-export function Failure({ text, data, onSignOut }: { text: string; data?: AppData; onSignOut?: () => void }) {
+interface Props {
+  text: string
+  data?: AppData
+  broken?: BrokenRecord[]
+  onRemove?: () => void
+  onSignOut?: () => void
+}
+
+export function Failure({ text, data, broken = [], onRemove, onSignOut }: Props) {
+  // deleting takes a second tap; the app's confirm dialog is not on screen here
+  const [sure, setSure] = useState(false)
   // the app's toasts are not on screen here, so a failed export is told in place
   const [exportFailed, setExportFailed] = useState(false)
   const exportData = (all: AppData) => {
@@ -25,6 +36,14 @@ export function Failure({ text, data, onSignOut }: { text: string; data?: AppDat
         </Button>
       )}
       {exportFailed && <p className="text-sm text-rose-600">{t.failure.exportFailed}</p>}
+      {broken.length > 0 && (
+        <>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t.failure.broken(listLabels(broken))}</p>
+          <Button variant="danger" className="w-full" onClick={() => (sure ? onRemove?.() : setSure(true))}>
+            {sure ? t.failure.removeSure : t.failure.remove(broken.length)}
+          </Button>
+        </>
+      )}
       <Button className="w-full" onClick={() => window.location.reload()}>
         {t.failure.reload}
       </Button>

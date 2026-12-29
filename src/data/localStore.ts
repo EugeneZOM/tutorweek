@@ -3,6 +3,8 @@ import { reportDataError } from './errors'
 import { clean, emptyData, type Doc, type Store } from './store'
 
 const KEY = 'tutorweek:data:v1'
+const UNREADABLE_KEY = `${KEY}:unreadable`
+const SAVED_KEY = `${UNREADABLE_KEY}-saved`
 
 /** Device-only store used when Firebase is not configured (development / demo). */
 export class LocalStore implements Store {
@@ -18,10 +20,29 @@ export class LocalStore implements Store {
     } catch {
       // storage unavailable or corrupt: start empty, keeping unreadable text from being overwritten
       try {
-        if (raw) localStorage.setItem(`${KEY}:unreadable`, raw)
+        if (raw) {
+          localStorage.setItem(UNREADABLE_KEY, raw)
+          localStorage.removeItem(SAVED_KEY)
+        }
       } catch {
         // no room for a copy
       }
+    }
+  }
+
+  unreadable() {
+    try {
+      return localStorage.getItem(SAVED_KEY) ? null : localStorage.getItem(UNREADABLE_KEY)
+    } catch {
+      return null
+    }
+  }
+
+  unreadableSaved() {
+    try {
+      localStorage.setItem(SAVED_KEY, '1')
+    } catch {
+      // the notice will simply come back
     }
   }
 

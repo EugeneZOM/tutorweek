@@ -3,6 +3,9 @@ import type { AppData, CollectionName } from '../domain/types'
 export type Doc = { id: string }
 
 export interface Store {
+  /** text of earlier data that could not be read, still waiting to be saved by the user */
+  unreadable?(): string | null
+  unreadableSaved?(): void
   subscribe(cb: (data: AppData) => void): () => void
   put<T extends Doc>(collection: CollectionName, doc: T): Promise<void>
   remove(collection: CollectionName, id: string): Promise<void>

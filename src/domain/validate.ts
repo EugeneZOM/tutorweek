@@ -44,7 +44,7 @@ const RECORDS: Record<CollectionName, Check> = {
     start: dateTime,
     duration: number,
     status: oneOf('planned', 'done', 'cancelled', 'missed'),
-    price: optional(number),
+    price: optional((v) => typeof v === 'number'),
     plannedStart: optional(dateTime),
   }),
   payments: shape({
@@ -61,4 +61,27 @@ const RECORDS: Record<CollectionName, Check> = {
 
 export function isValidRecord(collection: CollectionName, record: unknown): boolean {
   return RECORDS[collection](record)
+}
+
+export interface BrokenRecord {
+  collection: CollectionName
+  /** undefined when the record cannot even be addressed */
+  id?: string
+  /** what the user can recognise it by */
+  label: string
+}
+
+export function describeRecord(collection: CollectionName, record: unknown): BrokenRecord {
+  const r = (record && typeof record === 'object' ? record : {}) as Fields
+  const known = [r.name, r.text, r.date, r.start, r.from, r.id].find((v) => typeof v === 'string' && v !== '')
+  return { collection, id: typeof r.id === 'string' ? r.id : undefined, label: `${String(known ?? '?').slice(0, 30)} (${collection})` }
+}
+
+export function findBroken(data: Record<CollectionName, unknown[]>): BrokenRecord[] {
+  return (Object.keys(RECORDS) as CollectionName[]).flatMap((c) => data[c].filter((r) => !isValidRecord(c, r)).map((r) => describeRecord(c, r)))
+}
+
+/** The first few labels, for a message. */
+export function listLabels(records: BrokenRecord[]): string {
+  return records.slice(0, 3).map((r) => r.label).join(', ') + (records.length > 3 ? ', …' : '')
 }

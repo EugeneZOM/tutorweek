@@ -79,6 +79,14 @@ export const en: Messages = {
     exportData: '💾 Save a backup of all data',
     reload: 'Reload',
     exportFailed: 'Could not save the backup',
+    broken: (list) => `Broken records: ${list}.`,
+    remove: (n) => `Delete broken records: ${n}`,
+    removeSure: 'Delete for good? Tap again',
+    calendarFailed: 'Could not load the calendar settings',
+    stale: 'Changes from the cloud are not arriving. What you see may be out of date.',
+    unreadable: 'Earlier data on this device could not be read. Save it to a file so it is not lost.',
+    saveCopy: 'Save the file',
+    later: 'Later',
   },
 
   login: {
@@ -347,6 +355,7 @@ export const en: Messages = {
     since: (date) => `Studying since ${date}`,
     removeSlotTitle: 'Remove from the schedule?',
     removeSlotText: (when) => `Lessons ${when} will no longer appear. Past lessons and payments stay.`,
+    removeSlotSaved: (n) => `Moved or changed upcoming lessons will also be deleted: ${n}.`,
     remove: 'Remove',
     scheduleUpdated: 'Schedule updated',
     removeFromSchedule: 'Remove from the schedule',
@@ -668,6 +677,7 @@ export const en: Messages = {
     restoreFrom: '↩ Restore from backup…',
     notJson: 'This is not a backup file (could not read the JSON).',
     foreign: 'This file does not look like a TutorWeek backup.',
+    skipped: (n, list) => `Broken records will not be restored (${n}): ${list}.`,
     damaged: (section) => `The file is damaged: invalid section “${section}”.`,
   },
 

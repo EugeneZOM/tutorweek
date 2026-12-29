@@ -51,7 +51,7 @@ export function greeting(hour: number) {
 export interface ToastItem {
   id: number
   text: string
-  tone: 'success' | 'info'
+  tone: 'success' | 'info' | 'error'
   leaving?: boolean
 }
 type Listener = (items: ToastItem[]) => void
@@ -63,7 +63,16 @@ function emitToasts() {
   for (const l of toastListeners) l(toasts)
 }
 
+let failedAt = 0
+
 export function toast(text: string, tone: ToastItem['tone'] = 'success') {
+  if (tone === 'error') {
+    failedAt = Date.now()
+    // one message however many writes failed at once
+    if (toasts.some((t) => t.text === text && !t.leaving)) return
+  } else if (tone === 'success' && Date.now() - failedAt < 500) {
+    return // "saved!" right after "could not save" would contradict it
+  }
   const id = ++toastSeq
   toasts = [...toasts.filter((t) => !t.leaving).slice(-1), { id, text, tone }]
   emitToasts()

@@ -1,0 +1,54 @@
+import { useState } from 'react'
+import { backupName, saveFile } from '../data/backup'
+import type { Store } from '../data/store'
+import { t } from '../i18n'
+import { Button } from '../ui/kit'
+
+/** Lasting problems, shown over the app until dealt with. */
+export function Notices({ store, stale }: { store: Store; stale: boolean }) {
+  const [unreadable, setUnreadable] = useState(() => store.unreadable?.() ?? null)
+  // hiding the warning leaves the data as old as it was: it returns on the next start if still true
+  const [staleHidden, setStaleHidden] = useState(false)
+  const showStale = stale && !staleHidden
+  if (!showStale && unreadable === null) return null
+
+  const save = (text: string) =>
+    saveFile(backupName('txt', 'unreadable'), text, 'text/plain').then(
+      () => {
+        store.unreadableSaved?.()
+        setUnreadable(null)
+      },
+      () => {}, // not saved: the notice stays
+    )
+
+  return (
+    <div role="alert" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm space-y-2">
+      {showStale && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
+          <p>{t.failure.stale}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
+              {t.failure.reload}
+            </Button>
+            <Button size="sm" onClick={() => setStaleHidden(true)}>
+              {t.failure.later}
+            </Button>
+          </div>
+        </div>
+      )}
+      {unreadable !== null && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
+          <p>{t.failure.unreadable}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button size="sm" variant="primary" onClick={() => void save(unreadable)}>
+              {t.failure.saveCopy}
+            </Button>
+            <Button size="sm" onClick={() => setUnreadable(null)}>
+              {t.failure.later}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

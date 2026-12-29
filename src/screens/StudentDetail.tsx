@@ -5,9 +5,9 @@ import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
-import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
+import { datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
-import { lessonToKeep, lessonsToDrop } from '../domain/studies'
+import { planSlotRemoval } from '../domain/studies'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -43,18 +43,22 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const price = currentPrice(student, d)
 
   const endSchedule = async (s: Schedule) => {
+    const plan = planSlotRemoval(data, s, now)
+    const message = [
+      t.student.removeSlotText(t.dates.everyAt(weekdayEvery(s.weekday), s.time)),
+      plan.remove.length > 0 && t.student.removeSlotSaved(plan.remove.length),
+    ]
     const ok = await confirmAction({
       title: t.student.removeSlotTitle,
-      message: t.student.removeSlotText(t.dates.everyAt(weekdayEvery(s.weekday), s.time)),
+      message: message.filter(Boolean).join(' '),
       confirmLabel: t.student.remove,
       danger: true,
     })
     if (!ok) return
-    const happened = lessonToKeep(data, s, now)
-    if (happened) void store.put('lessons', happened)
-    if (s.from >= d) void store.remove('schedules', s.id)
-    else void store.put('schedules', { ...s, to: addDays(d, -1) })
-    for (const l of lessonsToDrop(data, s.id, now)) void store.remove('lessons', l.id)
+    for (const l of plan.save) void store.put('lessons', l)
+    if (plan.schedule) void store.put('schedules', plan.schedule)
+    else void store.remove('schedules', s.id)
+    for (const id of plan.remove) void store.remove('lessons', id)
     toast(t.student.scheduleUpdated)
   }
 

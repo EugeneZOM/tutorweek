@@ -1,5 +1,5 @@
 /** Failures of the store that the user must hear about: saving and loading happen in the background. */
-export type DataError = 'load' | 'save'
+export type DataError = 'load' | 'save' | 'calendar'
 
 const listeners = new Set<(e: DataError) => void>()
 

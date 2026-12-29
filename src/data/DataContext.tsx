@@ -5,6 +5,7 @@ import type { AppData } from '../domain/types'
 import { t } from '../i18n'
 import { CrashGuard } from '../screens/CrashGuard'
 import { Failure } from '../screens/Failure'
+import { Notices } from '../screens/Notices'
 import { Splash } from '../screens/Splash'
 import { toast } from '../ui/format'
 import { withTrialMark } from './demo'
@@ -46,23 +47,29 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
   )
 
   const [loadFailed, setLoadFailed] = useState(false)
+  const [stale, setStale] = useState(false)
   useEffect(
     () =>
       onDataError((kind) => {
         // once the app is on screen it keeps working from what it has
-        if (kind === 'load' && latest.current === undefined) setLoadFailed(true)
-        else toast(kind === 'load' ? t.failure.loadText : t.failure.saveFailed, 'info')
+        if (kind === 'load') {
+          if (latest.current === undefined) setLoadFailed(true)
+          else setStale(true)
+        } else toast(kind === 'save' ? t.failure.saveFailed : t.failure.calendarFailed, 'error')
       }),
     [],
   )
 
   if (!data) return loadFailed ? <Failure text={t.failure.loadText} onSignOut={onSignOut} /> : <Splash />
   return (
-    <CrashGuard data={data} onSignOut={onSignOut}>
-      <Provide data={data} store={store} rawStore={rawStore} now={now}>
-        {children}
-      </Provide>
-    </CrashGuard>
+    <>
+      <CrashGuard data={data} onSignOut={onSignOut} onRemove={(records) => records.forEach((r) => void rawStore.remove(r.collection, r.id!))}>
+        <Provide data={data} store={store} rawStore={rawStore} now={now}>
+          {children}
+        </Provide>
+      </CrashGuard>
+      <Notices store={rawStore} stale={stale} />
+    </>
   )
 }
 

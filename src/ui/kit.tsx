@@ -481,8 +481,8 @@ export function ToastHost() {
             t.leaving ? 'animate-toast-out' : 'animate-toast-in',
           )}
         >
-          <span className="flex h-6 w-6 animate-pop items-center justify-center rounded-full bg-emerald-500 text-white">
-            <IconCheck className="h-4 w-4" strokeWidth={2.6} />
+          <span className={cx('flex h-6 w-6 animate-pop items-center justify-center rounded-full font-bold text-white', t.tone === 'error' ? 'bg-rose-500' : 'bg-emerald-500')}>
+            {t.tone === 'error' ? '!' : <IconCheck className="h-4 w-4" strokeWidth={2.6} />}
           </span>
           {t.text}
         </div>

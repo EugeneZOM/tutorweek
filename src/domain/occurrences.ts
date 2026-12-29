@@ -75,7 +75,8 @@ function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, s
     status: l.status,
     effectiveStatus: effective(l.status, end, now),
     charged: effective(l.status, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed),
-    price: l.price ?? priceAt(student, datePart(l.start)),
+    // an unusable stored price (once possible from a half-typed field) counts as not set
+    price: Number.isFinite(l.price) ? l.price! : priceAt(student, datePart(l.start)),
     note: l.note,
     subjectId: l.subjectId ?? scheduleSubject,
     stored: true,

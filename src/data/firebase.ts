@@ -109,7 +109,12 @@ export function calendarAccess(uid: string): CalendarAccess {
       }
       return token
     },
-    watch: (cb) => onSnapshot(ref(), (snap) => cb((snap.data() as CalendarSettings | undefined) ?? { enabled: false })),
+    watch: (cb) =>
+      onSnapshot(
+        ref(),
+        (snap) => cb((snap.data() as CalendarSettings | undefined) ?? { enabled: false }),
+        (e) => reportDataError('calendar', e),
+      ),
     save: (s) => void setDoc(ref(), clean(s)).catch((e) => reportDataError('save', e)),
   }
 }
