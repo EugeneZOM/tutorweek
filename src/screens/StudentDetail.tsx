@@ -7,6 +7,7 @@ import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
+import { lessonsToDrop } from '../domain/studies'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -51,6 +52,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
     if (!ok) return
     if (s.from >= d) void store.remove('schedules', s.id)
     else void store.put('schedules', { ...s, to: addDays(d, -1) })
+    for (const l of lessonsToDrop(data, s.id, now)) void store.remove('lessons', l.id)
     toast(t.student.scheduleUpdated)
   }
 

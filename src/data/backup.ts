@@ -1,6 +1,7 @@
 import { datePart, formatDuration, nowStr, timePart, today } from '../domain/dates'
 import { t } from '../i18n'
 import type { Ledger } from '../domain/ledger'
+import { isValidRecord } from '../domain/validate'
 import type { AppData, CollectionName } from '../domain/types'
 import { COLLECTIONS, emptyData, type Store } from './store'
 
@@ -43,7 +44,7 @@ export function parseBackup(text: string): ParsedBackup {
   const counts = {} as Record<CollectionName, number>
   for (const c of COLLECTIONS) {
     const list = (file.data as Partial<AppData>)[c] ?? []
-    if (!Array.isArray(list) || list.some((d) => !d || typeof d !== 'object' || typeof (d as { id?: unknown }).id !== 'string')) {
+    if (!Array.isArray(list) || !list.every((d) => isValidRecord(c, d))) {
       throw new Error(t.backup.damaged(c))
     }
     ;(data[c] as unknown[]) = list

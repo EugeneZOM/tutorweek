@@ -22,6 +22,7 @@ import {
 } from 'firebase/firestore'
 import type { AppData, CollectionName } from '../domain/types'
 import { config } from './config'
+import { reportDataError } from './errors'
 import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import { COLLECTIONS, clean, emptyData, type Doc, type Store } from './store'
 
@@ -109,7 +110,7 @@ export function calendarAccess(uid: string): CalendarAccess {
       return token
     },
     watch: (cb) => onSnapshot(ref(), (snap) => cb((snap.data() as CalendarSettings | undefined) ?? { enabled: false })),
-    save: (s) => void setDoc(ref(), clean(s)),
+    save: (s) => void setDoc(ref(), clean(s)).catch((e) => reportDataError('save', e)),
   }
 }
 
@@ -128,11 +129,15 @@ export class FirestoreStore implements Store {
     let data = emptyData()
     const loaded = new Set<CollectionName>()
     const unsubs = COLLECTIONS.map((name) =>
-      onSnapshot(this.col(name), (snap) => {
-        data = { ...data, [name]: snap.docs.map((d) => ({ ...d.data(), id: d.id })) }
-        loaded.add(name)
-        if (loaded.size === COLLECTIONS.length) cb(data)
-      }),
+      onSnapshot(
+        this.col(name),
+        (snap) => {
+          data = { ...data, [name]: snap.docs.map((d) => ({ ...d.data(), id: d.id })) }
+          loaded.add(name)
+          if (loaded.size === COLLECTIONS.length) cb(data)
+        },
+        (e) => reportDataError('load', e),
+      ),
     )
     return () => unsubs.forEach((u) => u())
   }
@@ -140,10 +145,10 @@ export class FirestoreStore implements Store {
   async put<T extends Doc>(name: CollectionName, d: T) {
     const { id, ...rest } = clean(d) as Doc & Record<string, unknown>
     // not awaited on purpose: offline writes resolve only after reaching the server
-    void setDoc(doc(this.col(name), id), rest)
+    void setDoc(doc(this.col(name), id), rest).catch((e) => reportDataError('save', e))
   }
 
   async remove(name: CollectionName, id: string) {
-    void deleteDoc(doc(this.col(name), id))
+    void deleteDoc(doc(this.col(name), id)).catch((e) => reportDataError('save', e))
   }
 }

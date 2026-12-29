@@ -64,7 +64,17 @@ export function Sheet({
 
   const dialog = variant === 'dialog'
   return createPortal(
-    <div className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')} role="dialog" aria-modal="true">
+    <div
+      className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')}
+      role="dialog"
+      aria-modal="true"
+      // a closing sheet ignores taps: a second tap on "Save" would write the record twice
+      onClickCapture={(e) => {
+        if (!closing) return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
       <div
         className={cx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
         onClick={close}

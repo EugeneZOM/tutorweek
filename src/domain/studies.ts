@@ -1,5 +1,6 @@
 import { addDays } from './dates'
-import type { AppData, DateStr, Schedule, Student } from './types'
+import { datePart } from './dates'
+import type { AppData, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
 export function previousSlots(data: AppData, student: Student): Schedule[] {
@@ -40,4 +41,15 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
     ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
     : []
   return { close, create, student: { ...student, endedAt: undefined, archived: false } }
+}
+
+/**
+ * Saved lessons that go together with a removed weekly slot: those still ahead that belonged to it
+ * from today on, moved or changed. Past lessons stay, and so does one rescheduled from an earlier week.
+ */
+export function lessonsToDrop(data: AppData, scheduleId: string, now: DateTimeStr): Lesson[] {
+  const today = datePart(now)
+  return data.lessons.filter(
+    (l) => l.scheduleId === scheduleId && l.start > now && l.status !== 'done' && datePart(l.plannedStart ?? l.start) >= today,
+  )
 }

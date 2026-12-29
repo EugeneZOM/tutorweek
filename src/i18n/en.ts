@@ -71,6 +71,15 @@ export const en: Messages = {
   info: 'Explanation',
   trialTag: 'demo',
 
+  failure: {
+    title: 'Something went wrong',
+    loadText: 'Could not load your data. Check your connection and try again.',
+    crashText: 'The app cannot show your data. Save a copy of it, then reload.',
+    saveFailed: 'Could not save the change',
+    exportData: '💾 Save a backup of all data',
+    reload: 'Reload',
+  },
+
   login: {
     tagline: 'Schedule, payments and earnings in one place',
     google: 'Sign in with Google',

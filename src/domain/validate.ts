@@ -1,0 +1,62 @@
+import type { CollectionName } from './types'
+
+/**
+ * Is a record from outside (a backup file) safe to store? Checks what the calculations and screens
+ * rely on: one malformed record would otherwise break the whole app, on every synced device.
+ * Extra fields are allowed, so data written by other versions still restores.
+ */
+
+type Fields = Record<string, unknown>
+type Check = (v: unknown) => boolean
+
+const text: Check = (v) => typeof v === 'string'
+const number: Check = (v) => typeof v === 'number' && Number.isFinite(v)
+const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const dateTime: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)
+const time: Check = (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)
+const oneOf = (...list: unknown[]): Check => (v) => list.includes(v)
+const optional = (check: Check): Check => (v) => v === undefined || v === null || check(v)
+const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check)
+
+const shape = (fields: Record<string, Check>): Check => (v) =>
+  !!v && typeof v === 'object' && Object.entries(fields).every(([key, check]) => check((v as Fields)[key]))
+
+const price = shape({ from: date, amount: number })
+const contact = shape({ id: text, role: text, name: optional(text), telegram: optional(text), phone: optional(text), birthday: optional(date) })
+
+const RECORDS: Record<CollectionName, Check> = {
+  subjects: shape({ id: text, name: text, color: oneOf('indigo', 'sky', 'emerald', 'amber', 'rose', 'fuchsia', 'teal', 'orange') }),
+  students: shape({
+    id: text,
+    name: text,
+    prices: listOf(price),
+    contact: optional(text),
+    contacts: optional(listOf(contact)),
+    endedAt: optional(date),
+    birthday: optional(date),
+  }),
+  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: date, to: optional(date) }),
+  lessons: shape({
+    id: text,
+    studentId: text,
+    start: dateTime,
+    duration: number,
+    status: oneOf('planned', 'done', 'cancelled', 'missed'),
+    price: optional(number),
+    plannedStart: optional(dateTime),
+  }),
+  payments: shape({
+    id: text,
+    studentId: text,
+    date,
+    kind: oneOf('money', 'package', 'refund'),
+    amount: number,
+    lessonsCount: optional(number),
+  }),
+  breaks: shape({ id: text, from: date, to: date, studentId: optional(text), reason: optional(text) }),
+  notes: shape({ id: text, date: dateTime, text, studentId: optional(text) }),
+}
+
+export function isValidRecord(collection: CollectionName, record: unknown): boolean {
+  return RECORDS[collection](record)
+}

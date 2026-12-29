@@ -1,4 +1,5 @@
 import type { AppData, CollectionName } from '../domain/types'
+import { reportDataError } from './errors'
 import { clean, emptyData, type Doc, type Store } from './store'
 
 const KEY = 'tutorweek:data:v1'
@@ -41,8 +42,9 @@ export class LocalStore implements Store {
     this.data = next
     try {
       localStorage.setItem(KEY, JSON.stringify(next))
-    } catch {
-      // ignore quota / private mode errors
+    } catch (e) {
+      // quota or private mode: the change lives only until the app is closed
+      reportDataError('save', e)
     }
     for (const l of this.listeners) l(next)
   }
