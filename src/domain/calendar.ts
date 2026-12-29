@@ -1,3 +1,4 @@
+import { breakEmoji } from './breakEmoji'
 import { addDays, datePart, parseDate } from './dates'
 import { getOccurrences } from './occurrences'
 import type { AppData, DateStr, DateTimeStr } from './types'
@@ -60,7 +61,9 @@ export function calendarEvents(data: AppData, now: DateTimeStr, { since, student
         ? `${students.get(b.studentId)!.name}: ${reason ?? 'пауза'}`
         : !reason || reason === 'відпустка'
           ? '🏖️ Моя відпустка'
-          : `🏖️ Не працюю: ${reason}`
+          : reason === 'вихідні'
+            ? '🌿 Мої вихідні'
+            : `${breakEmoji(reason)} Не працюю: ${reason}`
       return { id: `break-${b.id}`, title, start: b.from, end: b.to, allDay: true, free: !!b.studentId }
     })
   return [...lessons, ...breaks]

@@ -1,6 +1,6 @@
 import { STATUS_META } from './statusMeta'
 import { TrialTag } from './TrialTag'
-import { breakEmoji } from './breakUtils'
+import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
 import {

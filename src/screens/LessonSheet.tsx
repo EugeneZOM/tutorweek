@@ -1,4 +1,4 @@
-import { breakEmoji } from './breakUtils'
+import { breakEmoji } from '../domain/breakEmoji'
 import { TrialTag } from './TrialTag'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'

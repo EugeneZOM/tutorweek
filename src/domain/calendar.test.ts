@@ -48,6 +48,13 @@ describe('calendar', () => {
     expect(ics).not.toContain('VALARM')
   })
 
+  it('names the tutor’s break by its reason', () => {
+    const title = (reason: string) =>
+      calendarEvents({ ...data, breaks: [{ ...data.breaks[0], reason }] }, '2026-01-05T09:00').find((e) => e.allDay)?.title
+    expect(title('Вихідні')).toBe('🌿 Мої вихідні')
+    expect(title('Хвороба')).toBe('🤒 Не працюю: хвороба')
+  })
+
   it('writes an .ics file with reminders and short lines', () => {
     const ics = toIcs([{ ...events[0], title: 'Дуже довге ім’я учня, якому не вистачає одного рядка; і ще трохи' }])
     expect(ics).toContain('UID:s_2026-01-05@tutorweek')

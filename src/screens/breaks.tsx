@@ -1,4 +1,4 @@
-import { breakEmoji } from './breakUtils'
+import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
