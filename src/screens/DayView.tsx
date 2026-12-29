@@ -15,12 +15,15 @@ import {
   startOfWeek,
   timePart,
   today,
+  weekdayInline,
   weekdayShort,
 } from '../domain/dates'
 import { getOccurrences, lessonSpan, type Occurrence } from '../domain/occurrences'
+import { reasonLabel, t } from '../i18n'
 import { cx, fmtMoney, greeting, lessonsWord, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSparkles, IconUsers, IconWallet } from '../ui/icons'
 import { addDemoData, isEmpty } from '../data/demo'
+import { LanguagePicker } from '../ui/LanguagePicker'
 import { Avatar, Badge, Button, Card, Empty } from '../ui/kit'
 import { StatusBadge } from './common'
 import { LessonSheet, NewLessonSheet } from './LessonSheet'
@@ -32,7 +35,7 @@ import { birthdaysBetween } from '../domain/people'
 /** "пт 13.11" */
 function shortDay(d: string) {
   const dt = parseDate(d)
-  return `${weekdayShort(((dt.getDay() + 6) % 7) + 1).toLowerCase()} ${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}`
+  return `${weekdayInline(((dt.getDay() + 6) % 7) + 1)} ${dt.getDate()}.${String(dt.getMonth() + 1).padStart(2, '0')}`
 }
 
 export function DayView({
@@ -101,7 +104,7 @@ export function DayView({
     <div className="space-y-5">
       <header className="animate-fade-up px-1">
         <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{greeting(Number(now.slice(11, 13)))} 👋</div>
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Розклад</h1>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.day.title}</h1>
       </header>
 
       <NextLessonCard onOpen={setSelected} onGoTo={go} />
@@ -109,7 +112,7 @@ export function DayView({
 
       <Card className="p-3!">
         <div className="mb-2 flex items-center justify-between px-1">
-          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, -7))} aria-label="Попередній тиждень">
+          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, -7))} aria-label={t.day.prevWeek}>
             <IconChevronLeft className="h-5 w-5" />
           </button>
           <div className="flex flex-col items-center">
@@ -120,11 +123,11 @@ export function DayView({
                 className="mt-0.5 animate-pop rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-600 transition active:scale-95 dark:bg-indigo-950 dark:text-indigo-300"
                 onClick={() => go(todayDate)}
               >
-                ↩ До сьогодні
+                {t.day.toToday}
               </button>
             )}
           </div>
-          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, 7))} aria-label="Наступний тиждень">
+          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, 7))} aria-label={t.day.nextWeek}>
             <IconChevronRight className="h-5 w-5" />
           </button>
         </div>
@@ -171,7 +174,7 @@ export function DayView({
           {active.length > 0 && (
             <div className="text-right text-sm">
               <div className="font-semibold">{lessonsWord(active.length)}</div>
-              <div className="text-slate-500 dark:text-slate-400">на {fmtMoney(dayTotal)}</div>
+              <div className="text-slate-500 dark:text-slate-400">{t.day.total(fmtMoney(dayTotal))}</div>
             </div>
           )}
         </div>
@@ -183,15 +186,15 @@ export function DayView({
           <div className="flex animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-br from-sky-400 to-cyan-500 p-4 text-white shadow-lg shadow-sky-500/25">
             <span className="text-3xl">{breakEmoji(vacation.reason)}</span>
             <div className="min-w-0 flex-1">
-              <div className="font-semibold">У вас {(vacation.reason ?? 'відпустка').toLowerCase()}</div>
-              <div className="text-sm text-white/85">{formatRange(vacation.from, vacation.to)} · занять за розкладом немає</div>
+              <div className="font-semibold">{t.day.yourBreak(vacation.reason ? reasonLabel(vacation.reason) : t.day.vacationWord)}</div>
+              <div className="text-sm text-white/85">{formatRange(vacation.from, vacation.to)} · {t.day.noScheduled}</div>
             </div>
           </div>
         )}
 
         {dayLessons.length === 0 && movedAway.length === 0 ? (
-          <Empty icon={<IconCalendar className="h-6 w-6" />} title="Занять немає">
-            {date === todayDate ? 'Сьогодні вільний день.' : 'На цей день нічого не заплановано.'}
+          <Empty icon={<IconCalendar className="h-6 w-6" />} title={t.day.emptyTitle}>
+            {date === todayDate ? t.day.emptyToday : t.day.emptyOther}
           </Empty>
         ) : (
           <div className="space-y-2.5">
@@ -210,8 +213,8 @@ export function DayView({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-semibold text-slate-500">{student?.name} <TrialTag studentId={o.studentId} /></span>
                       <span className="text-xs text-slate-400">
-                        {breakEmoji(b?.reason)} {b?.studentId ? b?.reason ?? 'Пауза' : 'Ваша відпустка'}
-                        {b && ` до ${formatRange(b.to, b.to)}`}
+                        {breakEmoji(b?.reason)} {b?.studentId ? (b.reason ? reasonLabel(b.reason) : t.common.pause) : t.day.yourVacation}
+                        {b && ` ${t.day.until(formatRange(b.to, b.to))}`}
                       </span>
                     </span>
                     <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -234,16 +237,15 @@ export function DayView({
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SubjectBadge subjectId={o.subjectId} />
                         <StatusBadge o={o} />
-                        {spans.get(o.studentId)?.first === o.id && <Badge tone="green">🌱 перше заняття</Badge>}
-                        {spans.get(o.studentId)?.last === o.id && <Badge>👋 останнє заняття</Badge>}
+                        {spans.get(o.studentId)?.first === o.id && <Badge tone="green">{t.day.firstLesson}</Badge>}
+                        {spans.get(o.studentId)?.last === o.id && <Badge>{t.day.lastLesson}</Badge>}
                         {o.moved && o.plannedStart && (
                           <Badge tone="amber">
-                            перенесено з{' '}
-                            {datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : shortDay(datePart(o.plannedStart))}
+                            {t.day.movedFrom(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : shortDay(datePart(o.plannedStart)))}
                           </Badge>
                         )}
-                        {unpaid > 0 && <Badge tone="red">не оплачено</Badge>}
-                        {!o.scheduleId && <Badge>додаткове</Badge>}
+                        {unpaid > 0 && <Badge tone="red">{t.day.unpaid}</Badge>}
+                        {!o.scheduleId && <Badge>{t.day.extra}</Badge>}
                       </div>
                       {o.note && <div className="mt-1 truncate text-xs text-slate-500">{o.note}</div>}
                     </div>
@@ -265,8 +267,8 @@ export function DayView({
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
               <span className="text-xs text-amber-700 dark:text-amber-400">
-                ↪ перенесено на {shortDay(datePart(o.start))}, {timePart(o.start)}
-                {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${STATUS_META[o.effectiveStatus].label.toLowerCase()}`}
+                {t.day.movedTo(`${shortDay(datePart(o.start))}, ${timePart(o.start)}`)}
+                {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${t.status[o.effectiveStatus].toLowerCase()}`}
               </span>
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -275,7 +277,7 @@ export function DayView({
       </div>
 
       <Button className="w-full" onClick={() => setCreating(true)}>
-        <IconPlus className="h-5 w-5" /> Додати заняття поза розкладом
+        <IconPlus className="h-5 w-5" /> {t.day.addExtra}
       </Button>
 
       {selected && <LessonSheet occurrence={selected} onClose={() => setSelected(null)} />}
@@ -286,25 +288,25 @@ export function DayView({
 
 function Welcome({ onAddStudent }: { onAddStudent: () => void }) {
   const { data, store } = useData()
-  const steps = [
-    { icon: <IconUsers className="h-5 w-5" />, title: 'Додайте учнів', text: 'Ім’я, ціну заняття і в які дні ви займаєтесь.' },
-    { icon: <IconCalendar className="h-5 w-5" />, title: 'Розклад складеться сам', text: 'Заняття щотижня з’являються автоматично. Перенести чи скасувати — в один дотик.' },
-    { icon: <IconWallet className="h-5 w-5" />, title: 'Записуйте оплати', text: 'Застосунок порахує, хто скільки винен і скільки ви заробили.' },
-  ]
+  const icons = [IconUsers, IconCalendar, IconWallet]
+  const steps = t.day.steps.map((step, i) => ({ ...step, Icon: icons[i] }))
   return (
     <div className="space-y-5 pt-4">
+      <div className="ml-auto max-w-60">
+        <LanguagePicker size="sm" />
+      </div>
       <div className="animate-fade-up rounded-[32px] bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 p-6 text-white shadow-xl shadow-indigo-500/30">
         <div className="text-4xl">👋</div>
-        <h1 className="mt-3 text-[28px] leading-tight font-bold tracking-tight">Вітаємо!</h1>
+        <h1 className="mt-3 text-[28px] leading-tight font-bold tracking-tight">{t.day.welcome}</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-white/90">
-          Тут зручно вести розклад занять, оплати учнів і бачити свій заробіток.
+          {t.day.welcomeText}
         </p>
       </div>
       <div className="space-y-2.5">
         {steps.map((s, i) => (
           <Card key={s.title} delay={i + 1} className="flex gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
-              {s.icon}
+              <s.Icon className="h-5 w-5" />
             </div>
             <div>
               <div className="font-semibold">
@@ -317,17 +319,17 @@ function Welcome({ onAddStudent }: { onAddStudent: () => void }) {
       </div>
       <div className="space-y-2">
         <Button variant="primary" size="lg" className="w-full animate-fade-up [animation-delay:200ms]" onClick={onAddStudent}>
-          <IconPlus className="h-5 w-5" /> Додати першого учня
+          <IconPlus className="h-5 w-5" /> {t.day.addFirst}
         </Button>
         {isEmpty(data) && (
           <Button
             className="w-full animate-fade-up [animation-delay:260ms]"
             onClick={async () => {
               await addDemoData(store, today())
-              toast('Додано тестових учнів — їх можна видалити в Налаштуваннях')
+              toast(t.day.demoAdded)
             }}
           >
-            <IconSparkles className="h-5 w-5" /> Спершу подивитися на прикладі
+            <IconSparkles className="h-5 w-5" /> {t.day.tryDemo}
           </Button>
         )}
       </div>

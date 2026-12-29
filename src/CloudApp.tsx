@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
 import { FirestoreStore, calendarAccess, signIn, signOutUser, watchUser } from './data/firebase'
+import { t } from './i18n'
 import type { Account } from './screens/SettingsView'
 import { Splash } from './screens/Splash'
 import { isStandalone } from './ui/install'
 import { Button } from './ui/kit'
+import { LanguagePicker } from './ui/LanguagePicker'
 
 export default function CloudApp({ renderApp }: { renderApp: (account: Account) => ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined)
@@ -22,18 +24,21 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
         <div className="animate-fade-up">
           <img src="/icon-192.png" alt="" className="mx-auto h-20 w-20 rounded-[22px] shadow-xl shadow-indigo-500/30" />
           <h1 className="mt-5 text-3xl font-bold tracking-tight">TutorWeek</h1>
-          <p className="mt-2 text-slate-500">Розклад, оплати й заробіток — в одному місці</p>
+          <p className="mt-2 text-slate-500">{t.login.tagline}</p>
         </div>
         <Button variant="primary" size="lg" className="w-full max-w-xs animate-fade-up [animation-delay:120ms]" onClick={() => signIn().catch((e) => setError(String(e?.message ?? e)))}>
-          Увійти через Google
+          {t.login.google}
         </Button>
-        <p className="max-w-xs text-xs text-slate-400">Вхід потрібен, щоб дані були однакові на телефоні й комп’ютері.</p>
+        <p className="max-w-xs text-xs text-slate-400">{t.login.why}</p>
         {!isStandalone() && (
           <a href="/install" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-            📲 Як встановити на телефон чи комп’ютер →
+            {t.login.howToInstall}
           </a>
         )}
-        {error && <p className="text-sm text-rose-600">Не вдалося увійти. Спробуйте ще раз.</p>}
+        {error && <p className="text-sm text-rose-600">{t.login.failed}</p>}
+        <div className="w-full max-w-60">
+          <LanguagePicker size="sm" />
+        </div>
       </div>
     )
   }

@@ -2,10 +2,11 @@ import { useState } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { Subject } from '../domain/types'
+import { t } from '../i18n'
 import { cx } from '../ui/format'
 import { IconCheck, IconPlus } from '../ui/icons'
 import { Input } from '../ui/kit'
-import { SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
+import { SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 
 export function SubjectBadge({ subjectId }: { subjectId?: string }) {
   const { data } = useData()
@@ -45,8 +46,8 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
   const create = useCreateSubject()
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
-  const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
-  const suggestions = SUBJECT_SUGGESTIONS.filter((s) => !data.subjects.some((x) => x.name.toLowerCase() === s.toLowerCase())).slice(0, 4)
+  const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, t.locale))
+  const suggestions = t.subjectSuggestions.filter((s) => !data.subjects.some((x) => x.name.toLowerCase() === s.toLowerCase())).slice(0, 4)
 
   const add = (n: string) => {
     if (!n.trim()) return
@@ -81,7 +82,7 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
             onClick={() => setAdding(true)}
             className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-slate-200 px-3.5 text-sm font-semibold text-slate-500 transition active:scale-95 dark:border-slate-700"
           >
-            <IconPlus className="h-4 w-4" /> {subjects.length ? 'Новий' : 'Додати предмет'}
+            <IconPlus className="h-4 w-4" /> {subjects.length ? t.subjects.newShort : t.subjects.addSubject}
           </button>
         )}
       </div>
@@ -92,7 +93,7 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add(name))}
-              placeholder="Назва предмета"
+              placeholder={t.subjects.namePlaceholder}
               autoFocus
               className="bg-white"
             />
@@ -102,7 +103,7 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
               onClick={() => add(name)}
               className="min-h-12 shrink-0 rounded-2xl bg-indigo-600 px-4 text-sm font-semibold text-white transition active:scale-95 disabled:bg-indigo-300"
             >
-              Додати
+              {t.common.add}
             </button>
           </div>
           {suggestions.length > 0 && (

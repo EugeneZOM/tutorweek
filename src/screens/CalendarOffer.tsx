@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { CalendarAccess } from '../data/googleCalendar'
 import { useData } from '../data/useData'
+import { t } from '../i18n'
 import { Button, Card } from '../ui/kit'
 
 const KEY = 'tutorweek:calendar-offer'
@@ -32,11 +33,11 @@ export function CalendarOffer({ access, onOpen }: { access: CalendarAccess; onOp
   return (
     <Card className="space-y-3">
       <p className="text-sm leading-relaxed">
-        📅 <b>Додати заняття в Google Calendar?</b> Отримуватимете нагадування перед кожним заняттям.
+        📅 <b>{t.calendar.offerTitle}</b> {t.calendar.offerText}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button size="sm" onClick={hide}>
-          Не зараз
+          {t.calendar.notNow}
         </Button>
         <Button
           variant="primary"
@@ -46,7 +47,7 @@ export function CalendarOffer({ access, onOpen }: { access: CalendarAccess; onOp
             onOpen()
           }}
         >
-          Налаштувати
+          {t.calendar.setUp}
         </Button>
       </div>
     </Card>

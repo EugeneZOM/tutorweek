@@ -5,6 +5,8 @@ import { newId } from '../data/store'
 import { addDays, datePart, formatRange, today } from '../domain/dates'
 import { getOccurrences } from '../domain/occurrences'
 import type { Break } from '../domain/types'
+import { reasonLabel, t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
 import { Badge, Button, Card, Empty, Field, Hint, Input, Sheet } from '../ui/kit'
@@ -30,7 +32,7 @@ export function BreakBadge({ studentId }: { studentId: string }) {
   if (!b) return null
   return (
     <Badge tone="indigo">
-      {breakEmoji(b.reason)} {b.studentId ? (b.reason ?? 'пауза').toLowerCase() : 'ваша відпустка'} до {formatRange(b.to, b.to)}
+      {breakEmoji(b.reason)} {t.breaks.badge(b.studentId ? (b.reason ? reasonLabel(b.reason) : t.breaks.pauseLower) : t.breaks.yourVacationLower, formatRange(b.to, b.to))}
     </Badge>
   )
 }
@@ -39,18 +41,16 @@ export function BreakBadge({ studentId }: { studentId: string }) {
 export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (b: Break) => void }) {
   const { data } = useData()
   const [showPast, setShowPast] = useState(false)
-  const t = today()
+  const now = today()
   const list = data.breaks.filter((b) => b.studentId === studentId).sort((a, b) => b.from.localeCompare(a.from))
-  const active = list.filter((b) => breakState(b, t) !== 'past').reverse()
-  const past = list.filter((b) => breakState(b, t) === 'past')
+  const active = list.filter((b) => breakState(b, now) !== 'past').reverse()
+  const past = list.filter((b) => breakState(b, now) === 'past')
   const shown = showPast ? [...active, ...past] : active
 
   if (list.length === 0) {
     return (
       <Empty>
-        {studentId
-          ? 'Якщо учень їде на канікули чи хворіє — додайте паузу, і заняття в ці дні не плануватимуться.'
-          : 'Додайте свою відпустку — і заняття з усіма учнями в ці дні не плануватимуться.'}
+        {studentId ? t.breaks.emptyStudent : t.breaks.emptyMine}
       </Empty>
     )
   }
@@ -59,27 +59,27 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
       {shown.length > 0 ? (
         <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
           {shown.map((b) => {
-            const st = breakState(b, t)
+            const st = breakState(b, now)
             return (
               <button key={b.id} onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
                 <span className="text-2xl">{breakEmoji(b.reason)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={cx('block font-semibold', st === 'past' && 'text-slate-400')}>{b.reason ?? 'Пауза'}</span>
+                  <span className={cx('block font-semibold', st === 'past' && 'text-slate-400')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
                   <span className="text-xs text-slate-500">{formatRange(b.from, b.to)}</span>
                 </span>
-                {st === 'now' && <Badge tone="indigo">зараз</Badge>}
-                {st === 'future' && <Badge>заплановано</Badge>}
+                {st === 'now' && <Badge tone="indigo">{t.breaks.now}</Badge>}
+                {st === 'future' && <Badge>{t.breaks.planned}</Badge>}
                 <IconChevronRight className="h-4 w-4 text-slate-300" />
               </button>
             )
           })}
         </Card>
       ) : (
-        <Empty>Зараз немає запланованих пауз</Empty>
+        <Empty>{t.breaks.none}</Empty>
       )}
       {past.length > 0 && !showPast && (
         <button className="w-full py-1 text-sm font-medium text-indigo-600" onClick={() => setShowPast(true)}>
-          Показати минулі ({past.length})
+          {t.breaks.showPast(past.length)}
         </button>
       )}
     </>
@@ -112,7 +112,7 @@ export function BreakSheet({
   const [reason, setReason] = useState(existing?.reason ?? reasons[0])
   const [from, setFrom] = useState(existing?.from ?? defaultFrom ?? today())
   const [to, setTo] = useState(defaultTo ?? existing?.to ?? addDays(defaultFrom ?? today(), 6))
-  const t = datePart(now)
+  const todayDate = datePart(now)
   const valid = from && to && from <= to
 
   // how many scheduled lessons this break removes
@@ -129,13 +129,13 @@ export function BreakSheet({
     void store.put('breaks', b)
   }
 
-  const isNow = existing && breakState(existing, t) === 'now'
+  const isNow = existing && breakState(existing, todayDate) === 'now'
 
   return (
-    <Sheet title={existing ? (reason || 'Пауза') : forStudent ? 'Канікули або пауза' : 'Моя відпустка'} subtitle={student?.name ?? (forStudent ? undefined : 'Для всіх учнів')} onClose={onClose}>
+    <Sheet title={existing ? (reason ? reasonLabel(reason) : t.common.pause) : forStudent ? t.breaks.studentTitle : t.breaks.myTitle} subtitle={student?.name ?? (forStudent ? undefined : t.breaks.everyone)} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="Причина">
+          <Field label={t.breaks.reason}>
             <div className="flex flex-wrap gap-2">
               {reasons.map((r) => (
                 <button
@@ -147,32 +147,26 @@ export function BreakSheet({
                     reason === r ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 dark:bg-slate-800',
                   )}
                 >
-                  {breakEmoji(r)} {r}
+                  {breakEmoji(r)} {reasonLabel(r)}
                 </button>
               ))}
             </div>
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="З якого дня">
+            <Field label={t.breaks.from}>
               <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
-            <Field label="По який день">
+            <Field label={t.breaks.to}>
               <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </div>
           {valid ? (
             <Hint>
-              {affected > 0 ? (
-                <>
-                  У цей період не буде <b>{lessonsWord(affected)}</b> {forStudent ? '' : 'з усіма учнями '}за розкладом. Вони не рахуватимуться ні в оплатах, ні в заробітку.
-                </>
-              ) : (
-                'За розкладом у ці дні занять немає.'
-              )}{' '}
-              {forStudent ? 'Якщо учень повернеться раніше чи пізніше — дати можна змінити.' : 'Якщо плани зміняться — дати можна змінити.'}
+              {affected > 0 ? <Rich text={(forStudent ? t.breaks.affected : t.breaks.affectedAll)(lessonsWord(affected))} /> : t.breaks.noLessons}{' '}
+              {forStudent ? t.breaks.returnHint : t.breaks.plansHint}
             </Hint>
           ) : (
-            <p className="text-sm text-rose-600">Кінець паузи не може бути раніше за початок.</p>
+            <p className="text-sm text-rose-600">{t.breaks.invalid}</p>
           )}
 
           <Button
@@ -183,11 +177,11 @@ export function BreakSheet({
             onClick={() => {
               save()
               onSaved?.()
-              toast(existing ? 'Збережено' : `Пауза ${formatRange(from, to)} додана`)
+              toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
               close()
             }}
           >
-            {existing ? 'Зберегти' : 'Додати паузу'}
+            {existing ? t.common.save : t.breaks.add}
           </Button>
 
           {existing && (
@@ -196,13 +190,13 @@ export function BreakSheet({
                 <Button
                   className="w-full"
                   onClick={() => {
-                    if (existing.from >= t) void store.remove('breaks', existing.id)
-                    else save({ to: addDays(t, -1) })
-                    toast(forStudent ? 'Пауза завершена — заняття знову в розкладі' : 'Відпустку завершено')
+                    if (existing.from >= todayDate) void store.remove('breaks', existing.id)
+                    else save({ to: addDays(todayDate, -1) })
+                    toast(forStudent ? t.breaks.ended : t.breaks.vacationEnded)
                     close()
                   }}
                 >
-                  {forStudent ? 'Повернувся раніше — завершити сьогодні' : 'Завершити відпустку сьогодні'}
+                  {forStudent ? t.breaks.endToday : t.breaks.endVacationToday}
                 </Button>
               )}
               <Button
@@ -211,18 +205,18 @@ export function BreakSheet({
                 className="w-full"
                 onClick={async () => {
                   const ok = await confirmAction({
-                    title: 'Видалити паузу?',
-                    message: `${formatRange(existing.from, existing.to)}: заняття в ці дні знову з’являться в розкладі.`,
-                    confirmLabel: 'Видалити',
+                    title: t.breaks.deleteTitle,
+                    message: t.breaks.deleteText(formatRange(existing.from, existing.to)),
+                    confirmLabel: t.common.delete,
                     danger: true,
                   })
                   if (!ok) return
                   void store.remove('breaks', existing.id)
-                  toast('Паузу видалено')
+                  toast(t.breaks.deleted)
                   close()
                 }}
               >
-                <IconTrash className="h-4 w-4" /> Видалити паузу
+                <IconTrash className="h-4 w-4" /> {t.breaks.delete}
               </Button>
             </div>
           )}

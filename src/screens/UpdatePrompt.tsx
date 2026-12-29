@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n'
 import { toast } from '../ui/format'
 import { applyUpdate, consumeJustUpdated, isUpdateReady, onUpdateReady } from '../ui/pwa'
 
@@ -10,7 +11,7 @@ export function UpdatePrompt() {
 
   useEffect(() => onUpdateReady(() => setReady(isUpdateReady())), [])
   useEffect(() => {
-    if (consumeJustUpdated()) toast('Застосунок оновлено до нової версії')
+    if (consumeJustUpdated()) toast(t.update.updated)
   }, [])
 
   if (!ready || hidden) return null
@@ -19,11 +20,11 @@ export function UpdatePrompt() {
       <div className="pointer-events-auto flex w-full max-w-md animate-toast-in items-center gap-3 rounded-3xl bg-slate-900/95 p-3 pl-4 text-white shadow-2xl backdrop-blur dark:bg-white/95 dark:text-slate-900">
         <span className="text-2xl">✨</span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold">Доступна нова версія</div>
-          <div className="text-xs opacity-70">Оновлення займе секунду</div>
+          <div className="text-sm font-semibold">{t.update.available}</div>
+          <div className="text-xs opacity-70">{t.update.takes}</div>
         </div>
-        <button onClick={() => setHidden(true)} className="px-2 text-xs font-medium opacity-70" aria-label="Пізніше">
-          Пізніше
+        <button onClick={() => setHidden(true)} className="px-2 text-xs font-medium opacity-70" aria-label={t.update.later}>
+          {t.update.later}
         </button>
         <button
           disabled={busy}
@@ -33,7 +34,7 @@ export function UpdatePrompt() {
           }}
           className="min-h-10 rounded-2xl bg-indigo-500 px-4 text-sm font-semibold text-white transition active:scale-95 disabled:opacity-60"
         >
-          {busy ? 'Оновлюю…' : 'Оновити'}
+          {busy ? t.update.updating : t.update.update}
         </button>
       </div>
     </div>

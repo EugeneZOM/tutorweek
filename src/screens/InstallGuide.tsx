@@ -1,4 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import { t } from '../i18n'
+import { LanguagePicker } from '../ui/LanguagePicker'
+import { Rich } from '../ui/Rich'
 import { cx, toast } from '../ui/format'
 import { IconCheck, IconPlus } from '../ui/icons'
 import { Button, Card, Segmented } from '../ui/kit'
@@ -37,88 +40,12 @@ const InstallIcon = () => (
     </svg>
   </span>
 )
-const B = ({ children }: { children: ReactNode }) => <b className="font-semibold text-slate-900 dark:text-white">{children}</b>
-
-interface Guide {
-  title: string
-  browser?: string
-  steps: ReactNode[]
-}
-
-const GUIDES: Record<Platform, Guide[]> = {
-  ios: [
-    {
-      title: 'iPhone та iPad',
-      browser: 'Safari або Chrome',
-      steps: [
-        <>Відкрийте цю сторінку в <B>Safari</B> (або Chrome).</>,
-        <>Натисніть <B>«Поділитися»</B> <ShareIcon /> — внизу екрана на iPhone, вгорі праворуч на iPad.</>,
-        <>Прогорніть список і оберіть <B>«На початковий екран»</B> <AddSquareIcon />.</>,
-        <>Якщо є перемикач <B>«Відкривати як вебпрограму»</B> — залиште його увімкненим. Натисніть <B>«Додати»</B>.</>,
-        <>Відкривайте <B>«TutorWeek»</B> іконкою на головному екрані й увійдіть через Google уже там.</>,
-      ],
-    },
-  ],
-  android: [
-    {
-      title: 'Android',
-      browser: 'Chrome',
-      steps: [
-        <>Відкрийте цю сторінку в <B>Chrome</B>.</>,
-        <>Натисніть меню <DotsIcon /> праворуч угорі.</>,
-        <>Оберіть <B>«Встановити застосунок»</B> або <B>«Додати на головний екран»</B> → <B>«Встановити»</B>.</>,
-        <>Іконка <B>«TutorWeek»</B> з’явиться на головному екрані та серед програм.</>,
-      ],
-    },
-    {
-      title: 'Samsung Internet',
-      steps: [
-        <>Натисніть меню <B>≡</B> внизу екрана.</>,
-        <>Оберіть <B>«Додати сторінку на»</B> → <B>«Головний екран»</B>.</>,
-      ],
-    },
-  ],
-  mac: [
-    {
-      title: 'Safari',
-      browser: 'macOS Sonoma і новіші',
-      steps: [
-        <>У меню <B>«Файл»</B> оберіть <B>«Додати в Dock…»</B> (або <ShareIcon /> → <B>«Додати в Dock»</B>).</>,
-        <>Натисніть <B>«Додати»</B> — застосунок з’явиться в Dock і в папці «Програми».</>,
-      ],
-    },
-    {
-      title: 'Chrome',
-      steps: [
-        <>Натисніть значок встановлення <InstallIcon /> праворуч в адресному рядку.</>,
-        <>Або меню <DotsIcon /> → <B>«Трансляція, збереження й надсилання»</B> → <B>«Установити сторінку як застосунок»</B>.</>,
-        <>Підтвердьте <B>«Установити»</B>.</>,
-      ],
-    },
-    {
-      title: 'Edge',
-      steps: [
-        <>Меню <DotsIcon vertical={false} /> → <B>«Програми»</B> → <B>«Установити цей сайт як програму»</B>.</>,
-      ],
-    },
-  ],
-  windows: [
-    {
-      title: 'Microsoft Edge',
-      steps: [
-        <>Натисніть значок програми <InstallIcon /> в адресному рядку → <B>«Установити»</B>.</>,
-        <>Або меню <DotsIcon vertical={false} /> → <B>«Програми»</B> → <B>«Установити цей сайт як програму»</B>.</>,
-        <>Застосунок з’явиться в меню <B>«Пуск»</B>; його можна закріпити на панелі завдань.</>,
-      ],
-    },
-    {
-      title: 'Chrome',
-      steps: [
-        <>Натисніть значок встановлення <InstallIcon /> праворуч в адресному рядку → <B>«Установити»</B>.</>,
-        <>Або меню <DotsIcon /> → <B>«Трансляція, збереження й надсилання»</B> → <B>«Установити сторінку як застосунок»</B>.</>,
-      ],
-    },
-  ],
+const STEP_ICONS = {
+  share: <ShareIcon />,
+  addSquare: <AddSquareIcon />,
+  dots: <DotsIcon />,
+  dotsRow: <DotsIcon vertical={false} />,
+  install: <InstallIcon />,
 }
 
 const PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
@@ -148,26 +75,26 @@ export function InstallGuide() {
           <IconCheck className="h-5 w-5" strokeWidth={2.6} />
         </span>
         <div>
-          <div className="font-semibold">Застосунок уже встановлено</div>
-          <div className="text-sm text-slate-500">Ви відкрили його як програму — все готово.</div>
+          <div className="font-semibold">{t.install.installedTitle}</div>
+          <div className="text-sm text-slate-500">{t.install.installedText}</div>
         </div>
       </Card>
     )
   }
 
-  const guides = GUIDES[platform]
+  const guides = t.install.guides[platform]
   return (
     <div className="space-y-4">
       {canPrompt && (
         <Card className="space-y-3 bg-linear-to-br from-indigo-500 to-violet-600 text-white ring-0!">
-          <div className="font-semibold">Можна встановити одним натисканням</div>
+          <div className="font-semibold">{t.install.oneTap}</div>
           <button
             onClick={async () => {
-              if (await promptInstall()) toast('Застосунок встановлено')
+              if (await promptInstall()) toast(t.install.done)
             }}
             className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-semibold text-indigo-700 transition active:scale-[0.97]"
           >
-            <IconPlus className="h-5 w-5" /> Встановити «TutorWeek»
+            <IconPlus className="h-5 w-5" /> {t.install.installNow}
           </button>
         </Card>
       )}
@@ -176,7 +103,7 @@ export function InstallGuide() {
 
       {platform === 'ios' && detected === 'ios' && browser === 'firefox' && (
         <div className="rounded-2xl bg-amber-50 p-3.5 text-[13px] text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
-          У Firefox на iPhone встановлення недоступне — відкрийте сторінку в Safari.
+          {t.install.firefox}
         </div>
       )}
 
@@ -191,7 +118,9 @@ export function InstallGuide() {
               {g.steps.map((s, i) => (
                 <li key={i} className="flex gap-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
                   <span className="flex h-6 w-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">{i + 1}</span>
-                  <span>{s}</span>
+                  <span>
+                    <Rich text={s} parts={STEP_ICONS} bold="font-semibold text-slate-900 dark:text-white" />
+                  </span>
                 </li>
               ))}
             </ol>
@@ -200,12 +129,11 @@ export function InstallGuide() {
       </div>
 
       <Card className="space-y-2">
-        <h3 className="font-bold">Навіщо встановлювати?</h3>
+        <h3 className="font-bold">{t.install.whyTitle}</h3>
         <ul className="space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
-          <li>📱 Іконка на головному екрані — відкривається як звичайна програма, без адресного рядка.</li>
-          <li>✈️ Працює без інтернету — зміни синхронізуються, щойно з’явиться зв’язок.</li>
-          <li>🔄 Оновлюється сама, без App Store чи Google Play.</li>
-          <li>🆓 Безкоштовно і без реклами.</li>
+          {t.install.why.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
         </ul>
       </Card>
     </div>
@@ -219,16 +147,19 @@ export function InstallPage() {
       <header className="mb-6 flex animate-fade-up items-center gap-4">
         <img src="/icon-192.png" alt="" className="h-16 w-16 rounded-[18px] shadow-lg shadow-indigo-500/30" />
         <div>
-          <h1 className="text-2xl leading-tight font-bold tracking-tight">Як встановити «TutorWeek»</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">На телефон чи комп’ютер — без App Store</p>
+          <h1 className="text-2xl leading-tight font-bold tracking-tight">{t.install.pageTitle}</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{t.install.pageSubtitle}</p>
         </div>
       </header>
+      <div className="mb-4">
+        <LanguagePicker size="sm" />
+      </div>
       <InstallGuide />
       <a
         href="/"
         className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-linear-to-b from-indigo-500 to-indigo-600 text-base font-semibold text-white shadow-md shadow-indigo-500/25 transition active:scale-[0.97]"
       >
-        Відкрити застосунок
+        {t.install.open}
       </a>
     </div>
   )
@@ -240,13 +171,13 @@ export function InstallBanner({ onOpen, onDismiss }: { onOpen: () => void; onDis
     <div className="flex animate-fade-up items-center gap-3 rounded-3xl bg-white p-3 pl-4 shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-900 dark:ring-white/5">
       <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">Встановіть на головний екран</div>
-        <div className="text-xs text-slate-500">Відкривається як програма, працює без інтернету</div>
+        <div className="text-sm font-semibold">{t.install.bannerTitle}</div>
+        <div className="text-xs text-slate-500">{t.install.bannerText}</div>
       </div>
       <Button variant="primary" size="sm" onClick={onOpen}>
-        Як?
+        {t.install.bannerHow}
       </Button>
-      <button onClick={onDismiss} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition active:scale-90" aria-label="Сховати">
+      <button onClick={onDismiss} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition active:scale-90" aria-label={t.install.bannerHide}>
         ✕
       </button>
     </div>

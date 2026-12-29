@@ -10,7 +10,8 @@ import {
   type SelectHTMLAttributes,
 } from 'react'
 import { createPortal } from 'react-dom'
-import { avatarColor, cx, initials, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { t } from '../i18n'
+import { avatarColor, cx, fmtMoney, initials, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
@@ -89,7 +90,7 @@ export function Sheet({
             <button
               onClick={close}
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition active:scale-90 dark:bg-slate-800"
-              aria-label="Закрити"
+              aria-label={t.common.close}
             >
               <IconX className="h-4.5 w-4.5" />
             </button>
@@ -351,7 +352,7 @@ function useCountUp(value: number, duration = 650) {
 
 export function AnimatedMoney({ value }: { value: number }) {
   const n = useCountUp(value)
-  return <>{new Intl.NumberFormat('uk-UA').format(n)} ₴</>
+  return <>{fmtMoney(n)}</>
 }
 
 /** Card title with an (i) button; the explanation opens full-width below the title. */
@@ -371,7 +372,7 @@ export function InfoTitle({ title, info, light }: { title: ReactNode; info: Reac
             '-mt-0.5 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-90',
             light ? (open ? 'bg-white/25 text-white' : 'text-white/75') : open ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950' : 'text-slate-400',
           )}
-          aria-label="Пояснення"
+          aria-label={t.info}
           aria-expanded={open}
         >
           <IconInfo className="h-4.5 w-4.5" />
@@ -497,7 +498,7 @@ export function ConfirmHost() {
         <div className="space-y-5">
           {req.message && <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={close}>Ні</Button>
+            <Button onClick={close}>{t.common.no}</Button>
             <Button
               variant={req.danger ? 'danger' : 'primary'}
               className={req.danger ? 'bg-rose-600! text-white! dark:bg-rose-600!' : ''}

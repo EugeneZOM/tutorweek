@@ -3,7 +3,8 @@ import { TrialTag } from './TrialTag'
 import { useData } from '../data/useData'
 import { datePart, formatDayMedium } from '../domain/dates'
 import { daysUntil, upcomingBirthdays, yearsWord, type BirthdayEvent } from '../domain/people'
-import { cx, plural } from '../ui/format'
+import { roleLabel, t } from '../i18n'
+import { cx } from '../ui/format'
 import { IconChevronRight } from '../ui/icons'
 import { Avatar, Card } from '../ui/kit'
 
@@ -11,16 +12,17 @@ export const BIRTHDAY_LOOKAHEAD_DAYS = 7
 
 function whenBirthday(today: string, date: string) {
   const n = daysUntil(today, date)
-  if (n === 0) return 'сьогодні 🎉'
-  if (n === 1) return 'завтра'
-  return `через ${n} ${plural(n, 'день', 'дні', 'днів')}`
+  if (n === 0) return t.birthdays.today
+  if (n === 1) return t.birthdays.tomorrow
+  return t.birthdays.inDays(n)
 }
 
 /** Who: "Марія Коваль" or "Олена Іваненко · мама, Петрик Іваненко". */
 function birthdayWho(e: BirthdayEvent) {
   if (e.isStudent) return { title: e.name, sub: '' }
   const first = e.studentName.split(/[\s,]+/)[0]
-  return { title: `${e.role ?? 'Контакт'} (${first})`, sub: e.name !== e.role ? e.name : '' }
+  const role = e.role ? roleLabel(e.role) : t.birthdays.contact
+  return { title: `${role} (${first})`, sub: e.name !== e.role ? e.name : '' }
 }
 
 /** "нд 15.11" */
@@ -40,7 +42,7 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
   return (
     <Card className={cx('animate-fade-up p-0! overflow-hidden', hasToday && 'ring-2 ring-pink-300 dark:ring-pink-800')}>
       <div className="flex items-center gap-2 bg-linear-to-r from-pink-50 to-amber-50 px-4 py-2.5 text-sm font-bold text-pink-700 dark:from-pink-950/60 dark:to-amber-950/40 dark:text-pink-300">
-        🎂 {hasToday ? 'Сьогодні день народження!' : 'Скоро дні народження'}
+        🎂 {hasToday ? t.birthdays.titleToday : t.birthdays.titleSoon}
       </div>
       <div className="divide-y divide-slate-100 dark:divide-slate-800">
         {events.map((e) => {
@@ -51,7 +53,7 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></div>
                 <div className="truncate text-xs text-slate-500">
-                  виповниться {yearsWord(e.age)}
+                  {t.birthdays.turns(yearsWord(e.age))}
                   {who.sub && ` · ${who.sub}`}
                 </div>
               </div>
@@ -83,7 +85,7 @@ export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[
           >
             <span className="text-2xl">🎂</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">День народження · {yearsWord(e.age)}</span>
+              <span className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">{t.birthdays.dayLabel(yearsWord(e.age))}</span>
               <span className="block truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></span>
               {who.sub && <span className="block truncate text-xs text-white/85">{who.sub}</span>}
             </span>

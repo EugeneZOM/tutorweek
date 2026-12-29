@@ -1,6 +1,7 @@
 import { calendarEvents, calendarWindow, type CalendarEvent } from '../domain/calendar'
 import { addDays, parseDate, today } from '../domain/dates'
 import type { AppData, DateStr, DateTimeStr, SubjectColor } from '../domain/types'
+import { getLang, type Lang } from '../i18n'
 
 /** The narrowest scope: only calendars this app creates, never the user's own events. */
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
@@ -16,6 +17,8 @@ export interface CalendarSettings {
   studentBreaks?: boolean
   reminder?: number
   hideNames?: boolean
+  /** the language of the titles in the calendar, the same for all of the account's devices */
+  lang?: Lang
 }
 
 /** What the signed-in account provides (see CloudApp). */
@@ -43,6 +46,9 @@ const GOOGLE_COLORS: Record<SubjectColor, string> = {
   orange: '6',
 }
 
+/** Calendars synced before the language was stored are in Ukrainian. */
+export const calendarLang = (s?: CalendarSettings | null): Lang => s?.lang ?? (s?.syncedKey ? 'uk' : getLang())
+
 /** After this many days the far end of the calendar is noticeably short. */
 const STALE_DAYS = 7
 
@@ -53,7 +59,7 @@ const STALE_DAYS = 7
 export function needsSync(data: AppData, now: DateTimeStr, s: CalendarSettings) {
   if (!s.enabled) return false
   if (!s.syncedOn || addDays(s.syncedOn, STALE_DAYS) <= now.slice(0, 10)) return true
-  const then = calendarEvents(data, `${s.syncedOn}T${now.slice(11)}`, s)
+  const then = calendarEvents(data, `${s.syncedOn}T${now.slice(11)}`, { ...s, lang: calendarLang(s) })
   return eventsKey(then) !== s.syncedKey
 }
 

@@ -4,6 +4,7 @@ import { newId } from '../data/store'
 import { datePart, formatDayShort, nowStr, timePart } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
 import type { Note, Student } from '../domain/types'
+import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
 import { Avatar, Button, Card, Empty, Input, Section, Sheet } from '../ui/kit'
@@ -42,7 +43,7 @@ function Composer({ studentId, placeholder }: { studentId?: string; placeholder:
     if (!text.trim()) return
     void store.put('notes', { id: newId(), studentId, date: nowStr(), text: text.trim() } satisfies Note)
     setText('')
-    toast('Нотатку додано')
+    toast(t.notes.added)
   }
   return (
     <Card className="space-y-2 p-3!">
@@ -61,7 +62,7 @@ function Composer({ studentId, placeholder }: { studentId?: string; placeholder:
       {text.trim() && (
         <div className="flex animate-fade-in justify-end">
           <Button variant="primary" size="sm" onClick={add}>
-            Додати нотатку
+            {t.notes.add}
           </Button>
         </div>
       )}
@@ -87,8 +88,8 @@ function FeedRow({ item, showStudent, onOpenNote, onOpenLesson }: { item: FeedIt
       )}
       <div className="min-w-0 flex-1">
         <div className="text-xs text-slate-500">
-          {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? 'Загальна'} · </span>}
-          {item.kind === 'lesson' ? `заняття ${formatDayShort(datePart(item.at))}, ${timePart(item.at)}` : whenText(item.at)}
+          {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? t.notes.general} · </span>}
+          {item.kind === 'lesson' ? t.notes.ofLesson(formatDayShort(datePart(item.at)), timePart(item.at)) : whenText(item.at)}
         </div>
         <div className="mt-0.5 text-[15px] leading-snug whitespace-pre-wrap">{item.kind === 'note' ? item.note.text : item.lesson.note}</div>
       </div>
@@ -103,8 +104,8 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
   const [editing, setEditing] = useState<Note | null>(null)
   const shown = all ? feed : feed.slice(0, 5)
   return (
-    <Section title="Нотатки">
-      <Composer studentId={student.id} placeholder="Нова нотатка про учня…" />
+    <Section title={t.notes.title}>
+      <Composer studentId={student.id} placeholder={t.notes.newAboutStudent} />
       {feed.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
           {shown.map((it) => (
@@ -114,7 +115,7 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
       )}
       {feed.length > 5 && !all && (
         <button className="w-full py-1 text-sm font-medium text-indigo-600" onClick={() => setAll(true)}>
-          Показати всі ({feed.length})
+          {t.common.showAll(feed.length)}
         </button>
       )}
       {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
@@ -137,29 +138,29 @@ export function NotesView({ onBack }: { onBack: () => void }) {
     : feed
 
   const withNotes = new Set(allFeed.map((it) => (it.kind === 'note' ? it.note.studentId : it.lesson.studentId)).filter(Boolean) as string[])
-  const students = data.students.filter((s) => withNotes.has(s.id)).sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+  const students = data.students.filter((s) => withNotes.has(s.id)).sort((a, b) => a.name.localeCompare(b.name, t.locale))
 
   return (
     <div className="space-y-5">
       <div className="animate-fade-up">
         <button className="-ml-1 flex items-center gap-0.5 py-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" onClick={onBack}>
-          <IconChevronLeft className="h-5 w-5" /> Учні
+          <IconChevronLeft className="h-5 w-5" /> {t.notes.back}
         </button>
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Нотатки</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">Ваші нотатки та нотатки до занять — в одному місці.</p>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.notes.title}</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t.notes.subtitle}</p>
       </div>
 
-      <Composer studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? 'Нотатка про учня…' : 'Загальна нотатка: напр. купити зошити'} />
+      <Composer studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? t.notes.aboutStudent : t.notes.generalPlaceholder} />
 
       <div className="relative">
         <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Пошук у нотатках" className="pl-11" />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notes.search} className="pl-11" />
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {[
-          { key: 'all', label: 'Усі', value: undefined as string | undefined | null },
-          { key: 'general', label: 'Загальні', value: null },
+          { key: 'all', label: t.notes.all, value: undefined as string | undefined | null },
+          { key: 'general', label: t.notes.generalMany, value: null },
           ...students.map((s) => ({ key: s.id, label: s.name, value: s.id })),
         ].map((c) => (
           <button
@@ -176,8 +177,8 @@ export function NotesView({ onBack }: { onBack: () => void }) {
       </div>
 
       {items.length === 0 ? (
-        <Empty icon={<IconNote className="h-6 w-6" />} title={query ? 'Нічого не знайдено' : 'Нотаток ще немає'}>
-          {!query && 'Пишіть нотатки тут, на сторінці учня або в картці заняття.'}
+        <Empty icon={<IconNote className="h-6 w-6" />} title={query ? t.notes.notFound : t.notes.empty}>
+          {!query && t.notes.emptyText}
         </Empty>
       ) : (
         <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
@@ -198,7 +199,7 @@ function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
   const [text, setText] = useState(note.text)
   const student = data.students.find((s) => s.id === note.studentId)
   return (
-    <Sheet title="Нотатка" subtitle={`${student?.name ?? 'Загальна'} · ${whenText(note.date)}`} onClose={onClose}>
+    <Sheet title={t.notes.one} subtitle={`${student?.name ?? t.notes.general} · ${whenText(note.date)}`} onClose={onClose}>
       {(close) => (
         <div className="space-y-4">
           <textarea
@@ -214,25 +215,25 @@ function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
             disabled={!text.trim() || text === note.text}
             onClick={() => {
               void store.put('notes', { ...note, text: text.trim() })
-              toast('Збережено')
+              toast(t.common.saved)
               close()
             }}
           >
-            Зберегти
+            {t.common.save}
           </Button>
           <Button
             variant="danger"
             size="sm"
             className="w-full"
             onClick={async () => {
-              const ok = await confirmAction({ title: 'Видалити нотатку?', confirmLabel: 'Видалити', danger: true })
+              const ok = await confirmAction({ title: t.notes.deleteTitle, confirmLabel: t.common.delete, danger: true })
               if (!ok) return
               void store.remove('notes', note.id)
-              toast('Нотатку видалено')
+              toast(t.notes.deleted)
               close()
             }}
           >
-            <IconTrash className="h-4 w-4" /> Видалити
+            <IconTrash className="h-4 w-4" /> {t.common.delete}
           </Button>
         </div>
       )}

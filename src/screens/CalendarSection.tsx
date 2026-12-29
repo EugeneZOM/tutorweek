@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { confirmAction } from '../ui/format'
 import { saveFile } from '../data/backup'
 import { REMINDER_CHOICES, toIcs } from '../domain/calendar'
@@ -15,11 +17,9 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
   const turnOff = async () => {
     if (!access || !settings) return
     const ok = await confirmAction({
-      title: 'Вимкнути синхронізацію?',
-      message:
-        'Календар «TutorWeek» і заняття в ньому залишаться в Google, але більше не оновлюватимуться. ' +
-        'Щоб видалити його: calendar.google.com на комп’ютері → ⚙️ Налаштування → «TutorWeek» → «Вилучити календар» → «Видалити».',
-      confirmLabel: 'Вимкнути',
+      title: t.calendar.offTitle,
+      message: t.calendar.offText,
+      confirmLabel: t.calendar.off,
     })
     if (ok) access.save({ ...settings, enabled: false })
   }
@@ -28,26 +28,26 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
     try {
       await saveFile('tutorweek.ics', toIcs(events), 'text/calendar')
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError('Не вдалося зберегти файл.')
+      if ((e as Error).name !== 'AbortError') setError(t.common.fileSaveFailed)
     }
   }
 
   return (
-    <Section title="Календар">
+    <Section title={t.calendar.title}>
       <Card className="space-y-3">
-        <p className="text-xs leading-relaxed text-slate-500">Ваша відпустка потрапляє в календар завжди, подією на весь день.</p>
+        <p className="text-xs leading-relaxed text-slate-500">{t.calendar.vacationAlways}</p>
         <div className="space-y-1.5">
-          <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">Нагадування перед заняттям</div>
+          <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.calendar.reminder}</div>
           <Segmented
             value={String(options.reminder)}
             onChange={(v) => !locked && setOptions({ reminder: Number(v) })}
-            options={REMINDER_CHOICES.map((m) => ({ value: String(m), label: m ? `${m} хв` : 'Без' }))}
+            options={REMINDER_CHOICES.map((m) => ({ value: String(m), label: m ? t.dates.minutes(m) : t.calendar.noReminder }))}
           />
         </div>
         {(
           [
-            ['studentBreaks', 'Показувати також канікули й паузи учнів'],
-            ['hideNames', 'Не писати імена учнів у календарі'],
+            ['studentBreaks', t.calendar.studentBreaks],
+            ['hideNames', t.calendar.hideNames],
           ] as const
         ).map(([key, label]) => (
           <label key={key} className="flex items-center gap-3 text-sm">
@@ -61,30 +61,29 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
             {label}
           </label>
         ))}
-        {demoCount(data) > 0 && <Warning>Тестові заняття в календар не потрапляють — ні в Google, ні у файл.</Warning>}
+        {demoCount(data) > 0 && <Warning>{t.calendar.noDemo}</Warning>}
         {access && (
           <>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Заняття потраплять в окремий календар <b>TutorWeek</b> у вашому Google Calendar з кольором предмета. Інших ваших подій
-              застосунок не бачить. Близько години після синхронізації зміни відправляються самі.
+              <Rich text={t.calendar.explain} />
             </p>
-            {changed && !busy && <Warning>Є зміни, яких ще немає в календарі.</Warning>}
+            {changed && !busy && <Warning>{t.calendar.changed}</Warning>}
             <Button variant="primary" className="w-full" disabled={!settings || busy} onClick={() => void sync()}>
-              {busy ? 'Оновлюю…' : enabled ? '🔄 Синхронізувати з календарем' : 'Увімкнути Google Calendar'}
+              {busy ? t.calendar.updating : enabled ? t.calendar.syncNow : t.calendar.enable}
             </Button>
             {enabled && (
               <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={turnOff}>
-                Вимкнути синхронізацію
+                {t.calendar.disable}
               </Button>
             )}
           </>
         )}
         <div className={access ? 'space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800' : 'space-y-2'}>
           <p className="text-xs leading-relaxed text-slate-500">
-            Для Apple Calendar, Outlook та інших: файл із заняттями на 8 тижнів уперед. Після змін його треба додати ще раз.
+            {t.calendar.fileText}
           </p>
           <Button size="sm" className="w-full" disabled={events.length === 0} onClick={exportFile}>
-            📅 Зберегти файл .ics
+            {t.calendar.saveFile}
           </Button>
         </div>
         {error && <p className="text-sm text-rose-600">{error}</p>}

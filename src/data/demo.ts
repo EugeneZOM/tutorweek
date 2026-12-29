@@ -1,6 +1,7 @@
 import { addDays, combine, startOfWeek } from '../domain/dates'
 import { scheduleLessonId } from '../domain/occurrences'
 import type { AppData, Break, CollectionName, DateStr, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
+import { t } from '../i18n'
 import { COLLECTIONS, type Store } from './store'
 
 /**
@@ -10,15 +11,16 @@ import { COLLECTIONS, type Store } from './store'
  * an extra lesson, autumn holidays, a student away right now and the tutor's upcoming vacation.
  */
 export function buildDemoData(today: DateStr): AppData {
+  const text = t.sample
   const start = addDays(startOfWeek(today), -42) // Monday six weeks ago
   /** date in week `w` (0 = six weeks ago, 6 = current week), weekday 1..7 */
   const day = (w: number, weekday: number) => addDays(start, w * 7 + weekday - 1)
 
   const subjects: Subject[] = [
-    { id: 'demo-sub-math', name: 'Математика', color: 'indigo', demo: true },
-    { id: 'demo-sub-eng', name: 'Англійська мова', color: 'sky', demo: true },
-    { id: 'demo-sub-ukr', name: 'Українська мова', color: 'amber', demo: true },
-    { id: 'demo-sub-prep', name: 'Підготовка до школи', color: 'emerald', demo: true },
+    { id: 'demo-sub-math', name: text.subjects.math, color: 'indigo', demo: true },
+    { id: 'demo-sub-eng', name: text.subjects.english, color: 'sky', demo: true },
+    { id: 'demo-sub-ukr', name: text.subjects.ukrainian, color: 'amber', demo: true },
+    { id: 'demo-sub-prep', name: text.subjects.prep, color: 'emerald', demo: true },
   ]
 
   /** birthday `years` ago, shifted by `inDays` from today (so it comes up soon in reminders) */
@@ -35,59 +37,59 @@ export function buildDemoData(today: DateStr): AppData {
     ...extra,
   })
   const students: Student[] = [
-    student('demo-st-petro', 'Петрик Іваненко', 500, {
-      note: '5 клас, дроби даються важко',
+    student('demo-st-petro', text.students.petro, 500, {
+      note: text.studentNotes.petro,
       birthday: bday(11, 61),
       contacts: [
-        { id: 'c1', role: 'Мама', name: 'Іваненко Олена Петрівна', phone: '+380 67 123 45 67', telegram: 'olena_ivanenko', birthday: bday(41, 1), note: 'Краще писати після 18:00' },
-        { id: 'c2', role: 'Тато', name: 'Іваненко Андрій', phone: '+380 50 222 33 44' },
+        { id: 'c1', role: 'Мама', name: text.contacts.petroMum, phone: '+380 67 123 45 67', telegram: 'olena_ivanenko', birthday: bday(41, 1), note: text.contactNotes.petroMum },
+        { id: 'c2', role: 'Тато', name: text.contacts.petroDad, phone: '+380 50 222 33 44' },
       ],
     }),
-    student('demo-st-maria', 'Марія Коваль', 450, {
+    student('demo-st-maria', text.students.maria, 450, {
       birthday: bday(12, 3),
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Коваль Ірина', telegram: 'maria_mom' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.mariaMum, telegram: 'maria_mom' }],
     }),
-    student('demo-st-oleh', 'Олег Шевченко', 600, {
-      note: 'Готується до НМТ',
+    student('demo-st-oleh', text.students.oleh, 600, {
+      note: text.studentNotes.oleh,
       birthday: bday(16, 120),
       phone: '+380 63 555 12 12',
       telegram: 'oleh_sh',
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Шевченко Наталія', phone: '+380 63 555 00 01', email: 'n.shevchenko@example.com' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.olehMum, phone: '+380 63 555 00 01', email: 'n.shevchenko@example.com' }],
     }),
-    student('demo-st-sofia', 'Софія Бондар', 400, {
+    student('demo-st-sofia', text.students.sofia, 400, {
       birthday: bday(10, 200),
-      contacts: [{ id: 'c1', role: 'Бабуся', name: 'Бондар Галина Іванівна', phone: '+380 97 111 22 33', note: 'Забирає після занять' }],
+      contacts: [{ id: 'c1', role: 'Бабуся', name: text.contacts.sofiaGran, phone: '+380 97 111 22 33', note: text.contactNotes.sofiaGran }],
     }),
-    student('demo-st-anya', 'Аня Мельник', 450, {
+    student('demo-st-anya', text.students.anya, 450, {
       birthday: bday(9, 40),
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Мельник Оксана', phone: '+380 50 765 43 21', birthday: bday(35, 6) }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.anyaMum, phone: '+380 50 765 43 21', birthday: bday(35, 6) }],
     }),
-    student('demo-st-denys', 'Денис Ткаченко', 550, {
-      note: 'Олімпіадні задачі',
+    student('demo-st-denys', text.students.denys, 550, {
+      note: text.studentNotes.denys,
       birthday: bday(13, 150),
-      contacts: [{ id: 'c1', role: 'Тато', name: 'Ткаченко Сергій', telegram: 'tkachenko_dad' }],
+      contacts: [{ id: 'c1', role: 'Тато', name: text.contacts.denysDad, telegram: 'tkachenko_dad' }],
     }),
-    student('demo-st-maksym', 'Максим Гончар', 350, {
-      note: '6 років, вчимо читати',
+    student('demo-st-maksym', text.students.maksym, 350, {
+      note: text.studentNotes.maksym,
       birthday: bday(6, 90),
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Гончар Юлія', phone: '+380 66 404 40 40', telegram: 'yulia_honchar' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.maksymMum, phone: '+380 66 404 40 40', telegram: 'yulia_honchar' }],
     }),
     // finished studying three weeks ago — in the archive, history kept
-    student('demo-st-ihor', 'Ігор Савчук', 500, {
-      note: 'Підготовка до вступу — склав іспит 🎉',
+    student('demo-st-ihor', text.students.ihor, 500, {
+      note: text.studentNotes.ihor,
       archived: true,
       endedAt: day(3, 5),
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Савчук Леся', phone: '+380 68 777 88 99' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.ihorMum, phone: '+380 68 777 88 99' }],
     }),
     // a brand-new student starting next week
-    student('demo-st-veronika', 'Вероніка Лисенко', 450, {
+    student('demo-st-veronika', text.students.veronika, 450, {
       birthday: bday(8, 300),
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Лисенко Марина', telegram: 'maryna_lys' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.veronikaMum, telegram: 'maryna_lys' }],
     }),
-    student('demo-st-liza', 'Ліза Романенко', 500, {
+    student('demo-st-liza', text.students.liza, 500, {
       birthday: bday(14, 250),
       telegram: 'liza_r',
-      contacts: [{ id: 'c1', role: 'Мама', name: 'Романенко Тетяна', phone: '+380 93 321 21 21' }],
+      contacts: [{ id: 'c1', role: 'Мама', name: text.contacts.lizaMum, phone: '+380 93 321 21 21' }],
     }),
   ]
 
@@ -140,12 +142,12 @@ export function buildDemoData(today: DateStr): AppData {
     ...patch,
   })
   const lessons: Lesson[] = [
-    override('demo-sc-petro-thu', 'demo-st-petro', day(6, 4), '16:00', 60, { status: 'done', note: 'Пройшли скорочення дробів' }),
-    override('demo-sc-sofia-tue', 'demo-st-sofia', day(6, 2), '16:00', 60, { status: 'done', note: 'Present Perfect — ще плутається' }),
-    override('demo-sc-petro-mon', 'demo-st-petro', day(5, 1), '16:00', 60, { status: 'missed', note: 'Не прийшов, не попередили' }),
-    override('demo-sc-oleh-tue', 'demo-st-oleh', day(6, 2), '17:30', 90, { status: 'cancelled', note: 'Шкільна олімпіада' }),
+    override('demo-sc-petro-thu', 'demo-st-petro', day(6, 4), '16:00', 60, { status: 'done', note: text.lessonNotes.fractions }),
+    override('demo-sc-sofia-tue', 'demo-st-sofia', day(6, 2), '16:00', 60, { status: 'done', note: text.lessonNotes.perfect }),
+    override('demo-sc-petro-mon', 'demo-st-petro', day(5, 1), '16:00', 60, { status: 'missed', note: text.lessonNotes.noShow }),
+    override('demo-sc-oleh-tue', 'demo-st-oleh', day(6, 2), '17:30', 90, { status: 'cancelled', note: text.lessonNotes.olympiad }),
     override('demo-sc-maria-fri', 'demo-st-maria', day(6, 5), '15:00', 45, { start: combine(day(6, 4), '14:00') }),
-    override('demo-sc-anya-wed', 'demo-st-anya', day(6, 3), '16:00', 60, { start: combine(day(6, 3), '19:30'), note: 'Перенесли на вечір' }),
+    override('demo-sc-anya-wed', 'demo-st-anya', day(6, 3), '16:00', 60, { start: combine(day(6, 3), '19:30'), note: text.lessonNotes.evening }),
     {
       id: 'demo-ls-sofia-extra',
       studentId: 'demo-st-sofia',
@@ -153,7 +155,7 @@ export function buildDemoData(today: DateStr): AppData {
       duration: 60,
       status: 'done',
       subjectId: 'demo-sub-eng',
-      note: 'Перед контрольною',
+      note: text.lessonNotes.test,
       demo: true,
     },
   ]
@@ -183,12 +185,12 @@ export function buildDemoData(today: DateStr): AppData {
   })
   const payments: Payment[] = [
     // Petro: pays now and then → owes for a few lessons
-    pay('demo-pay-petro-1', 'demo-st-petro', day(0, 1), 2000, { note: 'готівка' }),
-    pay('demo-pay-petro-2', 'demo-st-petro', day(3, 4), 1500, { note: 'на картку' }),
+    pay('demo-pay-petro-1', 'demo-st-petro', day(0, 1), 2000, { note: text.payments.cash }),
+    pay('demo-pay-petro-2', 'demo-st-petro', day(3, 4), 1500, { note: text.payments.card }),
     // Maria: package of 8
     pay('demo-pay-maria-pkg', 'demo-st-maria', addDays(start, -2), 3200, { kind: 'package', lessonsCount: 8 }),
     // Oleh: prepaid a lot
-    pay('demo-pay-oleh-1', 'demo-st-oleh', day(0, 2), 6000, { note: 'за місяць наперед' }),
+    pay('demo-pay-oleh-1', 'demo-st-oleh', day(0, 2), 6000, { note: text.payments.month }),
     pay('demo-pay-oleh-2', 'demo-st-oleh', day(5, 2), 4800),
     // Sofia: every other week, slightly behind
     pay('demo-pay-sofia-1', 'demo-st-sofia', day(0, 2), 1600),
@@ -201,7 +203,7 @@ export function buildDemoData(today: DateStr): AppData {
     pay('demo-pay-anya-3', 'demo-st-anya', day(5, 1), 1800),
     // Denys: package of 10, topped up with money
     pay('demo-pay-denys-pkg', 'demo-st-denys', addDays(start, -1), 5000, { kind: 'package', lessonsCount: 10 }),
-    pay('demo-pay-denys-1', 'demo-st-denys', day(5, 4), 1100, { note: 'доплата' }),
+    pay('demo-pay-denys-1', 'demo-st-denys', day(5, 4), 1100, { note: text.payments.topUp }),
     // Maksym: monthly, ahead
     pay('demo-pay-maksym-1', 'demo-st-maksym', day(0, 3), 2800),
     pay('demo-pay-maksym-2', 'demo-st-maksym', day(5, 3), 2800),
@@ -220,11 +222,11 @@ export function buildDemoData(today: DateStr): AppData {
     demo: true,
   })
   const notes: Note[] = [
-    note('demo-nt-1', 'demo-st-petro', day(5, 4), '17:05', 'Мама просила більше задач на дроби. Дати додому 5 задач.'),
-    note('demo-nt-2', 'demo-st-oleh', day(6, 2), '19:10', 'Пробне НМТ 30 листопада — повторити геометрію.'),
-    note('demo-nt-3', 'demo-st-liza', day(4, 3), '18:20', 'Любить «Гаррі Поттера» — брати тексти звідти.'),
-    note('demo-nt-4', undefined, day(6, 1), '09:30', 'Купити зошити в клітинку і нові маркери.'),
-    note('demo-nt-5', 'demo-st-maksym', day(5, 6), '10:50', 'Вже читає склади, плутає «б» і «д».'),
+    note('demo-nt-1', 'demo-st-petro', day(5, 4), '17:05', text.notes.fractions),
+    note('demo-nt-2', 'demo-st-oleh', day(6, 2), '19:10', text.notes.exam),
+    note('demo-nt-3', 'demo-st-liza', day(4, 3), '18:20', text.notes.potter),
+    note('demo-nt-4', undefined, day(6, 1), '09:30', text.notes.shopping),
+    note('demo-nt-5', 'demo-st-maksym', day(5, 6), '10:50', text.notes.reading),
   ]
 
   return { subjects, students, schedules, lessons, payments, breaks, notes }

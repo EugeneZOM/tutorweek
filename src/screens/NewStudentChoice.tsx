@@ -1,5 +1,6 @@
 import { isTrialMode } from '../data/demo'
 import { useData } from '../data/useData'
+import { t } from '../i18n'
 import { Button, Sheet } from '../ui/kit'
 import { confirmRemoveDemo } from './confirmRemoveDemo'
 
@@ -8,7 +9,7 @@ export function NewStudentChoice({ onClose, onProceed }: { onClose: () => void; 
   const { data, rawStore } = useData()
   const trial = isTrialMode(data)
   return (
-    <Sheet title="Якого учня додати?" subtitle="Зараз у застосунку є тестові дані" onClose={onClose}>
+    <Sheet title={t.demo.choiceTitle} subtitle={t.demo.choiceSubtitle} onClose={onClose}>
       {(close) => (
         <div className="space-y-3">
           {trial && (
@@ -21,7 +22,7 @@ export function NewStudentChoice({ onClose, onProceed }: { onClose: () => void; 
                 close()
               }}
             >
-              Пробного — щоб подивитися, як усе працює
+              {t.demo.trialStudent}
             </Button>
           )}
           <Button
@@ -29,17 +30,15 @@ export function NewStudentChoice({ onClose, onProceed }: { onClose: () => void; 
             className="w-full"
             onClick={async () => {
               // on "no" the choice stays open and nothing changes
-              if (!(await confirmRemoveDemo(rawStore, data, 'Видалити й додати'))) return
+              if (!(await confirmRemoveDemo(rawStore, data, t.demo.removeAndAdd))) return
               onProceed()
               close()
             }}
           >
-            Справжнього — видалити тестові дані
+            {t.demo.realStudent}
           </Button>
           <p className="px-1 text-xs text-slate-500">
-            {trial
-              ? 'Пробний учень отримає позначку «тест» і зникне разом з тестовими даними.'
-              : 'Щоб не плутати вигадане зі справжнім, нового учня можна додати лише без тестових даних.'}
+            {trial ? t.demo.trialHint : t.demo.mixedHint}
           </p>
         </div>
       )}

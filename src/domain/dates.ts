@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { DateStr, DateTimeStr } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -104,70 +105,59 @@ export function shiftPeriod(period: Period, anchor: DateStr, step: number): Date
   }
 }
 
-const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд']
-const WEEKDAYS_LONG = ['понеділок', 'вівторок', 'середа', 'четвер', "п'ятниця", 'субота', 'неділя']
-const MONTHS_GEN = [
-  'січня', 'лютого', 'березня', 'квітня', 'травня', 'червня',
-  'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня',
-]
-const MONTHS_NOM = [
-  'Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень',
-  'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень',
-]
-
-export const weekdayShort = (wd: number) => WEEKDAYS_SHORT[wd - 1]
-export const weekdayLong = (wd: number) => WEEKDAYS_LONG[wd - 1]
+export const weekdayShort = (wd: number) => t.dates.weekdaysShort[wd - 1]
+export const weekdayInline = (wd: number) => t.dates.weekdaysInline[wd - 1]
+export const weekdayLong = (wd: number) => t.dates.weekdaysLong[wd - 1]
 
 export function formatDayLong(date: DateStr): string {
   const d = parseDate(date)
-  return `${weekdayLong(weekday(date))}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`
+  return `${weekdayLong(weekday(date))}, ${d.getDate()} ${t.dates.months[d.getMonth()]}`
 }
 
 export function formatDayShort(date: DateStr): string {
   const d = parseDate(date)
-  return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`
+  return `${d.getDate()} ${t.dates.months[d.getMonth()]}`
 }
 
 export function formatPeriod(period: Period, anchor: DateStr): string {
   const { from, to } = periodRange(period, anchor)
   if (period === 'year') return from.slice(0, 4)
-  if (period === 'month') return `${MONTHS_NOM[parseDate(from).getMonth()]} ${from.slice(0, 4)}`
+  if (period === 'month') return `${t.dates.monthsAlone[parseDate(from).getMonth()]} ${from.slice(0, 4)}`
   return `${formatDayShort(from)} – ${formatDayShort(to)}`
 }
 
 export function formatDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  if (!h) return `${m} хв`
-  if (m === 30) return `${h},5 год`
-  return m ? `${h} год ${m} хв` : `${h} год`
+  if (!h) return t.dates.minutes(m)
+  if (m === 30) return t.dates.hoursHalf(h)
+  return m ? t.dates.hoursMinutes(h, m) : t.dates.hours(h)
 }
 
 /** "пн, 16 листопада" */
 export function formatDayMedium(date: DateStr): string {
-  return `${weekdayShort(weekday(date)).toLowerCase()}, ${formatDayShort(date)}`
+  return `${weekdayInline(weekday(date))}, ${formatDayShort(date)}`
 }
 
-const WEEKDAYS_EVERY = ['щопонеділка', 'щовівторка', 'щосереди', 'щочетверга', "щоп'ятниці", 'щосуботи', 'щонеділі']
-export const weekdayEvery = (wd: number) => WEEKDAYS_EVERY[wd - 1]
+export const weekdayEvery = (wd: number) => t.dates.weekdaysEvery[wd - 1]
 
 /** "за листопад", "за тиждень", "за 2026 рік" */
 export function periodPhrase(period: Period, anchor: DateStr): string {
-  if (period === 'week') return 'за тиждень'
-  if (period === 'year') return `за ${anchor.slice(0, 4)} рік`
-  return `за ${MONTHS_NOM[parseDate(anchor).getMonth()].toLowerCase()}`
+  if (period === 'week') return t.dates.forWeek
+  if (period === 'year') return t.dates.forYear(anchor.slice(0, 4))
+  return t.dates.forMonth(parseDate(anchor).getMonth())
 }
 
 /** Relative day name if close to today: "сьогодні", "завтра", "вчора". */
 export function relativeDay(date: DateStr, todayDate: DateStr): string | null {
-  if (date === todayDate) return 'Сьогодні'
-  if (date === addDays(todayDate, 1)) return 'Завтра'
-  if (date === addDays(todayDate, -1)) return 'Вчора'
+  if (date === todayDate) return t.common.today
+  if (date === addDays(todayDate, 1)) return t.common.tomorrow
+  if (date === addDays(todayDate, -1)) return t.common.yesterday
   return null
 }
 
 export function monthYear(date: DateStr): string {
-  return `${MONTHS_NOM[parseDate(date).getMonth()]} ${date.slice(0, 4)}`
+  return `${t.dates.monthsAlone[parseDate(date).getMonth()]} ${date.slice(0, 4)}`
 }
 
 /** "28 жовтня – 3 листопада" (or a single day). */

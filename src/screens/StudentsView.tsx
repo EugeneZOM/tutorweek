@@ -7,6 +7,8 @@ import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayShort, today, weekdayShort } from '../domain/dates'
 import { lessonSpan } from '../domain/occurrences'
 import type { Contact, Schedule, Student } from '../domain/types'
+import { t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconNote, IconPlus, IconUsers } from '../ui/icons'
 import { NotesView } from './notes'
@@ -19,22 +21,22 @@ import { BreakBadge } from './breaks'
 /** Short, plain-language balance badge for lists. */
 export function BalanceLine({ b }: { b: StudentBalance | undefined }) {
   if (!b) return null
-  if (b.debtAmount > 0) return <Badge tone="red">не оплачено {lessonsWord(b.debtCount)} · {fmtMoney(b.debtAmount)}</Badge>
-  if (b.prepaidLessons > 0) return <Badge tone="green">оплачено наперед: {lessonsWord(b.prepaidLessons)}</Badge>
+  if (b.debtAmount > 0) return <Badge tone="red">{t.students.unpaid(lessonsWord(b.debtCount), fmtMoney(b.debtAmount))}</Badge>
+  if (b.prepaidLessons > 0) return <Badge tone="green">{t.students.prepaid(lessonsWord(b.prepaidLessons))}</Badge>
   if (b.allocations.size === 0) return null // no lessons yet — nothing to pay for
-  return <Badge>все оплачено ✓</Badge>
+  return <Badge>{t.students.allPaid}</Badge>
 }
 
 /** "New" for the first two weeks, "starts on …" before the first lesson, "finished" after the end. */
 function StageBadge({ student }: { student: Student }) {
   const { ledger } = useData()
-  if (student.endedAt) return <Badge>👋 навчання завершено</Badge>
+  if (student.endedAt) return <Badge>{t.students.finished}</Badge>
   const first = lessonSpan(ledger.byStudent.get(student.id)?.occurrences ?? []).first
   if (!first) return null
   const d = datePart(first.start)
-  const t = today()
-  if (d > t) return <Badge tone="indigo">🌱 починає {formatDayShort(d)}</Badge>
-  if (d >= addDays(t, -14)) return <Badge tone="indigo">🌱 новий</Badge>
+  const now = today()
+  if (d > now) return <Badge tone="indigo">{t.students.starts(formatDayShort(d))}</Badge>
+  if (d >= addDays(now, -14)) return <Badge tone="indigo">{t.students.isNew}</Badge>
   return null
 }
 
@@ -43,10 +45,10 @@ function scheduleSummary(schedules: Schedule[], studentId: string) {
   const list = schedules
     .filter((s) => s.studentId === studentId && (!s.to || s.to >= d))
     .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time))
-  if (list.length === 0) return 'без постійного розкладу'
+  if (list.length === 0) return t.students.noSchedule
   const sameTime = list.every((s) => s.time === list[0].time)
   return sameTime
-    ? `${list.map((s) => weekdayShort(s.weekday)).join(', ')} о ${list[0].time}`
+    ? t.students.at(list.map((s) => weekdayShort(s.weekday)).join(', '), list[0].time)
     : list.map((s) => `${weekdayShort(s.weekday)} ${s.time}`).join(', ')
 }
 
@@ -58,13 +60,6 @@ function contactFromText(text: string): Contact[] {
   else if (/^[+\d\s()-]{7,}$/.test(c)) contact.phone = c
   else contact.note = c
   return [contact]
-}
-
-function studentsWord(n: number) {
-  const m10 = n % 10
-  const m100 = n % 100
-  const w = m10 === 1 && m100 !== 11 ? 'учень' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'учні' : 'учнів'
-  return `${n} ${w}`
 }
 
 export function StudentsView({
@@ -82,7 +77,7 @@ export function StudentsView({
 
   const list = data.students
     .filter((s) => s.archived === showArchived)
-    .sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+    .sort((a, b) => a.name.localeCompare(b.name, t.locale))
   const archivedCount = data.students.filter((s) => s.archived).length
 
   const open = openId ? data.students.find((s) => s.id === openId) : undefined
@@ -94,17 +89,17 @@ export function StudentsView({
       <header className="flex animate-fade-up items-end justify-between px-1">
         <div>
           <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
-            {showArchived ? 'Колишні учні' : list.length ? studentsWord(list.length) : 'Поки нікого'}
+            {showArchived ? t.students.former : list.length ? t.students.count(list.length) : t.students.nobody}
           </div>
-          <h1 className="text-[28px] leading-tight font-bold tracking-tight">{showArchived ? 'Архів' : 'Учні'}</h1>
+          <h1 className="text-[28px] leading-tight font-bold tracking-tight">{showArchived ? t.students.archive : t.students.title}</h1>
         </div>
         {!showArchived && (
           <div className="mb-1 flex gap-2">
             <Button size="sm" className="bg-white! shadow-sm ring-1 ring-slate-900/5 dark:bg-slate-800!" onClick={() => setNotesOpen(true)}>
-              <IconNote className="h-4 w-4" /> Нотатки
+              <IconNote className="h-4 w-4" /> {t.students.notes}
             </Button>
             <Button variant="primary" size="sm" onClick={onAddStudent}>
-              <IconPlus className="h-4 w-4" /> Додати
+              <IconPlus className="h-4 w-4" /> {t.common.add}
             </Button>
           </div>
         )}
@@ -113,16 +108,16 @@ export function StudentsView({
       {list.length === 0 ? (
         <Empty
           icon={<IconUsers className="h-6 w-6" />}
-          title={showArchived ? 'Архів порожній' : 'Тут будуть ваші учні'}
+          title={showArchived ? t.students.archiveEmpty : t.students.emptyTitle}
           action={
             !showArchived && (
               <Button variant="primary" onClick={onAddStudent}>
-                <IconPlus className="h-5 w-5" /> Додати учня
+                <IconPlus className="h-5 w-5" /> {t.students.add}
               </Button>
             )
           }
         >
-          {!showArchived && 'Додайте учня — і його заняття з’являться в розкладі.'}
+          {!showArchived && t.students.emptyText}
         </Empty>
       ) : (
         <div className="space-y-2.5">
@@ -151,7 +146,7 @@ export function StudentsView({
 
       {archivedCount > 0 && (
         <button className="w-full py-2 text-sm font-medium text-slate-500" onClick={() => setShowArchived(!showArchived)}>
-          {showArchived ? '← До активних учнів' : `Архів (${archivedCount})`}
+          {showArchived ? t.students.backToActive : t.students.archiveCount(archivedCount)}
         </button>
       )}
     </div>
@@ -183,7 +178,7 @@ export function SlotsEditor({ slots, onChange }: { slots: SlotDraft[]; onChange:
           <div className="flex items-end gap-3">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-sm font-bold text-white">{weekdayShort(s.weekday)}</div>
             <div className="flex-1">
-              <Field label="Початок">
+              <Field label={t.common.start}>
                 <Input type="time" step={300} value={s.time} onChange={(e) => update(s.weekday, { time: e.target.value })} className="bg-white" />
               </Field>
             </div>
@@ -219,52 +214,51 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
     for (const s of slots) {
       void store.put('schedules', { id: newId(), studentId: id, weekday: s.weekday, time: s.time, duration: s.duration, from, subjectId } satisfies Schedule)
     }
-    toast(`${student.name}: додано`)
+    toast(t.students.added(student.name))
     return id
   }
 
   return (
-    <Sheet title="Новий учень" onClose={onClose}>
+    <Sheet title={t.students.newTitle} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="Ім’я учня">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Напр.: Петрик, 5 клас" />
+          <Field label={t.students.name}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.students.namePlaceholder} />
           </Field>
-          <Field label="Предмет" hint="Необов’язково. Можна вказати інший предмет для окремого дня чи заняття пізніше.">
+          <Field label={t.common.subject} hint={t.students.subjectHint}>
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
-          <Field label="Ціна одного заняття, ₴">
-            <MoneyInput value={price} onValue={setPrice} placeholder="Напр.: 500" />
+          <Field label={t.students.price}>
+            <MoneyInput value={price} onValue={setPrice} placeholder={t.common.pricePlaceholder} />
           </Field>
-          <Field label="Дата народження" hint="Необов’язково. Нагадаємо про день народження заздалегідь.">
+          <Field label={t.students.birthday} hint={t.students.birthdayHint}>
             <Input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
           </Field>
-          <Field label="Контакт батьків" hint="Необов’язково. Телефон або нікнейм у Telegram (через @). Більше контактів — на сторінці учня.">
-            <Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="+380… або @нікнейм" />
+          <Field label={t.students.parentContact} hint={t.students.parentContactHint}>
+            <Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder={t.students.parentContactPlaceholder} />
           </Field>
 
           <div className="space-y-2.5">
             <div>
-              <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">У які дні заняття?</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">Оберіть дні — заняття з’являтимуться в розкладі щотижня.</div>
+              <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.students.whichDays}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">{t.students.whichDaysHint}</div>
             </div>
             <SlotsEditor slots={slots} onChange={setSlots} />
           </div>
 
           {slots.length > 0 ? (
             <div className="space-y-2">
-              <Field label="Починаємо з" hint="Дата, з якої діє цей розклад.">
+              <Field label={t.students.startFrom} hint={t.students.startFromHint}>
                 <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
               </Field>
               {from < today() && (
                 <Warning>
-                  Заняття від цієї дати до сьогодні вважатимуться <b>проведеними</b>. Якщо за них уже заплатили — одразу запишіть оплату, інакше вони
-                  будуть показані як борг.
+                  <Rich text={t.students.pastWarning} />
                 </Warning>
               )}
             </div>
           ) : (
-            <Hint>Немає постійного розкладу? Залиште дні порожніми — заняття можна додавати вручну.</Hint>
+            <Hint>{t.students.noScheduleHint}</Hint>
           )}
 
           <Button
@@ -278,7 +272,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
             }}
             disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0)}
           >
-            {name.trim() ? 'Додати учня' : 'Вкажіть ім’я'}
+            {name.trim() ? t.students.add : t.students.enterName}
           </Button>
         </div>
       )}

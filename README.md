@@ -7,7 +7,7 @@
 **The weekly planner for private tutors that knows who has paid.**
 
 Lesson schedule, student payments and earnings in one app.<br>
-Installs on a phone straight from the browser and works offline. The interface is in Ukrainian.
+Installs on a phone straight from the browser and works offline. The interface is in Ukrainian and English.
 
 [**Open the app →**](https://tutorweek.web.app) &nbsp;·&nbsp; [Install](#install-on-your-phone) &nbsp;·&nbsp; [Self-host](docs/self-hosting.md) &nbsp;·&nbsp; [Develop](#development) &nbsp;·&nbsp; [Українською](README.uk.md)
 
@@ -84,7 +84,7 @@ Switch between week, month and year to see what came in and what is still planne
 | 👨‍👩‍👧 **Students** | Subjects, notes, parents' contacts and birthday reminders |
 | 🔄 **Calendar** | Google Calendar sync or an `.ics` file |
 | 💾 **Your files** | Full backup and restore, tables for Excel or Google Sheets |
-| 🌗 **Comfort** | Light and dark themes, offline work, sync between devices |
+| 🌗 **Comfort** | Ukrainian and English, light and dark themes, offline work, sync between devices |
 
 ## Install on your phone
 
@@ -133,6 +133,7 @@ Built with React, TypeScript, Vite, Tailwind CSS and Firebase (Auth, Firestore, 
 | `src/domain/` | Pure logic without React: lessons, payment allocation (FIFO), finances |
 | `src/data/` | Storage (Firestore or localStorage) and backups |
 | `src/screens/`, `src/ui/` | Screens and shared components |
+| `src/i18n/` | Ukrainian and English texts |
 | [`SPEC.md`](SPEC.md) | Data model and billing rules (in Ukrainian) |
 
 To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md).

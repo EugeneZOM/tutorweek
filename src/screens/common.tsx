@@ -2,6 +2,7 @@ import { STATUS_META } from './statusMeta'
 import { useState } from 'react'
 import { formatDuration, weekdayShort } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
+import { t } from '../i18n'
 import { cx } from '../ui/format'
 import { Badge, MoneyInput } from '../ui/kit'
 
@@ -36,13 +37,13 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
             custom ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
           )}
         >
-          Інша
+          {t.picker.other}
         </button>
       </div>
       {custom && (
         <div className="flex animate-fade-in items-center gap-2">
           <MoneyInput integer value={value ? String(value) : ''} onValue={(v) => onChange(Math.min(600, Number(v)))} className="w-28" autoFocus />
-          <span className="text-sm text-slate-500">хвилин</span>
+          <span className="text-sm text-slate-500">{t.picker.minutesUnit}</span>
         </div>
       )}
     </div>
@@ -75,6 +76,6 @@ export function WeekdayPicker({ selected, onToggle }: { selected: number[]; onTo
 
 export function StatusBadge({ o }: { o: Occurrence }) {
   const m = STATUS_META[o.effectiveStatus]
-  if (o.effectiveStatus === 'missed' && o.charged) return <Badge tone="amber">Пропуск · оплачується</Badge>
-  return <Badge tone={m.tone}>{m.label}</Badge>
+  if (o.effectiveStatus === 'missed' && o.charged) return <Badge tone="amber">{t.paidMiss}</Badge>
+  return <Badge tone={m.tone}>{t.status[o.effectiveStatus]}</Badge>
 }

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { addDays, parseDate } from './dates'
 import type { AppData, Contact, DateStr, Student } from './types'
 
@@ -82,10 +83,4 @@ export function daysUntil(today: DateStr, date: DateStr): number {
   return Math.round((parseDate(date).getTime() - parseDate(today).getTime()) / 86400000)
 }
 
-export function yearsWord(n: number) {
-  const m10 = n % 10
-  const m100 = n % 100
-  if (m10 === 1 && m100 !== 11) return `${n} рік`
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} роки`
-  return `${n} років`
-}
+export const yearsWord = (n: number) => t.common.years(n)
