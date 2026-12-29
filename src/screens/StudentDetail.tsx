@@ -5,14 +5,15 @@ import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
-import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
+import { datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
+import { defaultSlotStart, hasLessonOn, planSlotRemoval } from '../domain/studies'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconPlus, IconSend, IconTrash, IconUndo, IconWallet } from '../ui/icons'
-import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet } from '../ui/kit'
+import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet, Warning } from '../ui/kit'
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
 import { EndStudiesSheet, ResumeSheet } from './EndStudies'
@@ -42,15 +43,22 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const price = currentPrice(student, d)
 
   const endSchedule = async (s: Schedule) => {
+    const plan = planSlotRemoval(data, s, now)
+    const message = [
+      t.student.removeSlotText(t.dates.everyAt(weekdayEvery(s.weekday), s.time)),
+      plan.remove.length > 0 && t.student.removeSlotSaved(plan.remove.length),
+    ]
     const ok = await confirmAction({
       title: t.student.removeSlotTitle,
-      message: t.student.removeSlotText(t.dates.everyAt(weekdayEvery(s.weekday), s.time)),
+      message: message.filter(Boolean).join(' '),
       confirmLabel: t.student.remove,
       danger: true,
     })
     if (!ok) return
-    if (s.from >= d) void store.remove('schedules', s.id)
-    else void store.put('schedules', { ...s, to: addDays(d, -1) })
+    for (const l of plan.save) void store.put('lessons', l)
+    if (plan.schedule) void store.put('schedules', plan.schedule)
+    else void store.remove('schedules', s.id)
+    for (const id of plan.remove) void store.remove('lessons', id)
     toast(t.student.scheduleUpdated)
   }
 
@@ -612,7 +620,7 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!name.trim()}
+            disabled={!name.trim() || price.trim() === '' || !Number.isFinite(Number(price)) || (priceChanged && !priceFrom)}
             onClick={() => {
               let prices = student.prices
               if (priceChanged) prices = [...prices.filter((p) => p.from !== priceFrom), { from: priceFrom, amount: Number(price) }]
@@ -638,12 +646,14 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
 }
 
 function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => void }) {
-  const { store, data } = useData()
+  const { store, data, ledger, now } = useData()
+  const occurrences = ledger.byStudent.get(student.id)?.occurrences ?? []
   const [subjectId, setSubjectId] = useState<string | undefined>(studentSubjects(data.schedules, student.id)[0])
   const [weekday, setWeekday] = useState<number | null>(null)
   const [time, setTime] = useState('16:00')
   const [duration, setDuration] = useState(60)
-  const [from, setFrom] = useState(today())
+  const [from, setFrom] = useState(() => defaultSlotStart(occurrences, now))
+  const secondToday = from === today() && weekday === weekdayOf(from) && hasLessonOn(occurrences, from)
 
   return (
     <Sheet title={t.student.addSlotTitle} subtitle={student.name} onClose={onClose}>
@@ -664,12 +674,13 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
           <Field label={t.student.startingFromLabel}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
+          {secondToday && <Warning>{t.student.secondToday}</Warning>}
           <Hint>{t.student.slotHint}</Hint>
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!weekday || !time || duration <= 0}
+            disabled={!weekday || !time || duration <= 0 || !from}
             onClick={() => {
               void store.put('schedules', { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId } satisfies Schedule)
               toast(t.student.slotAdded)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
-import { datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
+import { addDays, datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
 import { planResume, previousSlots } from '../domain/studies'
 import { newId } from '../data/store'
 import { lessonSpan } from '../domain/occurrences'
@@ -128,7 +128,7 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
           <Field label={t.endStudies.resumeFrom}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          {student.endedAt && (
+          {student.endedAt && date > addDays(student.endedAt, 1) && (
             <Hint>
               {t.endStudies.gap(formatDayShort(student.endedAt), date ? formatDayShort(date) : '…')}
             </Hint>
@@ -162,7 +162,7 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
               for (const s of plan.close) void store.put('schedules', s)
               for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
               void store.put('students', plan.student)
-              toast(plan.create.length ? t.endStudies.resumed(formatDayShort(date)) : t.endStudies.resumedNoSlots)
+              toast(restore && slots.length ? t.endStudies.resumed(formatDayShort(date)) : t.endStudies.resumedNoSlots)
               close()
             }}
           >

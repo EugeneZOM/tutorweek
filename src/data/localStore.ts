@@ -1,20 +1,61 @@
 import type { AppData, CollectionName } from '../domain/types'
-import { clean, emptyData, type Doc, type Store } from './store'
+import { reportDataError } from './errors'
+import { COLLECTIONS, clean, emptyData, type Doc, type Store } from './store'
 
 const KEY = 'tutorweek:data:v1'
+const UNREADABLE_KEY = `${KEY}:unreadable`
+const SAVED_KEY = `${UNREADABLE_KEY}-saved`
+
+/** The stored data; throws if it is not lists of records, which nothing further on can cope with. */
+function read(raw: string): AppData {
+  const data = { ...emptyData(), ...JSON.parse(raw) } as AppData
+  const sound = COLLECTIONS.every((c) => Array.isArray(data[c]) && (data[c] as unknown[]).every((d) => !!d && typeof d === 'object'))
+  if (!sound) throw new Error('not app data')
+  return data
+}
 
 /** Device-only store used when Firebase is not configured (development / demo). */
 export class LocalStore implements Store {
   private data: AppData
   private listeners = new Set<(d: AppData) => void>()
+  /** unreadable text there was no room to copy: nothing is written over it until the user has it */
+  private uncopied: string | null = null
 
   constructor() {
     this.data = emptyData()
+    let raw: string | null = null
     try {
-      const raw = localStorage.getItem(KEY)
-      if (raw) this.data = { ...emptyData(), ...JSON.parse(raw) }
+      raw = localStorage.getItem(KEY)
+      if (raw) this.data = read(raw)
     } catch {
-      // storage unavailable or corrupt: start empty
+      // storage unavailable or corrupt: start empty, keeping unreadable text from being overwritten
+      try {
+        // the same text read again keeps its "already saved" mark
+        if (raw && raw !== localStorage.getItem(UNREADABLE_KEY)) {
+          localStorage.setItem(UNREADABLE_KEY, raw)
+          localStorage.removeItem(SAVED_KEY)
+        }
+      } catch {
+        this.uncopied = raw
+      }
+    }
+  }
+
+  unreadable() {
+    if (this.uncopied !== null) return this.uncopied
+    try {
+      return localStorage.getItem(SAVED_KEY) ? null : localStorage.getItem(UNREADABLE_KEY)
+    } catch {
+      return null
+    }
+  }
+
+  unreadableSaved() {
+    this.uncopied = null
+    try {
+      localStorage.setItem(SAVED_KEY, '1')
+    } catch {
+      // the notice will simply come back
     }
   }
 
@@ -40,9 +81,11 @@ export class LocalStore implements Store {
   private commit(next: AppData) {
     this.data = next
     try {
+      if (this.uncopied !== null) throw new Error('unreadable data is still the only copy')
       localStorage.setItem(KEY, JSON.stringify(next))
-    } catch {
-      // ignore quota / private mode errors
+    } catch (e) {
+      // quota or private mode: the change lives only until the app is closed
+      reportDataError('save', e)
     }
     for (const l of this.listeners) l(next)
   }

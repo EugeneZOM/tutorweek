@@ -1,6 +1,7 @@
 import { datePart, formatDuration, nowStr, timePart, today } from '../domain/dates'
 import { t } from '../i18n'
 import type { Ledger } from '../domain/ledger'
+import { describeRecord, isValidRecord, type BrokenRecord } from '../domain/validate'
 import type { AppData, CollectionName } from '../domain/types'
 import { COLLECTIONS, emptyData, type Store } from './store'
 
@@ -25,10 +26,17 @@ export interface ParsedBackup {
   data: AppData
   exportedAt?: string
   counts: Record<CollectionName, number>
+  /** broken records that are left out of the restore */
+  skipped: BrokenRecord[]
+  /** how many sound records are left out because their student is */
+  orphaned: number
 }
 
-/** Validates a backup file. Throws a message for the user on bad input. */
-export function parseBackup(text: string): ParsedBackup {
+/**
+ * Validates a backup file. Throws a message for the user on bad input.
+ * `knownStudents` are those already in the app: their records restore even if the file's copy of them is broken.
+ */
+export function parseBackup(text: string, knownStudents: ReadonlySet<string> = new Set()): ParsedBackup {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -41,15 +49,27 @@ export function parseBackup(text: string): ParsedBackup {
   }
   const data = emptyData()
   const counts = {} as Record<CollectionName, number>
+  const skipped: BrokenRecord[] = []
   for (const c of COLLECTIONS) {
     const list = (file.data as Partial<AppData>)[c] ?? []
-    if (!Array.isArray(list) || list.some((d) => !d || typeof d !== 'object' || typeof (d as { id?: unknown }).id !== 'string')) {
-      throw new Error(t.backup.damaged(c))
-    }
-    ;(data[c] as unknown[]) = list
-    counts[c] = list.length
+    if (!Array.isArray(list)) throw new Error(t.backup.damaged(c))
+    const good = (list as unknown[]).filter((d) => isValidRecord(c, d))
+    skipped.push(...(list as unknown[]).filter((d) => !isValidRecord(c, d)).map((d) => describeRecord(c, d)))
+    ;(data[c] as unknown[]) = good
+    counts[c] = good.length
   }
-  return { data, exportedAt: file.exportedAt, counts }
+  // payments of a student who does not get restored would be counted, yet nowhere to be seen or removed
+  const gone = new Set(skipped.flatMap((r) => (r.collection === 'students' && r.id && !knownStudents.has(r.id) ? [r.id] : [])))
+  let orphaned = 0
+  for (const c of COLLECTIONS) {
+    const kept = (data[c] as { studentId?: string }[]).filter((d) => !d.studentId || !gone.has(d.studentId))
+    orphaned += data[c].length - kept.length
+    ;(data[c] as unknown[]) = kept
+    counts[c] = kept.length
+  }
+  // nothing usable at all: better to say so than to "restore" an empty copy
+  if (skipped.length > 0 && COLLECTIONS.every((c) => counts[c] === 0)) throw new Error(t.backup.damaged(skipped[0].collection))
+  return { data, exportedAt: file.exportedAt, counts, skipped, orphaned }
 }
 
 /** Writes every record from the backup. Records with the same id are replaced; others are kept. */

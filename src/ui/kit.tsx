@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
-import { avatarColor, cx, fmtMoney, initials, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
@@ -64,7 +64,17 @@ export function Sheet({
 
   const dialog = variant === 'dialog'
   return createPortal(
-    <div className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')} role="dialog" aria-modal="true">
+    <div
+      className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')}
+      role="dialog"
+      aria-modal="true"
+      // a closing sheet ignores taps: a second tap on "Save" would write the record twice
+      onClickCapture={(e) => {
+        if (!closing) return
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
       <div
         className={cx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
         onClick={close}
@@ -169,17 +179,20 @@ export function MoneyInput({
   integer,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (v: string) => void; integer?: boolean }) {
+  const [typed, setTyped] = useState(value)
+  // the text as typed ("1,500") stays while it means the value; a value set from outside replaces it
+  const shown = !integer && amountValue(typed) === value ? typed : value
   return (
     <Input
       {...props}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
-      value={value}
+      value={shown}
       onChange={(e) => {
-        let v = e.target.value.replace(',', '.').replace(integer ? /[^\d]/g : /[^\d.]/g, '')
-        const dot = v.indexOf('.')
-        if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2)
-        onValue(v)
+        if (integer) return onValue(e.target.value.replace(/[^\d]/g, ''))
+        const next = amountText(e.target.value)
+        setTyped(next)
+        onValue(amountValue(next))
       }}
     />
   )
@@ -471,8 +484,8 @@ export function ToastHost() {
             t.leaving ? 'animate-toast-out' : 'animate-toast-in',
           )}
         >
-          <span className="flex h-6 w-6 animate-pop items-center justify-center rounded-full bg-emerald-500 text-white">
-            <IconCheck className="h-4 w-4" strokeWidth={2.6} />
+          <span className={cx('flex h-6 w-6 animate-pop items-center justify-center rounded-full font-bold text-white', t.tone === 'error' ? 'bg-rose-500' : 'bg-emerald-500')}>
+            {t.tone === 'error' ? '!' : <IconCheck className="h-4 w-4" strokeWidth={2.6} />}
           </span>
           {t.text}
         </div>

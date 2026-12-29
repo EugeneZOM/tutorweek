@@ -31,8 +31,9 @@ export function scheduleLessonId(scheduleId: string, date: DateStr): string {
 }
 
 export function priceAt(student: Student | undefined, date: DateStr): number {
-  if (!student || student.prices.length === 0) return 0
-  const sorted = [...student.prices].sort((a, b) => a.from.localeCompare(b.from))
+  // unusable amounts (once possible from a half-typed field) are passed over, as if never entered
+  const sorted = (student?.prices.filter((p) => Number.isFinite(p.amount)) ?? []).sort((a, b) => a.from.localeCompare(b.from))
+  if (sorted.length === 0) return 0
   let price = sorted[0].amount
   for (const p of sorted) if (p.from <= date) price = p.amount
   return price
@@ -75,7 +76,8 @@ function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, s
     status: l.status,
     effectiveStatus: effective(l.status, end, now),
     charged: effective(l.status, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed),
-    price: l.price ?? priceAt(student, datePart(l.start)),
+    // an unusable stored price (once possible from a half-typed field) counts as not set
+    price: Number.isFinite(l.price) ? l.price! : priceAt(student, datePart(l.start)),
     note: l.note,
     subjectId: l.subjectId ?? scheduleSubject,
     stored: true,

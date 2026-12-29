@@ -51,7 +51,7 @@ export function greeting(hour: number) {
 export interface ToastItem {
   id: number
   text: string
-  tone: 'success' | 'info'
+  tone: 'success' | 'info' | 'error'
   leaving?: boolean
 }
 type Listener = (items: ToastItem[]) => void
@@ -63,7 +63,16 @@ function emitToasts() {
   for (const l of toastListeners) l(toasts)
 }
 
+let failedAt = 0
+
 export function toast(text: string, tone: ToastItem['tone'] = 'success') {
+  if (tone === 'error') {
+    failedAt = Date.now()
+    // one message however many writes failed at once
+    if (toasts.some((t) => t.text === text && !t.leaving)) return
+  } else if (tone === 'success' && Date.now() - failedAt < 500) {
+    return // "saved!" right after "could not save" would contradict it
+  }
   const id = ++toastSeq
   toasts = [...toasts.filter((t) => !t.leaving).slice(-1), { id, text, tone }]
   emitToasts()
@@ -104,4 +113,20 @@ export function confirmAction(opts: Omit<ConfirmRequest, 'resolve'>): Promise<bo
 
 export function setConfirmListener(l: ((r: ConfirmRequest | null) => void) | null) {
   confirmListener = l
+}
+
+/**
+ * What an amount field keeps of the typed text: digits with at most two decimals, or thousands grouped
+ * by commas. A third decimal is not accepted; only "1,500" (not "1500,500" or "1.500") is read as thousands.
+ */
+export function amountText(raw: string): string {
+  const v = raw.replace(/[^\d.,]/g, '')
+  const grouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:,\d{0,2}|\.\d{0,2})?/.exec(v)?.[0] ?? ''
+  const plain = /^\d*(?:[.,]\d{0,2})?/.exec(v)![0]
+  return grouped.length > plain.length ? grouped : plain
+}
+
+/** The number an amount field's text stands for. */
+export function amountValue(text: string): string {
+  return text.replace(/,(?=\d{3})/g, '').replace(',', '.')
 }
