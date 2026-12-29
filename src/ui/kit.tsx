@@ -45,13 +45,11 @@ export function Sheet({
     onCloseRef.current = onClose
   }, [onClose])
 
-  const closingRef = useRef(false)
-  const close = useCallback(() => {
-    if (closingRef.current) return
-    closingRef.current = true
-    setClosing(true)
-    setTimeout(() => onCloseRef.current(), 210)
-  }, [])
+  const close = useCallback(() => setClosing(true), [])
+  // let the exit animation finish before the parent removes the sheet
+  useEffect(() => {
+    if (closing) setTimeout(() => onCloseRef.current(), 210)
+  }, [closing])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
@@ -328,7 +326,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
 }
 
 /** Animated count-up number. */
-export function useCountUp(value: number, duration = 650) {
+function useCountUp(value: number, duration = 650) {
   const [shown, setShown] = useState(value)
   const from = useRef(value)
   useEffect(() => {

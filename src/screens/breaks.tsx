@@ -1,5 +1,6 @@
+import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, datePart, formatRange, today } from '../domain/dates'
 import { getOccurrences } from '../domain/occurrences'
@@ -8,26 +9,17 @@ import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
 import { Badge, Button, Card, Empty, Field, Hint, Input, Sheet } from '../ui/kit'
 
-export const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
-export const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
+const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
+const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
 
-export function breakState(b: Break, todayDate: string): 'now' | 'future' | 'past' {
+function breakState(b: Break, todayDate: string): 'now' | 'future' | 'past' {
   if (b.to < todayDate) return 'past'
   if (b.from > todayDate) return 'future'
   return 'now'
 }
 
-export function breakEmoji(reason?: string) {
-  if (!reason) return '⏸️'
-  const r = reason.toLowerCase()
-  if (r.includes('канікул') || r.includes('відпуст')) return '🏖️'
-  if (r.includes('від’їзд') || r.includes("від'їзд")) return '✈️'
-  if (r.includes('хвор')) return '🤒'
-  return '⏸️'
-}
-
 /** Current break of a student (own or the tutor's vacation), if any. */
-export function useCurrentBreak(studentId: string) {
+function useCurrentBreak(studentId: string) {
   const { data } = useData()
   const t = today()
   return data.breaks.find((b) => (b.studentId === studentId || !b.studentId) && b.from <= t && t <= b.to)

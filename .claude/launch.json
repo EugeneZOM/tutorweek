@@ -16,10 +16,14 @@
     },
     {
       "name": "dev-local",
-      "runtimeExecutable": "sh",
+      "runtimeExecutable": "npm",
       "runtimeArgs": [
-        "-c",
-        "VITE_FIREBASE_API_KEY= VITE_FIREBASE_PROJECT_ID= npm run dev -- --port 5175 --strictPort"
+        "run",
+        "dev:local",
+        "--",
+        "--port",
+        "5175",
+        "--strictPort"
       ],
       "port": 5175
     },

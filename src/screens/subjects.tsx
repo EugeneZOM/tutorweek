@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { Subject } from '../domain/types'
 import { cx } from '../ui/format'
@@ -24,7 +24,7 @@ export function SubjectDot({ subject, className }: { subject?: Subject; classNam
 }
 
 /** Creates a subject (or returns an existing one with the same name). */
-export function useCreateSubject() {
+function useCreateSubject() {
   const { data, store } = useData()
   return (name: string): string => {
     const trimmed = name.trim()

@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { User } from 'firebase/auth'
+import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { DataProvider } from './data/DataContext'
-import { FirestoreStore, isFirebaseConfigured, signIn, signOutUser, watchUser } from './data/firebase'
+import { isFirebaseConfigured } from './data/config'
 import { LocalStore } from './data/localStore'
+import { demoCount } from './data/demo'
+import { useData } from './data/useData'
+import { CalendarReminder } from './screens/CalendarReminder'
+import { useCalendarSync } from './screens/useCalendarSync'
+import { CalendarOffer } from './screens/CalendarOffer'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
 import { SettingsView, type Account } from './screens/SettingsView'
@@ -10,8 +14,11 @@ import { StudentForm, StudentsView } from './screens/StudentsView'
 import { cx } from './ui/format'
 import { today } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
-import { Button, ConfirmHost, Sheet, ToastHost } from './ui/kit'
+import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
+import { NewStudentChoice } from './screens/NewStudentChoice'
+import { TrialBanner } from './screens/TrialBanner'
+import { Splash } from './screens/Splash'
 import { UpdatePrompt } from './screens/UpdatePrompt'
 import { bannerDismissed, detectPlatform, dismissBanner, isStandalone } from './ui/install'
 
@@ -28,6 +35,11 @@ function Shell({ account }: { account?: Account }) {
   const [tab, setTab] = useState<Tab>('day')
   const [openStudent, setOpenStudent] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const { data } = useData()
+  const calendar = useCalendarSync(account?.calendar)
+  // with demo data around, first ask what kind of student this is
+  const addStudent = () => (demoCount(data) > 0 ? setChoosing(true) : setNewStudent(true))
   const [dayDate, setDayDate] = useState(today)
   const [installOpen, setInstallOpen] = useState(false)
   const [showBanner, setShowBanner] = useState(
@@ -54,20 +66,27 @@ function Shell({ account }: { account?: Account }) {
             />
           </div>
         )}
+        <TrialBanner onRemoved={() => setOpenStudent(null)} />
+        {tab === 'day' && account && (
+          <div className="mb-4 empty:hidden">
+            <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
+          </div>
+        )}
+        {tab === 'day' && <CalendarReminder calendar={calendar} />}
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">
           {tab === 'day' && (
             <DayView
               date={dayDate}
               setDate={setDayDate}
-              onAddStudent={() => setNewStudent(true)}
+              onAddStudent={addStudent}
               onOpenStudent={(id) => {
                 setOpenStudent(id)
                 setTab('students')
               }}
             />
           )}
-          {tab === 'settings' && <SettingsView account={account} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
-          {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={() => setNewStudent(true)} />}
+          {tab === 'settings' && <SettingsView account={account} calendar={calendar} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
+          {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={addStudent} />}
           {tab === 'finance' && (
             <FinanceView
               onOpenStudent={(id) => {
@@ -104,6 +123,15 @@ function Shell({ account }: { account?: Account }) {
         </div>
       </nav>
 
+      {choosing && (
+        <NewStudentChoice
+          onClose={() => setChoosing(false)}
+          onProceed={() => {
+            setOpenStudent(null)
+            setNewStudent(true)
+          }}
+        />
+      )}
       {newStudent && (
         <StudentForm
           onClose={() => setNewStudent(false)}
@@ -124,6 +152,9 @@ function Shell({ account }: { account?: Account }) {
   )
 }
 
+// Firebase is most of the code, so it loads only when the app is configured for it
+const CloudApp = lazy(() => import('./CloudApp'))
+
 function LocalApp() {
   const store = useMemo(() => new LocalStore(), [])
   return (
@@ -133,54 +164,17 @@ function LocalApp() {
   )
 }
 
-function CloudApp() {
-  const [user, setUser] = useState<User | null | undefined>(undefined)
-  const [error, setError] = useState<string | null>(null)
-  useEffect(() => watchUser(setUser), [])
-  const store = useMemo(() => (user ? new FirestoreStore(user.uid) : null), [user])
-
-  if (user === undefined) return <Splash />
-  if (!user || !store) {
-    return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
-        <div className="animate-fade-up">
-          <img src="/icon-192.png" alt="" className="mx-auto h-20 w-20 rounded-[22px] shadow-xl shadow-indigo-500/30" />
-          <h1 className="mt-5 text-3xl font-bold tracking-tight">TutorWeek</h1>
-          <p className="mt-2 text-slate-500">Розклад, оплати й заробіток — в одному місці</p>
-        </div>
-        <Button variant="primary" size="lg" className="w-full max-w-xs animate-fade-up [animation-delay:120ms]" onClick={() => signIn().catch((e) => setError(String(e?.message ?? e)))}>
-          Увійти через Google
-        </Button>
-        <p className="max-w-xs text-xs text-slate-400">Вхід потрібен, щоб дані були однакові на телефоні й комп’ютері.</p>
-        {!isStandalone() && (
-          <a href="/install" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
-            📲 Як встановити на телефон чи комп’ютер →
-          </a>
-        )}
-        {error && <p className="text-sm text-rose-600">Не вдалося увійти. Спробуйте ще раз.</p>}
-      </div>
-    )
-  }
-  return (
-    <DataProvider key={user.uid} store={store}>
-      <Shell account={{ email: user.email, onSignOut: () => void signOutUser() }} />
-    </DataProvider>
-  )
-}
-
-export function Splash() {
-  return (
-    <div className="flex h-dvh items-center justify-center">
-      <img src="/icon-192.png" alt="" className="h-16 w-16 animate-pulse rounded-[18px]" />
-    </div>
-  )
-}
-
 export default function App() {
   if (window.location.pathname.startsWith('/install')) return <InstallPage />
   return (
     <>
-      {isFirebaseConfigured ? <CloudApp /> : <LocalApp />}
+      {isFirebaseConfigured ? (
+        <Suspense fallback={<Splash />}>
+          <CloudApp renderApp={(account) => <Shell account={account} />} />
+        </Suspense>
+      ) : (
+        <LocalApp />
+      )}
       <UpdatePrompt />
     </>
   )

@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { useData } from '../data/DataContext'
-import { addDemoData, demoCount, isEmpty, removeDemoData } from '../data/demo'
+import { useData } from '../data/useData'
+import { addDemoData, demoCount, isEmpty } from '../data/demo'
+import { confirmRemoveDemo } from './confirmRemoveDemo'
+import type { CalendarAccess } from '../data/googleCalendar'
 import { newId } from '../data/store'
 import { today } from '../domain/dates'
 import type { Break, Subject, SubjectColor } from '../domain/types'
@@ -10,6 +12,8 @@ import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } fr
 import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
+import { CalendarSection } from './CalendarSection'
+import type { CalendarSync } from './useCalendarSync'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
 import { buildLabel, checkForUpdate, isUpdateReady } from '../ui/pwa'
@@ -18,10 +22,21 @@ import { BreakList, BreakSheet } from './breaks'
 export interface Account {
   email?: string | null
   onSignOut: () => void
+  calendar: CalendarAccess
 }
 
-export function SettingsView({ account, cloud, onInstall }: { account?: Account; cloud: boolean; onInstall: () => void }) {
-  const { data, store } = useData()
+export function SettingsView({
+  account,
+  calendar,
+  cloud,
+  onInstall,
+}: {
+  account?: Account
+  calendar: CalendarSync
+  cloud: boolean
+  onInstall: () => void
+}) {
+  const { data, store, rawStore } = useData()
   const [editing, setEditing] = useState<Subject | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
   const [vacation, setVacation] = useState<Break | 'new' | null>(null)
@@ -95,17 +110,9 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
                 className="w-full"
                 disabled={busy}
                 onClick={async () => {
-                  const ok = await confirmAction({
-                    title: 'Видалити тестові дані?',
-                    message: 'Зникнуть усі вигадані учні, їхні заняття, оплати та предмети-приклади. Ваші власні учні залишаться.',
-                    confirmLabel: 'Видалити',
-                    danger: true,
-                  })
-                  if (!ok) return
                   setBusy(true)
-                  await removeDemoData(store, data)
+                  await confirmRemoveDemo(rawStore, data)
                   setBusy(false)
-                  toast('Тестові дані видалено')
                 }}
               >
                 <IconTrash className="h-4 w-4" /> Видалити тестові дані
@@ -137,6 +144,8 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
           )}
         </Card>
       </Section>
+
+      <CalendarSection calendar={calendar} />
 
       <Section title="Оформлення">
         <Segmented

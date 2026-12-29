@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -20,16 +21,9 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import type { AppData, CollectionName } from '../domain/types'
+import { config } from './config'
+import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import { COLLECTIONS, clean, emptyData, type Doc, type Store } from './store'
-
-const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-}
-
-export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId)
 
 let app: FirebaseApp | undefined
 let db: Firestore | undefined
@@ -67,7 +61,56 @@ export async function signIn() {
 }
 
 export function signOutUser() {
+  forgetToken()
   return signOut(getAuth(getApp().app))
+}
+
+const TOKEN_KEY = 'tutorweek:calendar-token'
+
+function forgetToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // nothing was stored
+  }
+}
+
+/** Google Calendar access and settings of the signed-in user. */
+export function calendarAccess(uid: string): CalendarAccess {
+  const ref = () => doc(getApp().db, 'users', uid, 'meta', 'calendar')
+  // Google gives the browser a token for about an hour and nothing to renew it with;
+  // it is kept until then so that reopening the app can sync without a window
+  const cached = () => {
+    try {
+      const t = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? 'null') as { uid: string; token: string; until: number } | null
+      return t && t.uid === uid && Date.now() < t.until ? t.token : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return {
+    hasToken: () => !!cached(),
+    forgetToken,
+    async getToken() {
+      const kept = cached()
+      if (kept) return kept
+      const user = getAuth(getApp().app).currentUser!
+      const provider = new GoogleAuthProvider()
+      provider.addScope(CALENDAR_SCOPE)
+      provider.setCustomParameters({ login_hint: user.email ?? '' })
+      const result = await reauthenticateWithPopup(user, provider)
+      const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken
+      if (!token) throw new Error('No calendar access')
+      try {
+        localStorage.setItem(TOKEN_KEY, JSON.stringify({ uid, token, until: Date.now() + 50 * 60_000 }))
+      } catch {
+        // private mode: the next sync will ask Google again
+      }
+      return token
+    },
+    watch: (cb) => onSnapshot(ref(), (snap) => cb((snap.data() as CalendarSettings | undefined) ?? { enabled: false })),
+    save: (s) => void setDoc(ref(), clean(s)),
+  }
 }
 
 /** users/{uid}/{collection}/{id} */

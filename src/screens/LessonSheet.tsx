@@ -1,5 +1,7 @@
+import { breakEmoji } from '../domain/breakEmoji'
+import { TrialTag } from './TrialTag'
 import { useMemo, useState, type ReactNode } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
 import { findOverlaps, getOccurrences, priceAt, type Occurrence } from '../domain/occurrences'
@@ -8,7 +10,7 @@ import { confirmAction, cx, fmtMoney, toast } from '../ui/format'
 import { IconBan, IconCheck, IconClock, IconTrash, IconUndo, IconUserX } from '../ui/icons'
 import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet, Warning } from '../ui/kit'
 import { DurationPicker } from './common'
-import { BreakSheet, breakEmoji } from './breaks'
+import { BreakSheet } from './breaks'
 import { SubjectBadge, SubjectPicker } from './subjects'
 
 function useOverlapWarning(id: string, date: string, time: string, duration: number) {
@@ -100,7 +102,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       title={
         <span className="flex items-center gap-3">
           {student && <Avatar name={student.name} size={40} />}
-          <span className="truncate">{student?.name ?? 'Заняття'}</span>
+          <span className="truncate">{student?.name ?? 'Заняття'} <TrialTag studentId={student?.id} /></span>
         </span>
       }
       onClose={onClose}
@@ -326,7 +328,7 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
       title={
         <span className="flex items-center gap-3">
           {student && <Avatar name={student.name} size={40} />}
-          <span className="truncate">{student?.name ?? 'Заняття'}</span>
+          <span className="truncate">{student?.name ?? 'Заняття'} <TrialTag studentId={student?.id} /></span>
         </span>
       }
       onClose={onClose}

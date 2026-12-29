@@ -243,12 +243,35 @@ export async function addDemoData(store: Store, today: DateStr) {
   for (const c of COLLECTIONS) for (const doc of demo[c]) await store.put(c, doc)
 }
 
-/** Removes demo records and anything the user added to demo students (lessons, payments, breaks). */
+/** Only invented students so far: the user is trying the app out. */
+export function isTrialMode(data: AppData) {
+  return demoCount(data) > 0 && data.students.every((s) => s.demo)
+}
+
+/**
+ * Keeps trial records marked: an edited demo record stays demo, and anything new created
+ * in trial mode becomes demo too, so it is removed together with the rest.
+ */
+export function withTrialMark<T extends { id: string; demo?: boolean }>(data: AppData, name: CollectionName, doc: T): T {
+  const existing = (data[name] as { id: string; demo?: boolean }[]).find((d) => d.id === doc.id)
+  const demo = existing ? existing.demo : isTrialMode(data)
+  return demo ? { ...doc, demo: true } : doc
+}
+
+/**
+ * Removes demo records and anything the user added to demo students (lessons, payments, breaks).
+ * A demo subject that a real student uses stays, as an ordinary one.
+ */
 export async function removeDemoData(store: Store, data: AppData) {
   const demoStudents = new Set(data.students.filter((s) => s.demo).map((s) => s.id))
+  const goes = (d: { demo?: boolean; studentId?: string }) => d.demo || (!!d.studentId && demoStudents.has(d.studentId))
+  const inUse = new Set([...data.schedules, ...data.lessons].filter((d) => !goes(d)).map((d) => d.subjectId))
+  for (const subject of data.subjects) {
+    if (subject.demo && inUse.has(subject.id)) await store.put('subjects', { ...subject, demo: undefined })
+  }
   for (const c of COLLECTIONS) {
     for (const doc of data[c] as { id: string; demo?: boolean; studentId?: string }[]) {
-      if (doc.demo || (doc.studentId && demoStudents.has(doc.studentId))) await store.remove(c as CollectionName, doc.id)
+      if (goes(doc) && !(c === 'subjects' && inUse.has(doc.id))) await store.remove(c as CollectionName, doc.id)
     }
   }
 }

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { useData } from '../data/DataContext'
+import { TrialTag } from './TrialTag'
+import { useData } from '../data/useData'
 import { datePart, formatDayMedium } from '../domain/dates'
 import { daysUntil, upcomingBirthdays, yearsWord, type BirthdayEvent } from '../domain/people'
 import { cx, plural } from '../ui/format'
@@ -8,7 +9,7 @@ import { Avatar, Card } from '../ui/kit'
 
 export const BIRTHDAY_LOOKAHEAD_DAYS = 7
 
-export function whenBirthday(today: string, date: string) {
+function whenBirthday(today: string, date: string) {
   const n = daysUntil(today, date)
   if (n === 0) return 'сьогодні 🎉'
   if (n === 1) return 'завтра'
@@ -16,7 +17,7 @@ export function whenBirthday(today: string, date: string) {
 }
 
 /** Who: "Марія Коваль" or "Олена Іваненко · мама, Петрик Іваненко". */
-export function birthdayWho(e: BirthdayEvent) {
+function birthdayWho(e: BirthdayEvent) {
   if (e.isStudent) return { title: e.name, sub: '' }
   const first = e.studentName.split(/[\s,]+/)[0]
   return { title: `${e.role ?? 'Контакт'} (${first})`, sub: e.name !== e.role ? e.name : '' }
@@ -48,7 +49,7 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
             <button key={e.key} onClick={() => onOpenStudent(e.studentId)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
               {e.isStudent ? <Avatar name={e.name} size={36} /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-pink-50 text-lg dark:bg-pink-950">🎁</div>}
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{who.title}</div>
+                <div className="truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></div>
                 <div className="truncate text-xs text-slate-500">
                   виповниться {yearsWord(e.age)}
                   {who.sub && ` · ${who.sub}`}
@@ -83,7 +84,7 @@ export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[
             <span className="text-2xl">🎂</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">День народження · {yearsWord(e.age)}</span>
-              <span className="block truncate font-semibold">{who.title}</span>
+              <span className="block truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></span>
               {who.sub && <span className="block truncate text-xs text-white/85">{who.sub}</span>}
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-white/70" />

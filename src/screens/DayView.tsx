@@ -1,5 +1,8 @@
+import { STATUS_META } from './statusMeta'
+import { TrialTag } from './TrialTag'
+import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import {
   addDays,
   datePart,
@@ -19,13 +22,12 @@ import { cx, fmtMoney, greeting, lessonsWord, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSparkles, IconUsers, IconWallet } from '../ui/icons'
 import { addDemoData, isEmpty } from '../data/demo'
 import { Avatar, Badge, Button, Card, Empty } from '../ui/kit'
-import { STATUS_META, StatusBadge } from './common'
+import { StatusBadge } from './common'
 import { LessonSheet, NewLessonSheet } from './LessonSheet'
 import { SubjectBadge } from './subjects'
 import { NextLessonCard } from './NextLessonCard'
 import { BirthdayReminders, DayBirthdays } from './birthdays'
 import { birthdaysBetween } from '../domain/people'
-import { breakEmoji } from './breaks'
 
 /** "пт 13.11" */
 function shortDay(d: string) {
@@ -206,7 +208,7 @@ export function DayView({
                   >
                     <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.start)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-500">{student?.name}</span>
+                      <span className="block truncate text-sm font-semibold text-slate-500">{student?.name} <TrialTag studentId={o.studentId} /></span>
                       <span className="text-xs text-slate-400">
                         {breakEmoji(b?.reason)} {b?.studentId ? b?.reason ?? 'Пауза' : 'Ваша відпустка'}
                         {b && ` до ${formatRange(b.to, b.to)}`}
@@ -228,7 +230,7 @@ export function DayView({
                     </div>
                     {student && <Avatar name={student.name} size={38} />}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{student?.name ?? '—'}</div>
+                      <div className="truncate font-semibold">{student?.name ?? '—'} <TrialTag studentId={o.studentId} /></div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SubjectBadge subjectId={o.subjectId} />
                         <StatusBadge o={o} />
@@ -261,7 +263,7 @@ export function DayView({
           >
             <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.plannedStart!)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name}</span>
+              <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
               <span className="text-xs text-amber-700 dark:text-amber-400">
                 ↪ перенесено на {shortDay(datePart(o.start))}, {timePart(o.start)}
                 {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${STATUS_META[o.effectiveStatus].label.toLowerCase()}`}

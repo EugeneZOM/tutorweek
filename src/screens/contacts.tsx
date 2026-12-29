@@ -1,8 +1,9 @@
+import { telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
-import { useData } from '../data/DataContext'
+import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { formatDayShort, today } from '../domain/dates'
-import { ageOn, contactsOf, migrateContacts, yearsWord } from '../domain/people'
+import { migrateContacts, ageOn, contactsOf, yearsWord } from '../domain/people'
 import type { Contact, Student } from '../domain/types'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
@@ -10,9 +11,7 @@ import { Button, Card, Empty, Field, Input, Section, Sheet } from '../ui/kit'
 
 const ROLES = ['Мама', 'Тато', 'Бабуся', 'Дідусь']
 
-export const telegramUrl = (u: string) => `https://t.me/${u.replace(/^@/, '')}`
-export const telUrl = (p: string) => `tel:${p.replace(/[^+\d]/g, '')}`
-export const viberUrl = (p: string) => `viber://chat?number=${encodeURIComponent(p.replace(/[^+\d]/g, ''))}`
+const viberUrl = (p: string) => `viber://chat?number=${encodeURIComponent(p.replace(/[^+\d]/g, ''))}`
 
 function ActionButton({ href, label, children, tone }: { href: string; label: string; children: ReactNode; tone: string }) {
   return (
@@ -58,7 +57,7 @@ export function ContactActions({ phone, telegram, email }: { phone?: string; tel
   )
 }
 
-export function birthdayLine(birthday: string | undefined) {
+function birthdayLine(birthday: string | undefined) {
   if (!birthday) return null
   const t = today()
   return `🎂 ${formatDayShort(birthday)} ${birthday.slice(0, 4)} · ${yearsWord(ageOn(birthday, t))}`

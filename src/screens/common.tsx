@@ -1,10 +1,11 @@
+import { STATUS_META } from './statusMeta'
 import { useState } from 'react'
 import { formatDuration, weekdayShort } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
 import { cx } from '../ui/format'
 import { Badge, MoneyInput } from '../ui/kit'
 
-export const DURATIONS = [30, 45, 60, 90, 120]
+const DURATIONS = [30, 45, 60, 90, 120]
 
 export function DurationPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   const [custom, setCustom] = useState(!DURATIONS.includes(value))
@@ -71,14 +72,6 @@ export function WeekdayPicker({ selected, onToggle }: { selected: number[]; onTo
     </div>
   )
 }
-
-export const STATUS_META = {
-  planned: { label: 'Заплановано', tone: 'indigo', bar: 'bg-indigo-500' },
-  done: { label: 'Проведено', tone: 'green', bar: 'bg-emerald-500' },
-  cancelled: { label: 'Скасовано', tone: 'slate', bar: 'bg-slate-300 dark:bg-slate-600' },
-  missed: { label: 'Пропуск', tone: 'amber', bar: 'bg-amber-400' },
-  paused: { label: 'Канікули', tone: 'slate', bar: 'bg-sky-300 dark:bg-sky-700' },
-} as const
 
 export function StatusBadge({ o }: { o: Occurrence }) {
   const m = STATUS_META[o.effectiveStatus]
