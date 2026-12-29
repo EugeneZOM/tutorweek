@@ -270,7 +270,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
               close()
               setTimeout(() => onCreated(id), 220)
             }}
-            disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0)}
+            disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0) || (slots.length > 0 && !from)}
           >
             {name.trim() ? t.students.add : t.students.enterName}
           </Button>

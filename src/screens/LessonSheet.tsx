@@ -236,7 +236,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               variant="primary"
               size="lg"
               className="w-full animate-fade-up"
-              disabled={!date || !time || duration <= 0 || price.trim() === ''}
+              disabled={!date || !time || duration <= 0 || price.trim() === '' || !Number.isFinite(Number(price))}
               onClick={() => {
                 // moving a past "auto-done" lesson into the future makes it planned again
                 const status = moved && isFutureMove && o.status === 'done' ? 'planned' : o.status

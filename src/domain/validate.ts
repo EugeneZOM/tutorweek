@@ -21,7 +21,9 @@ const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check
 const shape = (fields: Record<string, Check>): Check => (v) =>
   !!v && typeof v === 'object' && Object.entries(fields).every(([key, check]) => check((v as Fields)[key]))
 
-const price = shape({ from: date, amount: number })
+// Earlier versions let a date field be saved empty and a price typed as "." (stored as null).
+// The app copes with both, so a backup holding them must still restore.
+const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || number(v) })
 const contact = shape({ id: text, role: text, name: optional(text), telegram: optional(text), phone: optional(text), birthday: optional(date) })
 
 const RECORDS: Record<CollectionName, Check> = {
@@ -35,7 +37,7 @@ const RECORDS: Record<CollectionName, Check> = {
     endedAt: optional(date),
     birthday: optional(date),
   }),
-  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: date, to: optional(date) }),
+  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: optional(date), to: optional(date) }),
   lessons: shape({
     id: text,
     studentId: text,

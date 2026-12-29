@@ -151,6 +151,7 @@ export const uk = {
     saveFailed: 'Не вдалося зберегти зміну',
     exportData: '💾 Зберегти копію всіх даних',
     reload: 'Перезавантажити',
+    exportFailed: 'Не вдалося зберегти копію',
   },
 
   login: {

@@ -7,7 +7,7 @@ import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
-import { lessonsToDrop } from '../domain/studies'
+import { lessonToKeep, lessonsToDrop } from '../domain/studies'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -50,6 +50,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       danger: true,
     })
     if (!ok) return
+    const happened = lessonToKeep(data, s, now)
+    if (happened) void store.put('lessons', happened)
     if (s.from >= d) void store.remove('schedules', s.id)
     else void store.put('schedules', { ...s, to: addDays(d, -1) })
     for (const l of lessonsToDrop(data, s.id, now)) void store.remove('lessons', l.id)
@@ -614,7 +616,7 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!name.trim()}
+            disabled={!name.trim() || !Number.isFinite(Number(price)) || (priceChanged && !priceFrom)}
             onClick={() => {
               let prices = student.prices
               if (priceChanged) prices = [...prices.filter((p) => p.from !== priceFrom), { from: priceFrom, amount: Number(price) }]
@@ -671,7 +673,7 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!weekday || !time || duration <= 0}
+            disabled={!weekday || !time || duration <= 0 || !from}
             onClick={() => {
               void store.put('schedules', { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId } satisfies Schedule)
               toast(t.student.slotAdded)

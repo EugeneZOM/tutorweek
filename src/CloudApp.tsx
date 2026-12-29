@@ -43,7 +43,7 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
     )
   }
   return (
-    <DataProvider key={user.uid} store={store}>
+    <DataProvider key={user.uid} store={store} onSignOut={() => void signOutUser()}>
       {renderApp({ email: user.email, onSignOut: () => void signOutUser(), calendar })}
     </DataProvider>
   )

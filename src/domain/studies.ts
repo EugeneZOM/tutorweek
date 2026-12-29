@@ -1,5 +1,5 @@
-import { addDays } from './dates'
-import { datePart } from './dates'
+import { addDays, datePart } from './dates'
+import { getOccurrences, scheduleLessonId } from './occurrences'
 import type { AppData, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
@@ -52,4 +52,17 @@ export function lessonsToDrop(data: AppData, scheduleId: string, now: DateTimeSt
   return data.lessons.filter(
     (l) => l.scheduleId === scheduleId && l.start > now && l.status !== 'done' && datePart(l.plannedStart ?? l.start) >= today,
   )
+}
+
+/**
+ * Today's lesson of a slot that is being removed, when it has already started: it happened, so it has
+ * to be saved as a lesson of its own, or it would vanish together with the slot.
+ */
+export function lessonToKeep(data: AppData, schedule: Schedule, now: DateTimeStr): Lesson | undefined {
+  const today = datePart(now)
+  const id = scheduleLessonId(schedule.id, today)
+  const o = getOccurrences(data, today, today, now).find((o) => o.id === id && !o.stored && !o.breakId && o.start <= now)
+  if (!o) return undefined
+  const { studentId, scheduleId, plannedStart, start, duration, status, subjectId } = o
+  return { id, studentId, scheduleId, plannedStart, start, duration, status, subjectId }
 }

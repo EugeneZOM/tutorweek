@@ -78,6 +78,7 @@ export const en: Messages = {
     saveFailed: 'Could not save the change',
     exportData: '💾 Save a backup of all data',
     reload: 'Reload',
+    exportFailed: 'Could not save the backup',
   },
 
   login: {

@@ -11,11 +11,17 @@ export class LocalStore implements Store {
 
   constructor() {
     this.data = emptyData()
+    let raw: string | null = null
     try {
-      const raw = localStorage.getItem(KEY)
+      raw = localStorage.getItem(KEY)
       if (raw) this.data = { ...emptyData(), ...JSON.parse(raw) }
     } catch {
-      // storage unavailable or corrupt: start empty
+      // storage unavailable or corrupt: start empty, keeping unreadable text from being overwritten
+      try {
+        if (raw) localStorage.setItem(`${KEY}:unreadable`, raw)
+      } catch {
+        // no room for a copy
+      }
     }
   }
 

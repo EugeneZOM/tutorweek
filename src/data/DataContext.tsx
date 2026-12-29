@@ -22,7 +22,7 @@ function useNow() {
   return now
 }
 
-export function DataProvider({ store: rawStore, children }: { store: Store; children: ReactNode }) {
+export function DataProvider({ store: rawStore, onSignOut, children }: { store: Store; onSignOut?: () => void; children: ReactNode }) {
   const [data, setData] = useState<AppData | null>(null)
   const now = useNow()
 
@@ -56,9 +56,9 @@ export function DataProvider({ store: rawStore, children }: { store: Store; chil
     [],
   )
 
-  if (!data) return loadFailed ? <Failure text={t.failure.loadText} /> : <Splash />
+  if (!data) return loadFailed ? <Failure text={t.failure.loadText} onSignOut={onSignOut} /> : <Splash />
   return (
-    <CrashGuard data={data}>
+    <CrashGuard data={data} onSignOut={onSignOut}>
       <Provide data={data} store={store} rawStore={rawStore} now={now}>
         {children}
       </Provide>
