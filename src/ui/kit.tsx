@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
-import { avatarColor, cx, fmtMoney, initials, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { avatarColor, cx, fmtMoney, initials, normalizeAmount, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
@@ -186,10 +186,7 @@ export function MoneyInput({
       inputMode={integer ? 'numeric' : 'decimal'}
       value={value}
       onChange={(e) => {
-        let v = e.target.value.replace(',', '.').replace(integer ? /[^\d]/g : /[^\d.]/g, '')
-        const dot = v.indexOf('.')
-        if (dot >= 0) v = v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '').slice(0, 2)
-        onValue(v)
+        onValue(integer ? e.target.value.replace(/[^\d]/g, '') : normalizeAmount(e.target.value))
       }}
     />
   )

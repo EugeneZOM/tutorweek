@@ -1,12 +1,12 @@
 import { Component, type ReactNode } from 'react'
 import type { AppData } from '../domain/types'
-import { findBroken, type BrokenRecord } from '../domain/validate'
+import { findBroken } from '../domain/validate'
 import { t } from '../i18n'
 import { Failure } from './Failure'
 
 interface Props {
   data: AppData
-  onRemove: (records: BrokenRecord[]) => void
+  onRepair: () => void
   onSignOut?: () => void
   children: ReactNode
 }
@@ -30,9 +30,9 @@ export class CrashGuard extends Component<Props, State> {
   }
 
   render() {
-    const { data, onRemove, onSignOut, children } = this.props
+    const { data, onRepair, onSignOut, children } = this.props
     if (!this.state.crashed) return children
     const broken = findBroken(data).filter((r) => r.id !== undefined)
-    return <Failure text={t.failure.crashText} data={data} broken={broken} onRemove={() => onRemove(broken)} onSignOut={onSignOut} />
+    return <Failure text={t.failure.crashText} data={data} broken={broken} onRepair={onRepair} onSignOut={onSignOut} />
   }
 }

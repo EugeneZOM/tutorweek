@@ -1,5 +1,5 @@
 import { addDays, datePart } from './dates'
-import { getOccurrences, scheduleLessonId } from './occurrences'
+import { getOccurrences, scheduleLessonId, type Occurrence } from './occurrences'
 import type { AppData, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
@@ -37,8 +37,10 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
   const close = data.schedules
     .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && s.from <= endDay)
     .map((s) => ({ ...s, to: endDay }))
+  // the old slots run up to `endDay`: returning before that must not produce the same lessons twice
+  const from = resumeOn > endDay ? resumeOn : addDays(endDay, 1)
   const create = restoreSlots
-    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
+    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from }))
     : []
   return { close, create, student: { ...student, endedAt: undefined, archived: false } }
 }
@@ -102,5 +104,36 @@ export function stillScheduled(data: AppData, lesson: { studentId: string; sched
   if (!slot) return false
   const day = datePart(lesson.plannedStart ?? lesson.start)
   const ended = data.students.find((s) => s.id === lesson.studentId)?.endedAt
-  return day >= slot.from && (!slot.to || day <= slot.to) && (!ended || day <= ended)
+  // slots saved by an earlier version may have no start date
+  return (!slot.from || day >= slot.from) && (!slot.to || day <= slot.to) && (!ended || day <= ended)
+}
+
+const takesPlace = (o: Occurrence) => o.effectiveStatus !== 'cancelled' && o.effectiveStatus !== 'paused'
+
+/** Does the student already have a lesson that day? */
+export function hasLessonOn(occurrences: Occurrence[], day: DateStr): boolean {
+  return occurrences.some((o) => datePart(o.start) === day && takesPlace(o))
+}
+
+/**
+ * The day a new weekly slot starts by default: today, unless today's lesson has already started. Then the
+ * new slot is most likely a new time for it, and starting today would bill the day twice.
+ */
+export function defaultSlotStart(occurrences: Occurrence[], now: DateTimeStr): DateStr {
+  const today = datePart(now)
+  return occurrences.some((o) => datePart(o.start) === today && o.start <= now && takesPlace(o)) ? addDays(today, 1) : today
+}
+
+/**
+ * What "the student is away" does to a saved lesson, which would otherwise override the break.
+ * `drop`: the schedule brings it back as paused. `cancel`: keep it, with its price and note, but not billed.
+ */
+export function breakEffect(data: AppData, lessonId: string, from: DateStr, to: DateStr): 'drop' | 'cancel' | 'none' {
+  const l = data.lessons.find((x) => x.id === lessonId)
+  if (!l || (l.status !== 'planned' && l.status !== 'done') || (l.plannedStart && l.plannedStart !== l.start)) return 'none'
+  const day = datePart(l.start)
+  if (day < from || day > to) return 'none'
+  const slot = data.schedules.find((s) => s.id === l.scheduleId)
+  const untouched = l.price === undefined && !l.note && (!l.subjectId || l.subjectId === slot?.subjectId) && l.duration === slot?.duration
+  return untouched && stillScheduled(data, l) ? 'drop' : 'cancel'
 }

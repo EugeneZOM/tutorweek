@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
-import { stillScheduled } from '../domain/studies'
+import { breakEffect, stillScheduled } from '../domain/studies'
 import { findOverlaps, getOccurrences, priceAt, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
@@ -190,6 +190,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                   key={m}
                   size="sm"
                   className="whitespace-nowrap"
+                  disabled={!date || !time}
                   onClick={() => {
                     const next = addMinutes(newStart, m)
                     setDate(datePart(next))
@@ -271,7 +272,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 <IconUndo className="h-4 w-4" /> {t.lesson.restore}
               </Button>
             )}
-            {!o.scheduleId && (
+            {o.stored && !stillScheduled(data, o) && (
               <Button
                 variant="danger"
                 size="sm"
@@ -298,9 +299,12 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               existing={breakSheet.existing}
               defaultFrom={breakSheet.from}
               defaultTo={breakSheet.to}
-              onSaved={() => {
-                // an untouched saved lesson would override the break — drop it so the pause applies
-                if (o.stored && !o.moved && (o.status === 'planned' || o.status === 'done')) void store.remove('lessons', o.id)
+              onSaved={(from, to) => {
+                if (!o.stored) return
+                const effect = breakEffect(data, o.id, from, to)
+                const saved = data.lessons.find((l) => l.id === o.id)
+                if (effect === 'drop') void store.remove('lessons', o.id)
+                else if (effect === 'cancel' && saved) void store.put('lessons', { ...saved, status: 'cancelled' })
               }}
               onClose={() => {
                 setBreakSheet(null)

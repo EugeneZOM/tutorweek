@@ -114,3 +114,16 @@ export function confirmAction(opts: Omit<ConfirmRequest, 'resolve'>): Promise<bo
 export function setConfirmListener(l: ((r: ConfirmRequest | null) => void) | null) {
   confirmListener = l
 }
+
+/**
+ * What an amount field keeps of the typed text. Money has two decimals at most, so a comma or point
+ * with three digits after it groups thousands: "1,500" is 1500, "1,50" is 1.50.
+ */
+export function normalizeAmount(raw: string): string {
+  const v = raw
+    .replace(/[^\d.,]/g, '')
+    .replace(/[.,](?=\d{3}(?!\d))/g, '')
+    .replace(/,/g, '.')
+  const dot = v.indexOf('.')
+  return dot === -1 ? v : v.slice(0, dot + 1) + v.slice(dot + 1).replace(/\./g, '')
+}

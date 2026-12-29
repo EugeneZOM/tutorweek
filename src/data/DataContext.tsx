@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { nowStr } from '../domain/dates'
 import { buildLedger } from '../domain/ledger'
 import type { AppData } from '../domain/types'
+import { planRepair } from '../domain/validate'
 import { t } from '../i18n'
 import { CrashGuard } from '../screens/CrashGuard'
 import { Failure } from '../screens/Failure'
@@ -63,7 +64,11 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
   if (!data) return loadFailed ? <Failure text={t.failure.loadText} onSignOut={onSignOut} /> : <Splash />
   return (
     <>
-      <CrashGuard data={data} onSignOut={onSignOut} onRemove={(records) => records.forEach((r) => void rawStore.remove(r.collection, r.id!))}>
+      <CrashGuard data={data} onSignOut={onSignOut} onRepair={() => {
+          const plan = planRepair(data)
+          for (const s of plan.repair) void rawStore.put('students', s)
+          for (const r of plan.remove) void rawStore.remove(r.collection, r.id!)
+        }}>
         <Provide data={data} store={store} rawStore={rawStore} now={now}>
           {children}
         </Provide>

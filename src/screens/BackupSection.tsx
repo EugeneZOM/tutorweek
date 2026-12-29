@@ -36,7 +36,7 @@ export function BackupSection() {
   const restore = async (file: File) => {
     setError(null)
     try {
-      const parsed = parseBackup(await file.text())
+      const parsed = parseBackup(await file.text(), new Set(data.students.map((s) => s.id)))
       const c = parsed.counts
       const ok = await confirmAction({
         title: t.backup.restoreTitle,
@@ -45,6 +45,7 @@ export function BackupSection() {
           t.backup.summary(c.students, c.payments, c.lessons, c.notes),
           t.backup.merge,
           parsed.skipped.length > 0 && t.backup.skipped(parsed.skipped.length, listLabels(parsed.skipped)),
+          parsed.orphaned > 0 && t.backup.orphaned(parsed.orphaned),
           demoCount(data) > 0 && t.backup.demoRemoved,
         ]
           .filter(Boolean)

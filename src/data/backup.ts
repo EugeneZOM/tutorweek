@@ -28,10 +28,15 @@ export interface ParsedBackup {
   counts: Record<CollectionName, number>
   /** broken records that are left out of the restore */
   skipped: BrokenRecord[]
+  /** how many sound records are left out because their student is */
+  orphaned: number
 }
 
-/** Validates a backup file. Throws a message for the user on bad input. */
-export function parseBackup(text: string): ParsedBackup {
+/**
+ * Validates a backup file. Throws a message for the user on bad input.
+ * `knownStudents` are those already in the app: their records restore even if the file's copy of them is broken.
+ */
+export function parseBackup(text: string, knownStudents: ReadonlySet<string> = new Set()): ParsedBackup {
   let raw: unknown
   try {
     raw = JSON.parse(text)
@@ -53,9 +58,18 @@ export function parseBackup(text: string): ParsedBackup {
     ;(data[c] as unknown[]) = good
     counts[c] = good.length
   }
+  // payments of a student who does not get restored would be counted, yet nowhere to be seen or removed
+  const gone = new Set(skipped.flatMap((r) => (r.collection === 'students' && r.id && !knownStudents.has(r.id) ? [r.id] : [])))
+  let orphaned = 0
+  for (const c of COLLECTIONS) {
+    const kept = (data[c] as { studentId?: string }[]).filter((d) => !d.studentId || !gone.has(d.studentId))
+    orphaned += data[c].length - kept.length
+    ;(data[c] as unknown[]) = kept
+    counts[c] = kept.length
+  }
   // nothing usable at all: better to say so than to "restore" an empty copy
   if (skipped.length > 0 && COLLECTIONS.every((c) => counts[c] === 0)) throw new Error(t.backup.damaged(skipped[0].collection))
-  return { data, exportedAt: file.exportedAt, counts, skipped }
+  return { data, exportedAt: file.exportedAt, counts, skipped, orphaned }
 }
 
 /** Writes every record from the backup. Records with the same id are replaced; others are kept. */

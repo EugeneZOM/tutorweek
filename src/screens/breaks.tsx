@@ -103,7 +103,7 @@ export function BreakSheet({
   defaultFrom?: string
   defaultTo?: string
   onClose: () => void
-  onSaved?: () => void
+  onSaved?: (from: string, to: string) => void
 }) {
   const { data, store, now } = useData()
   const forStudent = existing ? existing.studentId : studentId
@@ -176,7 +176,7 @@ export function BreakSheet({
             disabled={!valid}
             onClick={() => {
               save()
-              onSaved?.()
+              onSaved?.(from, to)
               toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
               close()
             }}

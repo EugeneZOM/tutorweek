@@ -10,12 +10,12 @@ interface Props {
   text: string
   data?: AppData
   broken?: BrokenRecord[]
-  onRemove?: () => void
+  onRepair?: () => void
   onSignOut?: () => void
 }
 
-export function Failure({ text, data, broken = [], onRemove, onSignOut }: Props) {
-  // deleting takes a second tap; the app's confirm dialog is not on screen here
+export function Failure({ text, data, broken = [], onRepair, onSignOut }: Props) {
+  // repairing takes a second tap; the app's confirm dialog is not on screen here
   const [sure, setSure] = useState(false)
   // the app's toasts are not on screen here, so a failed export is told in place
   const [exportFailed, setExportFailed] = useState(false)
@@ -39,8 +39,8 @@ export function Failure({ text, data, broken = [], onRemove, onSignOut }: Props)
       {broken.length > 0 && (
         <>
           <p className="text-sm text-slate-500 dark:text-slate-400">{t.failure.broken(listLabels(broken))}</p>
-          <Button variant="danger" className="w-full" onClick={() => (sure ? onRemove?.() : setSure(true))}>
-            {sure ? t.failure.removeSure : t.failure.remove(broken.length)}
+          <Button variant="danger" className="w-full" onClick={() => (sure ? onRepair?.() : setSure(true))}>
+            {sure ? t.failure.repairSure : t.failure.repair(broken.length)}
           </Button>
         </>
       )}

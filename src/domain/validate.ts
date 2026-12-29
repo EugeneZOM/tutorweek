@@ -1,4 +1,4 @@
-import type { CollectionName } from './types'
+import type { AppData, CollectionName, Student } from './types'
 
 /**
  * Is a record from outside (a backup file) safe to store? Checks what the calculations and screens
@@ -23,7 +23,7 @@ const shape = (fields: Record<string, Check>): Check => (v) =>
 
 // Earlier versions let a date field be saved empty and a price typed as "." (stored as null).
 // The app copes with both, so a backup holding them must still restore.
-const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || number(v) })
+const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || typeof v === 'number' })
 const contact = shape({ id: text, role: text, name: optional(text), telegram: optional(text), phone: optional(text), birthday: optional(date) })
 
 const RECORDS: Record<CollectionName, Check> = {
@@ -33,11 +33,14 @@ const RECORDS: Record<CollectionName, Check> = {
     name: text,
     prices: listOf(price),
     contact: optional(text),
+    note: optional(text),
+    phone: optional(text),
+    telegram: optional(text),
     contacts: optional(listOf(contact)),
     endedAt: optional(date),
     birthday: optional(date),
   }),
-  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: optional(date), to: optional(date) }),
+  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: optional(date), to: optional(date), subjectId: optional(text) }),
   lessons: shape({
     id: text,
     studentId: text,
@@ -46,6 +49,9 @@ const RECORDS: Record<CollectionName, Check> = {
     status: oneOf('planned', 'done', 'cancelled', 'missed'),
     price: optional((v) => typeof v === 'number'),
     plannedStart: optional(dateTime),
+    note: optional(text),
+    scheduleId: optional(text),
+    subjectId: optional(text),
   }),
   payments: shape({
     id: text,
@@ -54,6 +60,8 @@ const RECORDS: Record<CollectionName, Check> = {
     kind: oneOf('money', 'package', 'refund'),
     amount: number,
     lessonsCount: optional(number),
+    note: optional(text),
+    packageId: optional(text),
   }),
   breaks: shape({ id: text, from: date, to: date, studentId: optional(text), reason: optional(text) }),
   notes: shape({ id: text, date: dateTime, text, studentId: optional(text) }),
@@ -84,4 +92,30 @@ export function findBroken(data: Record<CollectionName, unknown[]>): BrokenRecor
 /** The first few labels, for a message. */
 export function listLabels(records: BrokenRecord[]): string {
   return records.slice(0, 3).map((r) => r.label).join(', ') + (records.length > 3 ? ', …' : '')
+}
+
+/** The student without whatever makes the record unreadable. */
+export function repairStudent(record: unknown): Student {
+  const r = { ...(record as Fields) }
+  for (const key of ['contact', 'note', 'phone', 'telegram']) if (!optional(text)(r[key])) delete r[key]
+  for (const key of ['endedAt', 'birthday']) if (!optional(date)(r[key])) delete r[key]
+  if (!optional(listOf(contact))(r.contacts)) r.contacts = Array.isArray(r.contacts) ? r.contacts.filter(contact) : undefined
+  return {
+    ...r,
+    name: text(r.name) ? r.name : '?',
+    prices: Array.isArray(r.prices) ? r.prices.filter(price) : [],
+    archived: !!r.archived,
+  } as Student
+}
+
+/**
+ * How to get past broken records. Students are never deleted: their payments and lessons would stay
+ * behind, counted in the finances but shown nowhere. Everything else broken is removed.
+ */
+export function planRepair(data: AppData): { repair: Student[]; remove: BrokenRecord[] } {
+  const broken = findBroken(data).filter((r) => r.id !== undefined)
+  return {
+    repair: data.students.filter((s) => !isValidRecord('students', s)).map(repairStudent),
+    remove: broken.filter((r) => r.collection !== 'students'),
+  }
 }
