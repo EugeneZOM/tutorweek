@@ -18,7 +18,8 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
   const { from, to } = periodRange(period, anchor)
 
   // the default ledger looks ~3 months ahead; extend it when viewing a later period
-  const fullLedger = useMemo(() => (to > ledger.horizon ? buildLedger(data, now, to) : ledger), [data, now, to, ledger])
+  const beyond = to > ledger.horizon ? `${to}` : null
+  const fullLedger = useMemo(() => (beyond ? buildLedger(data, now, beyond) : ledger), [data, now, beyond, ledger])
   const f = financeSummary(data, fullLedger, from, to)
   const t = today()
   const isPast = to < t
