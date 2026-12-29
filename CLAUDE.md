@@ -27,5 +27,10 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 ## Git and publishing
 
 - Commit messages are short and simple, in English, without `Co-Authored-By`.
+- Pull requests you create are in English: title and description. No "Generated with Claude Code" line.
+  - Title: short, imperative.
+  - `## What changed`: user-visible changes, a few bullets.
+  - `## How it was checked`: what ran and what was tried by hand; say what was not checked.
+  - `## Before / after merging`: manual steps (deploy, Firestore rules, settings), or "none".
 - Never push or deploy unless asked.
 - Deploy is manual: GitHub → Actions → Deploy. `firestore.rules` are deployed separately (`npx firebase deploy --only firestore:rules`).
