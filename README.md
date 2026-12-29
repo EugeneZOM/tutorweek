@@ -27,7 +27,15 @@ The app's interface is in Ukrainian.
 
 ## Tech stack
 
-React · TypeScript · Vite · Tailwind CSS · Firebase (Auth, Firestore, Hosting) · PWA · Vitest
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+
+Firebase services used: Auth, Firestore and Hosting.
 
 ## Running locally
 
@@ -98,6 +106,12 @@ Deploying needs these in Settings → Secrets and variables → Actions:
 
 In Safari, open the app's address → **Share → Add to Home Screen**.
 The app then opens like any other, works offline and syncs as soon as you're connected.
+
+## Installing on Android
+
+In Chrome, open the app's address → **⋮** menu → **Install app** (or **Add to Home screen** → **Install**).
+In Samsung Internet: **≡** menu → **Add page to** → **Home screen**.
+The app then appears on the home screen and among your apps.
 
 ## Structure
 

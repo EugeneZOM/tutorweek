@@ -26,7 +26,15 @@
 
 ## Технології
 
-React · TypeScript · Vite · Tailwind CSS · Firebase (Auth, Firestore, Hosting) · PWA · Vitest
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+
+Із Firebase використовуються Auth, Firestore і Hosting.
 
 ## Запуск локально
 
@@ -97,6 +105,12 @@ npm run build   # збірка в dist/
 
 Safari → відкрити адресу застосунку → **Поділитися → На початковий екран**.
 Далі застосунок відкривається як звичайна програма, працює без інтернету і синхронізується, щойно з'являється зв'язок.
+
+## Встановлення на Android
+
+Chrome → відкрити адресу застосунку → меню **⋮** → **Встановити застосунок** (або **Додати на головний екран** → **Встановити**).
+У Samsung Internet: меню **≡** → **Додати сторінку на** → **Головний екран**.
+Після цього застосунок з'явиться на головному екрані та серед програм.
 
 ## Структура
 
