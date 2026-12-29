@@ -1,4 +1,5 @@
 import { studentSubjects } from './studentUtils'
+import { TrialTag } from './TrialTag'
 import { telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
@@ -90,7 +91,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
         <div className="mt-1 flex items-center gap-4">
           <Avatar name={student.name} size={64} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-bold tracking-tight">{student.name}</h1>
+            <h1 className="truncate text-2xl font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
             <div className="text-sm text-slate-500 dark:text-slate-400">{fmtMoney(price)} за заняття</div>
             {startedOn && (
               <div className="text-xs text-slate-400">

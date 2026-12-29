@@ -1,4 +1,5 @@
 import { STATUS_META } from './statusMeta'
+import { TrialTag } from './TrialTag'
 import { breakEmoji } from './breakUtils'
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
@@ -207,7 +208,7 @@ export function DayView({
                   >
                     <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.start)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-500">{student?.name}</span>
+                      <span className="block truncate text-sm font-semibold text-slate-500">{student?.name} <TrialTag studentId={o.studentId} /></span>
                       <span className="text-xs text-slate-400">
                         {breakEmoji(b?.reason)} {b?.studentId ? b?.reason ?? 'Пауза' : 'Ваша відпустка'}
                         {b && ` до ${formatRange(b.to, b.to)}`}
@@ -229,7 +230,7 @@ export function DayView({
                     </div>
                     {student && <Avatar name={student.name} size={38} />}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{student?.name ?? '—'}</div>
+                      <div className="truncate font-semibold">{student?.name ?? '—'} <TrialTag studentId={o.studentId} /></div>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SubjectBadge subjectId={o.subjectId} />
                         <StatusBadge o={o} />
@@ -262,7 +263,7 @@ export function DayView({
           >
             <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.plannedStart!)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name}</span>
+              <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
               <span className="text-xs text-amber-700 dark:text-amber-400">
                 ↪ перенесено на {shortDay(datePart(o.start))}, {timePart(o.start)}
                 {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${STATUS_META[o.effectiveStatus].label.toLowerCase()}`}

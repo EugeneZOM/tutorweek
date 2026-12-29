@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { TrialTag } from './TrialTag'
 import { useData } from '../data/useData'
 import { addDays, datePart, formatDayMedium, parseDate, timePart } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
@@ -72,7 +73,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-xs font-semibold tracking-wide text-white/80 uppercase">{current ? 'Зараз іде заняття' : 'Наступне заняття'}</div>
-          <div className="truncate text-lg leading-tight font-bold">{student?.name}</div>
+          <div className="truncate text-lg leading-tight font-bold">{student?.name} <TrialTag studentId={student?.id} /></div>
           <div className="mt-0.5 flex items-center gap-1.5 text-sm text-white/90">
             <IconClock className="h-4 w-4 shrink-0" />
             <span className="truncate">{when}</span>

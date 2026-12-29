@@ -1,4 +1,5 @@
 import { breakEmoji } from './breakUtils'
+import { TrialTag } from './TrialTag'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
@@ -101,7 +102,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       title={
         <span className="flex items-center gap-3">
           {student && <Avatar name={student.name} size={40} />}
-          <span className="truncate">{student?.name ?? 'Заняття'}</span>
+          <span className="truncate">{student?.name ?? 'Заняття'} <TrialTag studentId={student?.id} /></span>
         </span>
       }
       onClose={onClose}
@@ -327,7 +328,7 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
       title={
         <span className="flex items-center gap-3">
           {student && <Avatar name={student.name} size={40} />}
-          <span className="truncate">{student?.name ?? 'Заняття'}</span>
+          <span className="truncate">{student?.name ?? 'Заняття'} <TrialTag studentId={student?.id} /></span>
         </span>
       }
       onClose={onClose}

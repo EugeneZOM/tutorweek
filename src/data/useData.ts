@@ -6,7 +6,10 @@ import type { Store } from './store'
 interface DataContextValue {
   data: AppData
   ledger: Ledger
+  /** marks what is created while trying the app out as demo */
   store: Store
+  /** writes records exactly as given: for backups and removing demo data */
+  rawStore: Store
   now: string
 }
 

@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/useData'
 import { backupJson, backupName, lastBackupDate, lessonsCsv, markBackupDone, parseBackup, paymentsCsv, restoreBackup, saveFile } from '../data/backup'
+import { demoCount, removeDemoData } from '../data/demo'
 import { daysUntil } from '../domain/people'
 import { formatDayShort, today } from '../domain/dates'
 import { confirmAction, toast } from '../ui/format'
 import { Button, Card, Section, Warning } from '../ui/kit'
 
 export function BackupSection() {
-  const { data, ledger, store } = useData()
+  const { data, ledger, rawStore } = useData()
   const [last, setLast] = useState(lastBackupDate)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -39,12 +40,14 @@ export function BackupSection() {
         message:
           `${parsed.exportedAt ? `Копія від ${formatDayShort(parsed.exportedAt.slice(0, 10))} ${parsed.exportedAt.slice(0, 4)}. ` : ''}` +
           `Учнів: ${c.students}, оплат: ${c.payments}, змінених занять: ${c.lessons}, нотаток: ${c.notes}. ` +
-          'Записи з копії замінять такі самі в застосунку, решта даних залишиться.',
+          'Записи з копії замінять такі самі в застосунку, решта даних залишиться.' +
+          (demoCount(data) > 0 ? ' Тестові дані буде видалено.' : ''),
         confirmLabel: 'Відновити',
       })
       if (!ok) return
       setBusy(true)
-      await restoreBackup(store, parsed.data)
+      if (demoCount(data) > 0) await removeDemoData(rawStore, data)
+      await restoreBackup(rawStore, parsed.data)
       toast('Дані відновлено з копії')
     } catch (e) {
       setError((e as Error).message)

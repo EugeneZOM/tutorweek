@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { saveFile } from '../data/backup'
 import { eventsKey, syncCalendar, type CalendarAccess, type CalendarSettings } from '../data/googleCalendar'
+import { demoCount } from '../data/demo'
 import { useData } from '../data/useData'
 import { REMINDER_MINUTES, calendarEvents, toIcs } from '../domain/calendar'
 import { toast } from '../ui/format'
@@ -47,6 +48,7 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
   return (
     <Section title="Календар">
       <Card className="space-y-3">
+        {demoCount(data) > 0 && <Warning>Тестові заняття в календар не потрапляють — ні в Google, ні у файл.</Warning>}
         {access && (
           <>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">

@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 're
 import { DataProvider } from './data/DataContext'
 import { isFirebaseConfigured } from './data/config'
 import { LocalStore } from './data/localStore'
+import { demoCount } from './data/demo'
+import { useData } from './data/useData'
 import { CalendarOffer } from './screens/CalendarOffer'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
@@ -12,6 +14,8 @@ import { today } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
 import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
+import { NewStudentChoice } from './screens/NewStudentChoice'
+import { TrialBanner } from './screens/TrialBanner'
 import { Splash } from './screens/Splash'
 import { UpdatePrompt } from './screens/UpdatePrompt'
 import { bannerDismissed, detectPlatform, dismissBanner, isStandalone } from './ui/install'
@@ -29,6 +33,10 @@ function Shell({ account }: { account?: Account }) {
   const [tab, setTab] = useState<Tab>('day')
   const [openStudent, setOpenStudent] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const { data } = useData()
+  // with demo data around, first ask what kind of student this is
+  const addStudent = () => (demoCount(data) > 0 ? setChoosing(true) : setNewStudent(true))
   const [dayDate, setDayDate] = useState(today)
   const [installOpen, setInstallOpen] = useState(false)
   const [showBanner, setShowBanner] = useState(
@@ -55,6 +63,7 @@ function Shell({ account }: { account?: Account }) {
             />
           </div>
         )}
+        <TrialBanner onRemoved={() => setOpenStudent(null)} />
         {tab === 'day' && account && (
           <div className="mb-4 empty:hidden">
             <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
@@ -65,7 +74,7 @@ function Shell({ account }: { account?: Account }) {
             <DayView
               date={dayDate}
               setDate={setDayDate}
-              onAddStudent={() => setNewStudent(true)}
+              onAddStudent={addStudent}
               onOpenStudent={(id) => {
                 setOpenStudent(id)
                 setTab('students')
@@ -73,7 +82,7 @@ function Shell({ account }: { account?: Account }) {
             />
           )}
           {tab === 'settings' && <SettingsView account={account} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
-          {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={() => setNewStudent(true)} />}
+          {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={addStudent} />}
           {tab === 'finance' && (
             <FinanceView
               onOpenStudent={(id) => {
@@ -110,6 +119,15 @@ function Shell({ account }: { account?: Account }) {
         </div>
       </nav>
 
+      {choosing && (
+        <NewStudentChoice
+          onClose={() => setChoosing(false)}
+          onProceed={() => {
+            setOpenStudent(null)
+            setNewStudent(true)
+          }}
+        />
+      )}
       {newStudent && (
         <StudentForm
           onClose={() => setNewStudent(false)}
