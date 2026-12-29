@@ -1,108 +1,111 @@
-![TutorWeek — розклад і оплати репетитора](public/og-image.jpg)
+![TutorWeek — schedule and payments for private tutors](public/og-image.jpg)
 
 # TutorWeek
 
-Безкоштовний застосунок для репетитора: розклад, оплати учнів і заробіток в одному місці.
-Встановлюється на телефон із браузера, без App Store, і працює без інтернету.
+**English** · [Українська](README.uk.md)
 
-**[Відкрити застосунок](https://tutorweek.web.app)** · [Як встановити](https://tutorweek.web.app/install) · [Специфікація](SPEC.md)
+A free app for private tutors: schedule, student payments and earnings in one place.
+It installs on a phone straight from the browser, without the App Store, and works offline.
+The app's interface is in Ukrainian.
 
-| Розклад | Учні | Фінанси |
+**[Open the app](https://tutorweek.web.app)** · [How to install](https://tutorweek.web.app/install) · [Specification](SPEC.md)
+
+| Schedule | Students | Finances |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/schedule.jpg" width="250" alt="Розклад: наступне заняття, дні народження, тиждень"> | <img src="docs/screenshots/students.jpg" width="250" alt="Список учнів із предметами та станом оплати"> | <img src="docs/screenshots/finance.jpg" width="250" alt="Фінанси: отримані гроші та заробіток за місяць"> |
+| <img src="docs/screenshots/schedule.jpg" width="250" alt="Schedule: next lesson, birthdays, week"> | <img src="docs/screenshots/students.jpg" width="250" alt="Student list with subjects and payment status"> | <img src="docs/screenshots/finance.jpg" width="250" alt="Finances: money received and earnings for the month"> |
 
-<sub>На скриншотах вигадані демодані.</sub>
+<sub>The screenshots show made-up demo data.</sub>
 
-## Можливості
+## Features
 
-- **Розклад**, що складається сам із днів занять учня; перенесення та скасування в один дотик.
-- **Оплати** поштучно й пакетами, борги та передоплати кожного учня.
-- **Фінанси**: отримані гроші та заробіток за тиждень, місяць і рік.
-- **Канікули й паузи**, дні народження, нотатки та контакти батьків.
-- **Календар**: синхронізація з Google Calendar або файл `.ics`.
-- **Резервні копії**, світла й темна теми, синхронізація через вхід Google.
+- **Schedule** built automatically from each student's lesson days; reschedule or cancel in one tap.
+- **Payments** per lesson or in packages, with every student's debts and prepayments.
+- **Finances**: money received and earnings by week, month and year.
+- **Holidays and breaks**, birthdays, notes and parents' contacts.
+- **Calendar**: sync with Google Calendar or export an `.ics` file.
+- **Backups**, light and dark themes, sync through Google sign-in.
 
-## Технології
+## Tech stack
 
 React · TypeScript · Vite · Tailwind CSS · Firebase (Auth, Firestore, Hosting) · PWA · Vitest
 
-## Запуск локально
+## Running locally
 
 ```bash
 npm install
-npm run dev:local   # локальний режим: дані лише в цьому браузері
+npm run dev:local   # local mode: data stays in this browser
 ```
 
-`npm run dev` бере налаштування з `.env.local` і працює зі **справжньою базою**. Без `.env.local` обидві команди запускають локальний режим.
+`npm run dev` reads the settings from `.env.local` and works with the **real database**. Without `.env.local`, both commands run in local mode.
 
 ```bash
-npm run lint    # без попереджень
-npm test        # тести логіки оплат і фінансів
-npm run build   # збірка в dist/
+npm run lint    # no warnings allowed
+npm test        # tests for payment and finance logic
+npm run build   # build into dist/
 ```
 
-## Як вносити зміни
+## Making changes
 
-1. Нова гілка від свіжого `main`: `git switch main && git pull && git switch -c feature/назва`.
-2. Розробка в `npm run dev:local`; для змін у `src/domain/` — тести.
+1. Create a branch from a fresh `main`: `git switch main && git pull && git switch -c feature/name`.
+2. Develop with `npm run dev:local`; add tests for changes in `src/domain/`.
 3. `npm run lint && npm test && npm run build`.
-4. Push гілки та pull request у `main`.
-5. Merge, коли **Checks** зелені.
-6. Публікація окремо: Actions → Deploy → Run workflow.
+4. Push the branch and open a pull request into `main`.
+5. Merge when **Checks** pass.
+6. Publish separately: Actions → Deploy → Run workflow.
 
-У `main` напряму не пушимо. GitHub це не блокує, тож це домовленість між нами.
+We don't push to `main` directly. GitHub doesn't block it, so this is a convention.
 
-Короткі повідомлення комітів англійською. Правила проєкту для людей і помічників — у [CLAUDE.md](CLAUDE.md). Раз на місяць Dependabot пропонує оновлення залежностей окремими pull request.
+Commit messages are short and in English. Project rules for people and AI assistants are in [CLAUDE.md](CLAUDE.md). Once a month Dependabot proposes dependency updates as separate pull requests.
 
-## Свій проєкт
+## Your own copy
 
-Щоб опублікувати власну копію застосунку:
+To publish your own copy of the app:
 
-1. Створіть проєкт у [консолі Firebase](https://console.firebase.google.com) і додайте в нього вебзастосунок.
-2. Увімкніть Authentication → Sign-in method → **Google** та створіть базу Firestore.
-3. Скопіюйте приклади налаштувань і впишіть свої значення:
+1. Create a project in the [Firebase console](https://console.firebase.google.com) and add a web app to it.
+2. Enable Authentication → Sign-in method → **Google** and create a Firestore database.
+3. Copy the example settings and fill in your values:
 
    ```bash
    cp .env.example .env.local
    cp .firebaserc.example .firebaserc
    ```
 
-4. Увійдіть у Firebase і опублікуйте застосунок разом із правилами доступу:
+4. Sign in to Firebase and publish the app together with the access rules:
 
    ```bash
    npx firebase login
    npm run build && npx firebase deploy
    ```
 
-Обидва файли з вашими значеннями в git не потрапляють. Firebase CLI встановлено в проєкт, тому команди запускаються через `npx`.
+Neither file with your values goes into git. The Firebase CLI is installed in the project, so run it through `npx`.
 
-- Для синхронізації з Google Calendar увімкніть [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) і додайте дозвіл `https://www.googleapis.com/auth/calendar.app.created` в Google Auth Platform → Data Access.
-- ID сайту за замовчуванням збігається з ID проєкту.
-- Якщо `VITE_FIREBASE_AUTH_DOMAIN` — не типовий `*.firebaseapp.com`, додайте домен в Authentication → Authorized domains, а `https://<домен>/__/auth/handler` — у дозволені redirect URI OAuth-клієнта.
-- Правила доступу — `firestore.rules`: кожен бачить лише `users/{свій uid}/…`.
+- For Google Calendar sync, enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and add the `https://www.googleapis.com/auth/calendar.app.created` scope in Google Auth Platform → Data Access.
+- The site ID is the same as the project ID by default.
+- If `VITE_FIREBASE_AUTH_DOMAIN` is not the standard `*.firebaseapp.com`, add the domain in Authentication → Authorized domains, and `https://<domain>/__/auth/handler` to the OAuth client's authorized redirect URIs.
+- The access rules are in `firestore.rules`: each user sees only `users/{their uid}/…`.
 
 ## GitHub Actions
 
-- **Checks** — лінт, тести та збірка на кожен pull request і пуш у `main`.
-- **Deploy** — публікація на Firebase Hosting. Запускається лише вручну: Actions → Deploy → Run workflow. Правила Firestore не публікує.
+- **Checks** — lint, tests and build on every pull request and push to `main`.
+- **Deploy** — publishes to Firebase Hosting. It runs only by hand: Actions → Deploy → Run workflow. It does not publish the Firestore rules.
 
-Для деплою в Settings → Secrets and variables → Actions потрібні:
+Deploying needs these in Settings → Secrets and variables → Actions:
 
-- змінні (Variables): усі значення з `.env.local` та `FIREBASE_SITE_ID`;
-- секрет `FIREBASE_SERVICE_ACCOUNT`: JSON-ключ сервісного акаунта з роллю **Firebase Hosting Admin**.
+- variables: all values from `.env.local`, plus `FIREBASE_SITE_ID`;
+- the `FIREBASE_SERVICE_ACCOUNT` secret: the JSON key of a service account with the **Firebase Hosting Admin** role.
 
-## Встановлення на iPhone
+## Installing on iPhone
 
-Safari → відкрити адресу застосунку → **Поділитися → На початковий екран**.
-Далі застосунок відкривається як звичайна програма, працює без інтернету і синхронізується, щойно з'являється зв'язок.
+In Safari, open the app's address → **Share → Add to Home Screen**.
+The app then opens like any other, works offline and syncs as soon as you're connected.
 
-## Структура
+## Structure
 
-- `src/domain/` — чиста логіка без React: генерація занять з розкладу, списання оплат (FIFO), фінанси. Покрита тестами.
-- `src/data/` — сховища: Firestore (з офлайн-кешем) або localStorage.
-- `src/screens/` — екрани: розклад дня, учні, картка учня, фінанси.
-- `firestore.rules` — кожен користувач бачить лише `users/{свій uid}/…`.
+- `src/domain/` — pure logic without React: generating lessons from the schedule, allocating payments (FIFO), finances. Covered by tests.
+- `src/data/` — storage: Firestore (with offline cache) or localStorage.
+- `src/screens/` — screens: day schedule, students, student card, finances.
+- `firestore.rules` — each user sees only `users/{their uid}/…`.
 
-## Ліцензія
+## License
 
-[MIT](LICENSE): код можна вільно використовувати, змінювати й поширювати, зокрема комерційно, якщо зберегти повідомлення про авторські права та текст ліцензії.
+[MIT](LICENSE): you may use, change and share the code, including commercially, as long as you keep the copyright notice and license text.
