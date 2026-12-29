@@ -311,9 +311,10 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 if (effect === 'drop') void store.remove('lessons', o.id)
                 else if (effect === 'cancel' && saved) void store.put('lessons', { ...saved, status: 'cancelled' })
               }}
-              onClose={() => {
+              onClose={(changed) => {
                 setBreakSheet(null)
-                close()
+                // dismissing the pause returns to the lesson; after a change the lesson card is out of date
+                if (changed) close()
               }}
             />
           )}
@@ -394,9 +395,9 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
           {editing && brk && (
             <BreakSheet
               existing={brk}
-              onClose={() => {
+              onClose={(changed) => {
                 setEditing(false)
-                close()
+                if (changed) close()
               }}
             />
           )}

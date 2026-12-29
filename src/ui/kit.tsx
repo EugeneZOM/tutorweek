@@ -14,7 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
-import { openLayer, tabTarget } from './sheetStack'
+import { hasLayers, openLayer, tabTarget } from './sheetStack'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
 
@@ -53,6 +53,8 @@ export function Sheet({
   // read while rendering: an autoFocus field inside takes the focus before any effect runs
   const [opener] = useState(() => document.activeElement as HTMLElement | null)
   const [closing, setClosing] = useState(false)
+  // over another sheet of the same colour, it takes a darker backdrop and an edge to tell them apart
+  const [stacked] = useState(hasLayers)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -109,7 +111,7 @@ export function Sheet({
       }}
     >
       <div
-        className={cx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
+        className={cx('absolute inset-0 backdrop-blur-[2px]', stacked ? 'bg-slate-950/60 dark:bg-black/65' : 'bg-slate-900/40', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
         onClick={close}
       />
       <div
@@ -117,6 +119,7 @@ export function Sheet({
         tabIndex={-1}
         className={cx(
           'relative w-full overflow-y-auto outline-none bg-white shadow-2xl dark:bg-slate-900',
+          stacked && 'dark:ring-1 dark:ring-slate-600',
           dialog
             ? cx('max-w-sm rounded-3xl p-6', closing ? 'animate-dialog-out' : 'animate-dialog-in')
             : cx(

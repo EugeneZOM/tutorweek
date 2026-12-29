@@ -13,6 +13,9 @@ export function tabTarget<T>(items: T[], active: unknown, back: boolean): T | nu
   return back ? items.at(-1)! : items[0]
 }
 
+/** Is some sheet or dialog open already? */
+export const hasLayers = () => layers.length > 0
+
 export function openLayer() {
   const id = Symbol()
   layers.push(id)
