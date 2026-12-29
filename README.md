@@ -65,6 +65,16 @@ npm run build   # збірка в dist/
 - Якщо `VITE_FIREBASE_AUTH_DOMAIN` — не типовий `*.firebaseapp.com`, додайте домен в Authentication → Authorized domains, а `https://<домен>/__/auth/handler` — у дозволені redirect URI OAuth-клієнта.
 - Правила доступу — `firestore.rules`: кожен бачить лише `users/{свій uid}/…`.
 
+## GitHub Actions
+
+- **Checks** — лінт, тести та збірка на кожен pull request і пуш у `main`.
+- **Deploy** — публікація на Firebase Hosting. Запускається лише вручну: Actions → Deploy → Run workflow. Правила Firestore не публікує.
+
+Для деплою в Settings → Secrets and variables → Actions потрібні:
+
+- змінні (Variables): усі значення з `.env.local` та `FIREBASE_SITE_ID`;
+- секрет `FIREBASE_SERVICE_ACCOUNT`: JSON-ключ сервісного акаунта з роллю **Firebase Hosting Admin**.
+
 ## Встановлення на iPhone
 
 Safari → відкрити адресу застосунку → **Поділитися → На початковий екран**.
