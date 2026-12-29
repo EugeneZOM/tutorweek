@@ -35,7 +35,7 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
   return (
     <Section title={t.calendar.title}>
       <Card className="space-y-3">
-        <p className="text-xs leading-relaxed text-slate-500">{t.calendar.vacationAlways}</p>
+        <p className="text-xs leading-relaxed text-muted">{t.calendar.vacationAlways}</p>
         <div className="space-y-1.5">
           <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.calendar.reminder}</div>
           <Segmented
@@ -79,14 +79,14 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
           </>
         )}
         <div className={access ? 'space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800' : 'space-y-2'}>
-          <p className="text-xs leading-relaxed text-slate-500">
+          <p className="text-xs leading-relaxed text-muted">
             {t.calendar.fileText}
           </p>
           <Button size="sm" className="w-full" disabled={events.length === 0} onClick={exportFile}>
             {t.calendar.saveFile}
           </Button>
         </div>
-        {error && <p className="text-sm text-rose-600">{error}</p>}
+        {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
       </Card>
     </Section>
   )

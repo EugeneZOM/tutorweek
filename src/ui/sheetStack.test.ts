@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openLayer } from './sheetStack'
+import { openLayer, tabTarget } from './sheetStack'
 
 describe('sheet stack', () => {
   it('only the latest open sheet is on top', () => {
@@ -17,5 +17,26 @@ describe('sheet stack', () => {
     lower.remove()
     expect(upper.isTop()).toBe(true)
     upper.remove()
+  })
+})
+
+describe('Tab inside a dialog', () => {
+  const items = ['a', 'b', 'c']
+
+  it('wraps at both ends', () => {
+    expect(tabTarget(items, 'c', false)).toBe('a')
+    expect(tabTarget(items, 'a', true)).toBe('c')
+  })
+
+  it('leaves the other moves to the browser', () => {
+    expect(tabTarget(items, 'b', false)).toBeUndefined()
+    expect(tabTarget(items, 'b', true)).toBeUndefined()
+    expect(tabTarget(items, 'c', true)).toBeUndefined()
+  })
+
+  it('brings the focus in from the panel or the page', () => {
+    expect(tabTarget(items, null, false)).toBe('a')
+    expect(tabTarget(items, null, true)).toBe('c')
+    expect(tabTarget([], null, false)).toBeNull()
   })
 })

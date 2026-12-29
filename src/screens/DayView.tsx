@@ -103,7 +103,7 @@ export function DayView({
   return (
     <div className="space-y-5">
       <header className="animate-fade-up px-1">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{greeting(Number(now.slice(11, 13)))} 👋</div>
+        <div className="text-sm font-medium text-muted">{greeting(Number(now.slice(11, 13)))} 👋</div>
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.day.title}</h1>
       </header>
 
@@ -112,7 +112,7 @@ export function DayView({
 
       <Card className="p-3!">
         <div className="mb-2 flex items-center justify-between px-1">
-          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, -7))} aria-label={t.day.prevWeek}>
+          <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, -7))} aria-label={t.day.prevWeek}>
             <IconChevronLeft className="h-5 w-5" />
           </button>
           <div className="flex flex-col items-center">
@@ -127,7 +127,7 @@ export function DayView({
               </button>
             )}
           </div>
-          <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, 7))} aria-label={t.day.nextWeek}>
+          <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-slate-100 dark:active:bg-slate-800" onClick={() => go(addDays(date, 7))} aria-label={t.day.nextWeek}>
             <IconChevronRight className="h-5 w-5" />
           </button>
         </div>
@@ -139,7 +139,7 @@ export function DayView({
             className="absolute inset-y-0 left-0 w-[calc(100%/7)] p-0.5 transition-transform duration-300 ease-(--ease-spring)"
             style={{ transform: `translateX(${selectedIdx * 100}%)` }}
           >
-            <div className="h-full rounded-2xl bg-linear-to-b from-indigo-500 to-violet-600 shadow-md shadow-indigo-500/30" />
+            <div className="h-full rounded-2xl bg-linear-to-b from-indigo-600 to-violet-700 shadow-md shadow-indigo-500/30" />
           </div>
           {Array.from({ length: 7 }, (_, i) => {
             const d = addDays(weekStart, i)
@@ -152,7 +152,7 @@ export function DayView({
                 className={cx('relative z-10 flex flex-col items-center rounded-2xl py-2 transition-colors', isSel ? 'text-white' : d === todayDate ? 'text-indigo-600 dark:text-indigo-400' : '')}
               >
                 {weekBirthdays.some((e) => e.date === d) && <span className="absolute -top-1 right-0.5 animate-pop text-[13px]">🎂</span>}
-                <span className={cx('text-[11px] font-semibold', isSel ? 'opacity-80' : 'text-slate-400')}>{weekdayShort(i + 1)}</span>
+                <span className={cx('text-[11px] font-semibold', !isSel && 'text-muted')}>{weekdayShort(i + 1)}</span>
                 <span className="text-[17px] font-bold">{parseDate(d).getDate()}</span>
                 <span className="mt-0.5 flex h-1.5 gap-0.5">
                   {Array.from({ length: Math.min(count, 5) }, (_, k) => (
@@ -169,12 +169,12 @@ export function DayView({
         <div className="flex items-end justify-between px-1">
           <div>
             <h2 className="text-xl font-bold tracking-tight">{rel ?? formatDayLong(date).replace(/^./, (c) => c.toUpperCase())}</h2>
-            {rel && <div className="text-sm text-slate-500 first-letter:uppercase dark:text-slate-400">{formatDayLong(date)}</div>}
+            {rel && <div className="text-sm text-muted first-letter:uppercase dark:text-slate-400">{formatDayLong(date)}</div>}
           </div>
           {active.length > 0 && (
             <div className="text-right text-sm">
               <div className="font-semibold">{lessonsWord(active.length)}</div>
-              <div className="text-slate-500 dark:text-slate-400">{t.day.total(fmtMoney(dayTotal))}</div>
+              <div className="text-muted">{t.day.total(fmtMoney(dayTotal))}</div>
             </div>
           )}
         </div>
@@ -183,11 +183,11 @@ export function DayView({
         <DayBirthdays events={weekBirthdays.filter((e) => e.date === date)} onOpenStudent={onOpenStudent} />
 
         {vacation && (
-          <div className="flex animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-br from-sky-400 to-cyan-500 p-4 text-white shadow-lg shadow-sky-500/25">
+          <div className="flex animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-br from-sky-700 to-cyan-800 p-4 text-white shadow-lg shadow-sky-500/25">
             <span className="text-3xl">{breakEmoji(vacation.reason)}</span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold">{t.day.yourBreak(vacation.reason ? reasonLabel(vacation.reason) : t.day.vacationWord)}</div>
-              <div className="text-sm text-white/85">{formatRange(vacation.from, vacation.to)} · {t.day.noScheduled}</div>
+              <div className="text-sm text-white">{formatRange(vacation.from, vacation.to)} · {t.day.noScheduled}</div>
             </div>
           </div>
         )}
@@ -209,10 +209,10 @@ export function DayView({
                     onClick={() => setSelected(o)}
                     className="flex w-full animate-fade-up items-center gap-3 rounded-3xl border-2 border-dashed border-slate-200 px-4 py-3 text-left transition active:scale-[0.98] dark:border-slate-800"
                   >
-                    <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.start)}</span>
+                    <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.start)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-slate-500">{student?.name} <TrialTag studentId={o.studentId} /></span>
-                      <span className="text-xs text-slate-400">
+                      <span className="block truncate text-sm font-semibold text-muted">{student?.name} <TrialTag studentId={o.studentId} /></span>
+                      <span className="text-xs text-muted">
                         {breakEmoji(b?.reason)} {b?.studentId ? (b.reason ? reasonLabel(b.reason) : t.common.pause) : t.day.yourVacation}
                         {b && ` ${t.day.until(formatRange(b.to, b.to))}`}
                       </span>
@@ -226,10 +226,10 @@ export function DayView({
               return (
                 <Card key={o.id} delay={i} onClick={() => setSelected(o)} className="relative overflow-hidden">
                   <span className={cx('absolute inset-y-3 left-0 w-1 rounded-r-full', STATUS_META[o.effectiveStatus].bar)} />
-                  <div className={cx('flex items-center gap-3 pl-1', off && 'opacity-55')}>
+                  <div className={cx('flex items-center gap-3 pl-1', off && 'text-muted')}>
                     <div className="w-14 shrink-0">
                       <div className={cx('text-lg leading-tight font-bold tabular-nums', off && 'line-through')}>{timePart(o.start)}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{formatDuration(o.duration)}</div>
+                      <div className="text-xs text-muted">{formatDuration(o.duration)}</div>
                     </div>
                     {student && <Avatar name={student.name} size={38} />}
                     <div className="min-w-0 flex-1">
@@ -247,7 +247,7 @@ export function DayView({
                         {unpaid > 0 && <Badge tone="red">{t.day.unpaid}</Badge>}
                         {!o.scheduleId && <Badge>{t.day.extra}</Badge>}
                       </div>
-                      {o.note && <div className="mt-1 truncate text-xs text-slate-500">{o.note}</div>}
+                      {o.note && <div className="mt-1 truncate text-xs text-muted">{o.note}</div>}
                     </div>
                     <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
                   </div>
@@ -263,9 +263,9 @@ export function DayView({
             onClick={() => setSelected(o)}
             className="flex w-full animate-fade-up items-center gap-3 rounded-3xl border-2 border-dashed border-amber-200 px-4 py-3 text-left transition active:scale-[0.98] dark:border-amber-900"
           >
-            <span className="w-14 shrink-0 text-sm font-semibold text-slate-400 tabular-nums line-through">{timePart(o.plannedStart!)}</span>
+            <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.plannedStart!)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-slate-500">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
+              <span className="block truncate text-sm font-semibold text-muted">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
               <span className="text-xs text-amber-700 dark:text-amber-400">
                 {t.day.movedTo(`${shortDay(datePart(o.start))}, ${timePart(o.start)}`)}
                 {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${t.status[o.effectiveStatus].toLowerCase()}`}
@@ -295,10 +295,10 @@ function Welcome({ onAddStudent }: { onAddStudent: () => void }) {
       <div className="ml-auto max-w-60">
         <LanguagePicker size="sm" />
       </div>
-      <div className="animate-fade-up rounded-[32px] bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 p-6 text-white shadow-xl shadow-indigo-500/30">
+      <div className="animate-fade-up rounded-[32px] bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-700 p-6 text-white shadow-xl shadow-indigo-500/30">
         <div className="text-4xl">👋</div>
         <h1 className="mt-3 text-[28px] leading-tight font-bold tracking-tight">{t.day.welcome}</h1>
-        <p className="mt-2 text-[15px] leading-relaxed text-white/90">
+        <p className="mt-2 text-[15px] leading-relaxed text-white">
           {t.day.welcomeText}
         </p>
       </div>
@@ -310,9 +310,9 @@ function Welcome({ onAddStudent }: { onAddStudent: () => void }) {
             </div>
             <div>
               <div className="font-semibold">
-                <span className="text-indigo-500">{i + 1}.</span> {s.title}
+                <span className="text-indigo-700 dark:text-indigo-300">{i + 1}.</span> {s.title}
               </div>
-              <div className="mt-0.5 text-sm leading-snug text-slate-500 dark:text-slate-400">{s.text}</div>
+              <div className="mt-0.5 text-sm leading-snug text-muted">{s.text}</div>
             </div>
           </Card>
         ))}

@@ -103,9 +103,9 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <Avatar name={student.name} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
-            <div className="text-sm text-slate-500 dark:text-slate-400">{t.student.perLesson(fmtMoney(price))}</div>
+            <div className="text-sm text-muted">{t.student.perLesson(fmtMoney(price))}</div>
             {startedOn && (
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-muted">
                 {student.endedAt
                   ? t.student.period(`${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`, `${formatDayShort(student.endedAt)} ${student.endedAt.slice(0, 4)}`)
                   : startedOn > today()
@@ -115,7 +115,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
             )}
           </div>
           <button
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-muted shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
             onClick={() => setSheet('edit')}
             aria-label={t.common.edit}
           >
@@ -162,13 +162,13 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                   <div className="font-semibold first-letter:uppercase">
                     {t.dates.everyAt(weekdayEvery(s.weekday), s.time)}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <SubjectBadge subjectId={s.subjectId} />
                     {formatDuration(s.duration)}
                     {s.from > d && ` · ${t.student.startingFrom(formatDayShort(s.from))}`}
                   </div>
                 </div>
-                <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
+                <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
                   <IconTrash className="h-4.5 w-4.5" />
                 </button>
               </div>
@@ -186,10 +186,10 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                 <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
                   <span className="text-[15px]">
                     <span className="font-medium">{formatDayMedium(datePart(o.start))}</span>
-                    <span className="text-slate-500"> · {timePart(o.start)}</span>
-                    {o.moved && <span className="text-xs text-amber-600"> · {t.student.moved}</span>}
+                    <span className="text-muted"> · {timePart(o.start)}</span>
+                    {o.moved && <span className="text-xs text-amber-700 dark:text-amber-400"> · {t.student.moved}</span>}
                   </span>
-                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-slate-400">{fmtMoney(o.price)}</span>}
+                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-muted">{fmtMoney(o.price)}</span>}
                 </button>
               )
             })}
@@ -227,12 +227,12 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                       <span className="min-w-0 text-sm font-semibold">
                         {p.kind === 'package' ? t.student.packageOf(lessonsWord(p.lessonsCount ?? 0)) : kindLabel}
                       </span>
-                      <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400')}>
+                      <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400')}>
                         {p.kind === 'refund' ? '−' : '+'}
                         {fmtMoney(p.amount)}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                    <div className="text-xs text-muted">
                       {formatDayMedium(p.date)}
                       {p.note && ` · ${p.note}`}
                     </div>
@@ -244,13 +244,13 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                             style={{ width: `${((pkg.total - pkg.left) / pkg.total) * 100}%` }}
                           />
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-muted">
                           {pkg.refunded ? t.student.packageRefunded : pkg.left === 0 ? t.student.packageUsedUp : t.student.packageUsed(pkg.total - pkg.left, pkg.total, pkg.left)}
                         </div>
                       </div>
                     )}
                   </div>
-                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
+                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
                     <IconTrash className="h-4 w-4" />
                   </button>
                 </div>
@@ -278,7 +278,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                   <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
                     <span className="text-[15px]">
                       <span className="font-medium">{formatDayMedium(datePart(o.start))}</span>
-                      <span className="text-slate-500"> · {timePart(o.start)}</span>
+                      <span className="text-muted"> · {timePart(o.start)}</span>
                     </span>
                     <span className="flex gap-1">
                       {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
@@ -289,7 +289,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
               })}
             </Card>
             {past.length > 8 && !showAllLessons && (
-              <button className="w-full py-2 text-sm font-medium text-indigo-600" onClick={() => setShowAllLessons(true)}>
+              <button className="w-full py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowAllLessons(true)}>
                 {t.common.showAll(past.length)}
               </button>
             )}
@@ -305,12 +305,12 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <Button variant="primary" className="w-full" onClick={() => setSheet('resume')}>
             <IconUndo className="h-4 w-4" /> {t.student.comesBack}
           </Button>
-          <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
+          <Button variant="secondary" className="w-full text-muted!" onClick={toggleArchive}>
             <IconArchive className="h-4 w-4" /> {student.archived ? t.student.showInList : t.student.hide}
           </Button>
         </div>
       ) : (
-        <Button variant="secondary" className="w-full text-slate-500" onClick={() => setSheet('end')}>
+        <Button variant="secondary" className="w-full text-muted!" onClick={() => setSheet('end')}>
           {t.endStudies.button}
         </Button>
       )}
@@ -335,26 +335,26 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
   let value: ReactNode
   let sub: ReactNode
   if (b.debtAmount > 0) {
-    tone = 'from-rose-500 to-pink-600 shadow-rose-500/30'
+    tone = 'from-rose-700 to-pink-700 shadow-rose-500/30'
     label = t.student.unpaidLessons(lessonsWord(b.debtCount))
     value = <AnimatedMoney value={b.debtAmount} />
     sub = t.student.unpaidText
   } else if (b.prepaidLessons > 0 || b.moneyLeft > 0) {
-    tone = 'from-emerald-500 to-teal-600 shadow-emerald-500/30'
+    tone = 'from-emerald-700 to-teal-800 shadow-emerald-500/30'
     label = t.student.prepaidTitle
     value = t.student.more(lessonsWord(b.prepaidLessons))
     sub = [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
   } else {
-    tone = 'from-indigo-500 to-violet-600 shadow-indigo-500/30'
+    tone = 'from-indigo-600 to-violet-700 shadow-indigo-500/30'
     label = t.student.balance
     value = t.student.allPaid
     sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noDebt
   }
   return (
     <div className={cx('animate-fade-up rounded-[28px] bg-linear-to-br p-5 text-white shadow-xl [animation-delay:60ms]', tone)}>
-      <div className="text-sm font-medium text-white/85">{label}</div>
+      <div className="text-sm font-medium text-white">{label}</div>
       <div className="mt-1 text-[32px] leading-tight font-bold tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-1 text-sm text-white/80">{sub}</div>}
+      {sub && <div className="mt-1 text-sm text-white">{sub}</div>}
       <button
         onClick={onPay}
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white/95 text-[15px] font-semibold text-slate-900 shadow-sm transition active:scale-[0.97]"
@@ -376,7 +376,7 @@ const PAYMENT_META: Record<PaymentKind, { icon: ReactNode; iconCls: string }> = 
   },
   refund: {
     icon: <IconUndo className="h-5 w-5" />,
-    iconCls: 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300',
+    iconCls: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
   },
 }
 
@@ -433,6 +433,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 <button
                   key={k}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => changeKind(k)}
                   className={cx(
                     'flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-2 transition-all duration-200 active:scale-[0.98]',
@@ -442,7 +443,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', m.iconCls)}>{m.icon}</div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-semibold">{t.student.kinds[k].label}</div>
-                    <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">{t.student.kinds[k].desc}</div>
+                    <div className="text-xs leading-snug text-muted">{t.student.kinds[k].desc}</div>
                   </div>
                   <div className={cx('flex h-5 w-5 items-center justify-center rounded-full border-2 transition', on ? 'border-indigo-500 bg-indigo-500' : 'border-slate-300 dark:border-slate-600')}>
                     {on && <div className="h-2 w-2 animate-pop rounded-full bg-white" />}
@@ -465,6 +466,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <button
                     key={n}
                     type="button"
+                    aria-pressed={count === n}
                     onClick={() => changeCount(n)}
                     className={cx(
                       'min-h-10 min-w-12 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
@@ -486,6 +488,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <button
                     key={p.paymentId}
                     type="button"
+                    aria-pressed={packageId === p.paymentId}
                     onClick={() => {
                       setPackageId(p.paymentId)
                       setAmount(refundSuggestion(p.paymentId))
@@ -493,7 +496,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === p.paymentId ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
                     <div className="font-semibold">{t.student.packageRest(formatDayShort(p.date))}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-muted">
                       {t.student.packageRestText(lessonsWord(p.left), p.total)}
                     </div>
                   </button>
@@ -501,6 +504,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 {(b?.moneyLeft ?? 0) > 0 && (
                   <button
                     type="button"
+                    aria-pressed={packageId === ''}
                     onClick={() => {
                       setPackageId('')
                       setAmount(refundSuggestion(''))
@@ -508,7 +512,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === '' ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
                     <div className="font-semibold">{t.student.prepayment}</div>
-                    <div className="text-xs text-slate-500">{t.student.onBalance(fmtMoney(b?.moneyLeft ?? 0))}</div>
+                    <div className="text-xs text-muted">{t.student.onBalance(fmtMoney(b?.moneyLeft ?? 0))}</div>
                   </button>
                 )}
               </div>
@@ -604,7 +608,7 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
           <Field label={t.student.short}>
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.shortPlaceholder} />
           </Field>
-          <p className="-mt-2 text-xs text-slate-500">{t.student.parentsHint}</p>
+          <p className="-mt-2 text-xs text-muted">{t.student.parentsHint}</p>
           <Field label={t.students.price}>
             <MoneyInput value={price} onValue={setPrice} />
           </Field>

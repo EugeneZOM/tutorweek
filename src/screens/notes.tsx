@@ -57,7 +57,7 @@ function Composer({ studentId, placeholder }: { studentId?: string; placeholder:
         }}
         rows={2}
         placeholder={placeholder}
-        className="block w-full resize-none rounded-2xl bg-slate-50 px-3.5 py-3 text-base outline-none placeholder:text-slate-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-800"
+        className="block w-full resize-none rounded-2xl bg-slate-50 px-3.5 py-3 text-base outline-none focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-800"
       />
       {text.trim() && (
         <div className="flex animate-fade-in justify-end">
@@ -80,14 +80,14 @@ function FeedRow({ item, showStudent, onOpenNote, onOpenLesson }: { item: FeedIt
       className="flex w-full gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800"
     >
       {showStudent ? (
-        student ? <Avatar name={student.name} size={32} /> : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-800"><IconNote className="h-4 w-4" /></div>
+        student ? <Avatar name={student.name} size={32} /> : <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted dark:bg-slate-800"><IconNote className="h-4 w-4" /></div>
       ) : (
         <div className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', item.kind === 'lesson' ? 'bg-indigo-50 text-indigo-500 dark:bg-indigo-950' : 'bg-amber-50 text-amber-500 dark:bg-amber-950')}>
           {item.kind === 'lesson' ? <IconCalendar className="h-4 w-4" /> : <IconNote className="h-4 w-4" />}
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <div className="text-xs text-slate-500">
+        <div className="text-xs text-muted">
           {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? t.notes.general} · </span>}
           {item.kind === 'lesson' ? t.notes.ofLesson(formatDayShort(datePart(item.at)), timePart(item.at)) : whenText(item.at)}
         </div>
@@ -114,7 +114,7 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
         </Card>
       )}
       {feed.length > 5 && !all && (
-        <button className="w-full py-1 text-sm font-medium text-indigo-600" onClick={() => setAll(true)}>
+        <button className="w-full py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setAll(true)}>
           {t.common.showAll(feed.length)}
         </button>
       )}
@@ -147,13 +147,13 @@ export function NotesView({ onBack }: { onBack: () => void }) {
           <IconChevronLeft className="h-5 w-5" /> {t.notes.back}
         </button>
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.notes.title}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">{t.notes.subtitle}</p>
+        <p className="text-sm text-muted">{t.notes.subtitle}</p>
       </div>
 
       <Composer studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? t.notes.aboutStudent : t.notes.generalPlaceholder} />
 
       <div className="relative">
-        <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t.notes.search} className="pl-11" />
       </div>
 
@@ -165,6 +165,7 @@ export function NotesView({ onBack }: { onBack: () => void }) {
         ].map((c) => (
           <button
             key={c.key}
+            aria-pressed={filter === c.value}
             onClick={() => setFilter(c.value)}
             className={cx(
               'min-h-9 shrink-0 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition active:scale-95',

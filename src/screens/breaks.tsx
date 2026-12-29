@@ -65,8 +65,8 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
               <button key={b.id} onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
                 <span className="text-2xl">{breakEmoji(b.reason)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={cx('block font-semibold', st === 'past' && 'text-slate-400')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
-                  <span className="text-xs text-slate-500">{formatRange(b.from, b.to)}</span>
+                  <span className={cx('block font-semibold', st === 'past' && 'text-muted')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
+                  <span className="text-xs text-muted">{formatRange(b.from, b.to)}</span>
                 </span>
                 {st === 'now' && <Badge tone="indigo">{t.breaks.now}</Badge>}
                 {st === 'future' && <Badge>{t.breaks.planned}</Badge>}
@@ -79,7 +79,7 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
         <Empty>{t.breaks.none}</Empty>
       )}
       {past.length > 0 && !showPast && (
-        <button className="w-full py-1 text-sm font-medium text-indigo-600" onClick={() => setShowPast(true)}>
+        <button className="w-full py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowPast(true)}>
           {t.breaks.showPast(past.length)}
         </button>
       )}
@@ -148,6 +148,7 @@ export function BreakSheet({
                 <button
                   key={r}
                   type="button"
+                  aria-pressed={reason === r}
                   onClick={() => setReason(r)}
                   className={cx(
                     'flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
@@ -173,7 +174,7 @@ export function BreakSheet({
               {forStudent ? t.breaks.returnHint : t.breaks.plansHint}
             </Hint>
           ) : (
-            <p className="text-sm text-rose-600">{t.breaks.invalid}</p>
+            <p className="text-sm text-rose-700 dark:text-rose-400">{t.breaks.invalid}</p>
           )}
 
           <Button

@@ -109,13 +109,14 @@ function Shell({ account }: { account?: Account }) {
           {TABS.map((item) => (
             <button
               key={item.id}
+              aria-current={tab === item.id ? 'page' : undefined}
               onClick={() => {
                 setTab(item.id)
                 if (item.id === 'students') setOpenStudent(null)
               }}
               className={cx(
                 'relative z-10 flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold tracking-tight transition-colors duration-300',
-                tab === item.id ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-400',
+                tab === item.id ? 'text-indigo-600 dark:text-indigo-300' : 'text-muted',
               )}
             >
               <span className={cx('transition-transform duration-300 ease-(--ease-spring)', tab === item.id && '-translate-y-0.5 scale-110')}>{item.icon}</span>

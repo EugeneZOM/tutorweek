@@ -88,7 +88,7 @@ export function StudentsView({
     <div className="space-y-5">
       <header className="flex animate-fade-up items-end justify-between px-1">
         <div>
-          <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          <div className="text-sm font-medium text-muted">
             {showArchived ? t.students.former : list.length ? t.students.count(list.length) : t.students.nobody}
           </div>
           <h1 className="text-[28px] leading-tight font-bold tracking-tight">{showArchived ? t.students.archive : t.students.title}</h1>
@@ -127,7 +127,7 @@ export function StudentsView({
                 <Avatar name={s.name} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{s.name} <TrialTag studentId={s.id} /></div>
-                  <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{scheduleSummary(data.schedules, s.id)}</div>
+                  <div className="mt-0.5 truncate text-xs text-muted">{scheduleSummary(data.schedules, s.id)}</div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {studentSubjects(data.schedules, s.id).map((id) => (
                       <SubjectBadge key={id} subjectId={id} />
@@ -145,7 +145,7 @@ export function StudentsView({
       )}
 
       {archivedCount > 0 && (
-        <button className="w-full py-2 text-sm font-medium text-slate-500" onClick={() => setShowArchived(!showArchived)}>
+        <button className="w-full py-2 text-sm font-medium text-muted" onClick={() => setShowArchived(!showArchived)}>
           {showArchived ? t.students.backToActive : t.students.archiveCount(archivedCount)}
         </button>
       )}
@@ -241,7 +241,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
           <div className="space-y-2.5">
             <div>
               <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.students.whichDays}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t.students.whichDaysHint}</div>
+              <div className="text-xs text-muted">{t.students.whichDaysHint}</div>
             </div>
             <SlotsEditor slots={slots} onChange={setSlots} />
           </div>

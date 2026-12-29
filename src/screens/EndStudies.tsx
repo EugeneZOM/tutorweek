@@ -83,6 +83,7 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
 
           <button
             type="button"
+            aria-pressed={archive}
             onClick={() => setArchive(!archive)}
             className="flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] dark:bg-slate-800/60"
           >
@@ -91,7 +92,7 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
             </span>
             <span>
               <span className="block text-sm font-semibold">{t.endStudies.archive}</span>
-              <span className="block text-xs text-slate-500">{t.endStudies.archiveText}</span>
+              <span className="block text-xs text-muted">{t.endStudies.archiveText}</span>
             </span>
           </button>
 
@@ -137,6 +138,7 @@ export function ResumeSheet({ student: saved, onClose }: { student: Student; onC
           {slots.length > 0 ? (
             <button
               type="button"
+              aria-pressed={restore}
               onClick={() => setRestore(!restore)}
               className="flex w-full items-start gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] dark:bg-slate-800/60"
             >
@@ -145,13 +147,13 @@ export function ResumeSheet({ student: saved, onClose }: { student: Student; onC
               </span>
               <span>
                 <span className="block text-sm font-semibold">{t.endStudies.restore}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted">
                   {slots.map((s) => t.dates.everyAt(weekdayEvery(s.weekday), s.time)).join(', ')}
                 </span>
               </span>
             </button>
           ) : (
-            <p className="text-sm text-slate-500">{t.endStudies.addDaysLater}</p>
+            <p className="text-sm text-muted">{t.endStudies.addDaysLater}</p>
           )}
           <Button
             variant="primary"

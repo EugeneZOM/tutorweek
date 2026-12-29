@@ -65,6 +65,7 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
             <button
               key={s.id}
               type="button"
+              aria-pressed={on}
               onClick={() => onChange(on ? undefined : s.id)}
               className={cx(
                 'flex min-h-10 animate-pop items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-all active:scale-95',
@@ -80,7 +81,7 @@ export function SubjectPicker({ value, onChange }: { value?: string; onChange: (
           <button
             type="button"
             onClick={() => setAdding(true)}
-            className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-slate-200 px-3.5 text-sm font-semibold text-slate-500 transition active:scale-95 dark:border-slate-700"
+            className="flex min-h-10 items-center gap-1.5 rounded-full border-2 border-dashed border-slate-200 px-3.5 text-sm font-semibold text-muted transition active:scale-95 dark:border-slate-700"
           >
             <IconPlus className="h-4 w-4" /> {subjects.length ? t.subjects.newShort : t.subjects.addSubject}
           </button>

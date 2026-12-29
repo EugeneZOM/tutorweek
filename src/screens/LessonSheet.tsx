@@ -32,10 +32,10 @@ function useOverlapWarning(id: string, date: string, time: string, duration: num
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 const STATUS_TILES: { status: LessonStatus; icon: ReactNode; on: string }[] = [
-  { status: 'done', icon: <IconCheck className="h-5 w-5" />, on: 'bg-emerald-500 text-white shadow-emerald-500/30' },
-  { status: 'planned', icon: <IconClock className="h-5 w-5" />, on: 'bg-indigo-500 text-white shadow-indigo-500/30' },
+  { status: 'done', icon: <IconCheck className="h-5 w-5" />, on: 'bg-emerald-700 text-white shadow-emerald-500/30' },
+  { status: 'planned', icon: <IconClock className="h-5 w-5" />, on: 'bg-indigo-600 text-white shadow-indigo-500/30' },
   { status: 'cancelled', icon: <IconBan className="h-5 w-5" />, on: 'bg-slate-600 text-white shadow-slate-500/30' },
-  { status: 'missed', icon: <IconUserX className="h-5 w-5" />, on: 'bg-amber-500 text-white shadow-amber-500/30' },
+  { status: 'missed', icon: <IconUserX className="h-5 w-5" />, on: 'bg-amber-700 text-white shadow-amber-500/30' },
 ]
 
 export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence; onClose: () => void }) {
@@ -113,7 +113,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
           <div className="space-y-2">
             <div className="text-[15px] text-slate-600 dark:text-slate-300">
               {cap(formatDayLong(datePart(o.start)))}, {timePart(o.start)}–{timePart(o.end)}
-              {o.moved && o.plannedStart && <span className="text-slate-400"> · {t.lesson.wasPlanned(timePart(o.plannedStart))}</span>}
+              {o.moved && o.plannedStart && <span className="text-muted"> · {t.lesson.wasPlanned(timePart(o.plannedStart))}</span>}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <SubjectBadge subjectId={o.subjectId} />
@@ -138,6 +138,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 return (
                   <button
                     key={tile.status}
+                    aria-pressed={on}
                     onClick={() => {
                       if (on) return
                       void store.put('lessons', build({ status: tile.status, start: o.start, duration: o.duration, chargeMissed: undefined }))
@@ -149,12 +150,12 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                       on ? cx('shadow-lg', tile.on) : 'bg-slate-100 dark:bg-slate-800',
                     )}
                   >
-                    <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', on ? 'bg-white/20' : 'bg-white text-slate-500 dark:bg-slate-700 dark:text-slate-300')}>
+                    <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', on ? 'bg-white/20' : 'bg-white text-muted dark:bg-slate-700 dark:text-slate-300')}>
                       {tile.icon}
                     </span>
                     <span className="min-w-0">
                       <span className="block text-sm leading-tight font-semibold">{t.status[tile.status]}</span>
-                      <span className={cx('block text-xs leading-tight', on ? 'text-white/80' : 'text-slate-500 dark:text-slate-400')}>{t.lesson.hints[tile.status]}</span>
+                      <span className={cx('block text-xs leading-tight', on ? 'text-white' : 'text-muted')}>{t.lesson.hints[tile.status]}</span>
                     </span>
                   </button>
                 )
@@ -163,6 +164,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             {o.effectiveStatus === 'missed' ? (
               <button
                 type="button"
+                aria-pressed={o.status === 'missed' && !!o.charged}
                 onClick={() => {
                   const next = !(o.status === 'missed' && o.charged)
                   void store.put('lessons', build({ status: 'missed', start: o.start, duration: o.duration, chargeMissed: next || undefined }))
@@ -174,14 +176,14 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 <span className="text-xl">💰</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold">{t.lesson.chargeMiss}</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">{t.lesson.chargeMissText}</span>
+                  <span className="block text-xs text-muted">{t.lesson.chargeMissText}</span>
                 </span>
                 <span className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300', (o.status === 'missed' && o.charged) ? 'bg-amber-500' : 'bg-slate-300 dark:bg-slate-600')}>
                   <span className={cx('absolute top-0.5 left-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform duration-300 ease-(--ease-spring)', (o.status === 'missed' && o.charged) && 'translate-x-5')} />
                 </span>
               </button>
             ) : (
-              <p className="px-1 text-xs text-slate-500 dark:text-slate-400">{t.lesson.freeHint}</p>
+              <p className="px-1 text-xs text-muted">{t.lesson.freeHint}</p>
             )}
           </section>
 
@@ -341,12 +343,12 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
     >
       {(close) => (
         <div className="space-y-5">
-          <div className="rounded-3xl bg-linear-to-br from-sky-400 to-cyan-500 p-5 text-white shadow-lg shadow-sky-500/25">
+          <div className="rounded-3xl bg-linear-to-br from-sky-700 to-cyan-800 p-5 text-white shadow-lg shadow-sky-500/25">
             <div className="text-3xl">{breakEmoji(brk?.reason)}</div>
             <div className="mt-2 text-lg font-bold">{own
               ? brk?.reason ? reasonLabel(brk.reason) : t.common.pause
               : t.day.yourBreak(brk?.reason ? reasonLabel(brk.reason) : t.day.vacationWord)}</div>
-            {brk && <div className="text-sm text-white/85">{formatRange(brk.from, brk.to)}</div>}
+            {brk && <div className="text-sm text-white">{formatRange(brk.from, brk.to)}</div>}
           </div>
           <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
             <Rich text={t.lesson.pausedText(formatDayShort(d), timePart(o.start))} />
@@ -427,6 +429,7 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
                 <button
                   key={s.id}
                   type="button"
+                  aria-pressed={studentId === s.id}
                   onClick={() => {
                     setStudentId(s.id)
                     setSubjectId(defaultSubject(s.id))

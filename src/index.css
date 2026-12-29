@@ -3,6 +3,11 @@
 /* dark: follows the .dark class on <html>, set from the theme setting (system / light / dark) */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* secondary text: WCAG AA on the light page, cards and tinted chips, and on the dark ones */
+@theme inline {
+  --color-muted: var(--muted);
+}
+
 @theme {
   --ease-spring: cubic-bezier(0.22, 1.2, 0.36, 1);
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -69,6 +74,7 @@
 
 :root {
   color-scheme: light;
+  --muted: #55657d;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -87,10 +93,16 @@ body {
 
 :root.dark {
   color-scheme: dark;
+  --muted: var(--color-slate-400);
 }
 
 .dark body {
   background-image: radial-gradient(120% 50% at 50% 0%, rgb(49 46 129 / 0.35), transparent 70%);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
 }
 
 button {

@@ -37,7 +37,7 @@ export function NewStudentChoice({ onClose, onProceed }: { onClose: () => void; 
           >
             {t.demo.realStudent}
           </Button>
-          <p className="px-1 text-xs text-slate-500">
+          <p className="px-1 text-xs text-muted">
             {trial ? t.demo.trialHint : t.demo.mixedHint}
           </p>
         </div>

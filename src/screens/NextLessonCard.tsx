@@ -61,7 +61,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
   const progress = current ? Math.min(100, Math.max(0, (minutesBetween(o.start, now) / o.duration) * 100)) : 0
 
   return (
-    <div className="animate-fade-up overflow-hidden rounded-[28px] bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 text-white shadow-xl shadow-indigo-500/25">
+    <div className="animate-fade-up overflow-hidden rounded-[28px] bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-700 text-white shadow-xl shadow-indigo-500/25">
       <button onClick={() => onOpen(o)} className="flex w-full items-center gap-3 p-4 text-left transition active:scale-[0.99]">
         <div className="relative">
           {student && <Avatar name={student.name} size={48} />}
@@ -73,14 +73,14 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold tracking-wide text-white/80 uppercase">{current ? t.next.current : t.next.upcoming}</div>
+          <div className="text-xs font-semibold tracking-wide text-white uppercase">{current ? t.next.current : t.next.upcoming}</div>
           <div className="truncate text-lg leading-tight font-bold">{student?.name} <TrialTag studentId={student?.id} /></div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-sm text-white/90">
+          <div className="mt-0.5 flex items-center gap-1.5 text-sm text-white">
             <IconClock className="h-4 w-4 shrink-0" />
             <span className="truncate">{when}</span>
           </div>
         </div>
-        <IconChevronRight className="h-5 w-5 shrink-0 text-white/70" />
+        <IconChevronRight className="h-5 w-5 shrink-0 text-white" />
       </button>
       {current ? (
         <div className="px-4 pb-4">
@@ -91,9 +91,9 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
       ) : (
         (subject || d !== todayDate) && (
           <div className="flex items-center justify-between gap-2 px-4 pb-3.5">
-            {subject && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{subject.name}</span>}
+            {subject && <span className="rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-semibold">{subject.name}</span>}
             {d !== todayDate && (
-              <button onClick={() => onGoTo(d)} className="ml-auto rounded-full bg-white/20 px-3 py-1 text-xs font-semibold transition active:scale-95">
+              <button onClick={() => onGoTo(d)} className="ml-auto rounded-full bg-black/20 px-3 py-1 text-xs font-semibold transition active:scale-95">
                 {t.next.show(parseDate(d).getDate())}
               </button>
             )}

@@ -57,7 +57,7 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       <header className="animate-fade-up px-1">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{t.settings.subtitle}</div>
+        <div className="text-sm font-medium text-muted">{t.settings.subtitle}</div>
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.settings.title}</h1>
       </header>
 
@@ -84,7 +84,7 @@ export function SettingsView({
                   <SubjectDot subject={s} className="h-3.5 w-3.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{s.name}</span>
-                    <span className="text-xs text-slate-500">{n ? t.settings.studentsInSchedule(n) : t.settings.unused}</span>
+                    <span className="text-xs text-muted">{n ? t.settings.studentsInSchedule(n) : t.settings.unused}</span>
                   </span>
                   <IconChevronRight className="h-4 w-4 text-slate-300" />
                 </button>
@@ -145,7 +145,7 @@ export function SettingsView({
               </Button>
             </>
           ) : (
-            <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="text-sm leading-relaxed text-muted">
               {t.settings.demoBlocked}
             </p>
           )}
@@ -167,7 +167,7 @@ export function SettingsView({
             { value: 'dark', label: t.settings.themes.dark },
           ]}
         />
-        <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="px-1 text-xs text-muted">
           {theme === 'system' ? t.settings.themeAuto : t.settings.themeSaved}
         </p>
       </Section>
@@ -177,13 +177,13 @@ export function SettingsView({
           <img src="/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
           <div className="min-w-0 flex-1">
             <div className="font-semibold">{isStandalone() ? t.settings.installed : t.settings.installIt}</div>
-            <div className="text-xs text-slate-500">iPhone, Android, Mac, Windows</div>
+            <div className="text-xs text-muted">iPhone, Android, Mac, Windows</div>
           </div>
           <Button size="sm" onClick={onInstall}>
             {t.settings.instructions}
           </Button>
         </Card>
-        <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+        <p className="px-1 text-xs text-muted">
           {t.settings.share} <a className="font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
         </p>
       </Section>
@@ -212,7 +212,7 @@ export function SettingsView({
       </Section>
 
       <div className="space-y-2 pb-2 text-center">
-        <p className="text-xs text-slate-400">{t.settings.version('0.3', buildLabel())}</p>
+        <p className="text-xs text-muted">{t.settings.version('0.3', buildLabel())}</p>
         <button
           className="text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
           disabled={checking}
@@ -262,7 +262,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
     <Sheet title={subject ? t.common.subject : t.settings.newSubject} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label={t.settings.subjectName} hint={duplicate ? <span className="text-rose-600">{t.settings.duplicate}</span> : undefined}>
+          <Field label={t.settings.subjectName} hint={duplicate ? <span className="text-rose-700 dark:text-rose-400">{t.settings.duplicate}</span> : undefined}>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.settings.subjectPlaceholder} />
           </Field>
           {!subject && suggestions.length > 0 && (
@@ -280,6 +280,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
                 <button
                   key={c}
                   type="button"
+                  aria-pressed={color === c}
                   onClick={() => setColor(c)}
                   aria-label={c}
                   className={cx(
