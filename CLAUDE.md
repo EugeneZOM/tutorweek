@@ -22,7 +22,7 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 - A component file exports only components; hooks and helpers live in their own files.
 - Stored data must keep loading: don't rename or drop fields, storage keys or the backup format without a migration.
 - Firebase is loaded lazily: import `src/data/firebase.ts` only from `CloudApp`; read the config from `src/data/config.ts`.
-- No project IDs, site names or keys in the repository: they belong in `.env.local` and `.firebaserc`.
+- No project IDs, site names or keys in the repository: they belong in `.env.local` and `.firebaserc`. The one exception is the public app address in the READMEs.
 
 ## Git and publishing
 

@@ -1,124 +1,137 @@
-![TutorWeek — schedule and payments for private tutors](public/og-image.jpg)
+<div align="center">
+
+<img src="public/favicon.svg" width="84" alt="TutorWeek logo">
 
 # TutorWeek
 
-**English** · [Українська](README.uk.md)
+**The weekly planner for private tutors that knows who has paid.**
 
-A free app for private tutors: schedule, student payments and earnings in one place.
-It installs on a phone straight from the browser, without the App Store, and works offline.
-The app's interface is in Ukrainian.
+Lesson schedule, student payments and earnings in one app.<br>
+Installs on a phone straight from the browser and works offline. The interface is in Ukrainian.
 
-**[Open the app](https://tutorweek.web.app)** · [How to install](https://tutorweek.web.app/install) · [Specification](SPEC.md)
+[**Open the app →**](https://tutorweek.web.app) &nbsp;·&nbsp; [Install](#install-on-your-phone) &nbsp;·&nbsp; [Self-host](docs/self-hosting.md) &nbsp;·&nbsp; [Develop](#development) &nbsp;·&nbsp; [Українською](README.uk.md)
 
-| Schedule | Students | Finances |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/schedule.jpg" width="250" alt="Schedule: next lesson, birthdays, week"> | <img src="docs/screenshots/students.jpg" width="250" alt="Student list with subjects and payment status"> | <img src="docs/screenshots/finance.jpg" width="250" alt="Finances: money received and earnings for the month"> |
+[![Checks](https://github.com/EugeneZOM/tutorweek/actions/workflows/ci.yml/badge.svg)](https://github.com/EugeneZOM/tutorweek/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![PWA](https://img.shields.io/badge/PWA-installable-5a0fc8)
+![React](https://img.shields.io/badge/React-19-087ea4)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178c6)
+![Firebase](https://img.shields.io/badge/Firebase-dd2c00)
 
-<sub>The screenshots show made-up demo data.</sub>
+<img src="docs/media/hero.webp" alt="TutorWeek on a phone: the day schedule, a student with unpaid lessons, the student list and monthly finances, in light and dark themes" width="100%">
+
+<sub>All names and amounts in the screenshots are made-up demo data.</sub>
+
+</div>
+
+## Why TutorWeek
+
+- **The schedule fills itself.** Set each student's lesson days once, and every week is ready. One-off changes don't break the rest.
+- **No more counting in your head.** Every payment covers the oldest unpaid lessons first, so you always see who owes you and who has paid ahead.
+- **You know what you earn.** Money received and lessons given are counted separately, by week, month and year.
+- **Free, with no ads or analytics.** The code is open under the MIT license, so you can also run your own copy.
+
+## See it in action
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### Record a payment
+
+The amount owed is already filled in. Save it, and the lessons are marked as paid.
+
+<img src="docs/media/payment.webp" alt="Recording a payment that clears a student's debt" width="260">
+
+</td>
+<td width="33%" valign="top">
+
+### Move a lesson
+
+Tap a lesson, shift the time, done. The regular schedule stays as it was.
+
+<img src="docs/media/reschedule.webp" alt="Moving a lesson 30 minutes later" width="260">
+
+</td>
+<td width="33%" valign="top">
+
+### Check your earnings
+
+Switch between week, month and year to see what came in and what is still planned.
+
+<img src="docs/media/finances.webp" alt="Switching finances between week, month and year" width="260">
+
+</td>
+</tr>
+</table>
 
 ## Features
 
-- **Schedule** built automatically from each student's lesson days; reschedule or cancel in one tap.
-- **Payments** per lesson or in packages, with every student's debts and prepayments.
-- **Finances**: money received and earnings by week, month and year.
-- **Holidays and breaks**, birthdays, notes and parents' contacts.
-- **Calendar**: sync with Google Calendar or export an `.ics` file.
-- **Backups**, light and dark themes, sync through Google sign-in.
+| Area | What you get |
+|---|---|
+| 📅 **Schedule** | Weekly lessons, one-off lessons, rescheduling, cancellations and no-shows |
+| 💳 **Payments** | Per lesson or in packages, debts and prepayments for each student |
+| 📈 **Finances** | Money received and earnings by week, month and year |
+| 🏖️ **Breaks** | Your vacation and each student's holidays or time away |
+| 👨‍👩‍👧 **Students** | Subjects, notes, parents' contacts and birthday reminders |
+| 🔄 **Calendar** | Google Calendar sync or an `.ics` file |
+| 💾 **Your files** | Full backup and restore, tables for Excel or Google Sheets |
+| 🌗 **Comfort** | Light and dark themes, offline work, sync between devices |
 
-## Tech stack
+## Install on your phone
 
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white)
-![PWA](https://img.shields.io/badge/PWA-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)
-![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
+Open **[tutorweek.web.app](https://tutorweek.web.app)** and sign in with your Google account. To look around first, load the example data on the start screen; you can remove it in one tap.
 
-Firebase services used: Auth, Firestore and Hosting.
+| iPhone (Safari) | Android (Chrome) | Android (Samsung Internet) |
+|---|---|---|
+| **Share** → **Add to Home Screen** | **⋮** → **Install app** | **≡** → **Add page to** → **Home screen** |
 
-## Running locally
+Step-by-step guide: [tutorweek.web.app/install](https://tutorweek.web.app/install).
+
+## Your data
+
+- **Where it is.** In the hosted app, records are stored in Google Cloud Firestore, with a copy on your device for offline work.
+- **Who can read it.** The [access rules](firestore.rules) let each user read and write only their own records. The owner of the Firebase project can still see stored data in the Firebase console. If that matters to you, [run your own copy](docs/self-hosting.md).
+- **Google Calendar** is optional. The app asks for access only to the calendar it creates.
+- **Take it with you.** Save a full backup or export tables from the settings at any time.
+
+## Self-hosting
+
+You need a free Firebase project with Google sign-in and Firestore. Follow the [self-hosting guide](docs/self-hosting.md) to set it up and deploy.
+
+## Development
+
+You need Node.js 22.12 or newer (CI uses 24).
 
 ```bash
 npm install
-npm run dev:local   # local mode: data stays in this browser
+npm run dev:local
 ```
 
-`npm run dev` reads the settings from `.env.local` and works with the **real database**. Without `.env.local`, both commands run in local mode.
+This starts the app in local mode: no Firebase and no sign-in, data stays in your browser.
 
-```bash
-npm run lint    # no warnings allowed
-npm test        # tests for payment and finance logic
-npm run build   # build into dist/
-```
+| Command | What it does |
+|---|---|
+| `npm run dev:local` | Dev server in local mode |
+| `npm run dev` | Dev server with the Firebase from `.env.local`, which is **real data** |
+| `npm run lint` | Lint, no warnings allowed |
+| `npm test` | Tests |
+| `npm run build` | Type check and build into `dist/` |
 
-## Making changes
+Built with React, TypeScript, Vite, Tailwind CSS and Firebase (Auth, Firestore, Hosting).
 
-1. Create a branch from a fresh `main`: `git switch main && git pull && git switch -c feature/name`.
-2. Develop with `npm run dev:local`; add tests for changes in `src/domain/`.
-3. `npm run lint && npm test && npm run build`.
-4. Push the branch and open a pull request into `main`.
-5. Merge when **Checks** pass.
-6. Publish separately: Actions → Deploy → Run workflow.
+| Path | Contents |
+|---|---|
+| `src/domain/` | Pure logic without React: lessons, payment allocation (FIFO), finances |
+| `src/data/` | Storage (Firestore or localStorage) and backups |
+| `src/screens/`, `src/ui/` | Screens and shared components |
+| [`SPEC.md`](SPEC.md) | Data model and billing rules (in Ukrainian) |
 
-We don't push to `main` directly. GitHub doesn't block it, so this is a convention.
+To propose a change, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Commit messages are short and in English. Project rules for people and AI assistants are in [CLAUDE.md](CLAUDE.md). Once a month Dependabot proposes dependency updates as separate pull requests.
+## Feedback
 
-## Your own copy
-
-To publish your own copy of the app:
-
-1. Create a project in the [Firebase console](https://console.firebase.google.com) and add a web app to it.
-2. Enable Authentication → Sign-in method → **Google** and create a Firestore database.
-3. Copy the example settings and fill in your values:
-
-   ```bash
-   cp .env.example .env.local
-   cp .firebaserc.example .firebaserc
-   ```
-
-4. Sign in to Firebase and publish the app together with the access rules:
-
-   ```bash
-   npx firebase login
-   npm run build && npx firebase deploy
-   ```
-
-Neither file with your values goes into git. The Firebase CLI is installed in the project, so run it through `npx`.
-
-- For Google Calendar sync, enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and add the `https://www.googleapis.com/auth/calendar.app.created` scope in Google Auth Platform → Data Access.
-- The site ID is the same as the project ID by default.
-- If `VITE_FIREBASE_AUTH_DOMAIN` is not the standard `*.firebaseapp.com`, add the domain in Authentication → Authorized domains, and `https://<domain>/__/auth/handler` to the OAuth client's authorized redirect URIs.
-- The access rules are in `firestore.rules`: each user sees only `users/{their uid}/…`.
-
-## GitHub Actions
-
-- **Checks** — lint, tests and build on every pull request and push to `main`.
-- **Deploy** — publishes to Firebase Hosting. It runs only by hand: Actions → Deploy → Run workflow. It does not publish the Firestore rules.
-
-Deploying needs these in Settings → Secrets and variables → Actions:
-
-- variables: all values from `.env.local`, plus `FIREBASE_SITE_ID`;
-- the `FIREBASE_SERVICE_ACCOUNT` secret: the JSON key of a service account with the **Firebase Hosting Admin** role.
-
-## Installing on iPhone
-
-In Safari, open the app's address → **Share → Add to Home Screen**.
-The app then opens like any other, works offline and syncs as soon as you're connected.
-
-## Installing on Android
-
-In Chrome, open the app's address → **⋮** menu → **Install app** (or **Add to Home screen** → **Install**).
-In Samsung Internet: **≡** menu → **Add page to** → **Home screen**.
-The app then appears on the home screen and among your apps.
-
-## Structure
-
-- `src/domain/` — pure logic without React: generating lessons from the schedule, allocating payments (FIFO), finances. Covered by tests.
-- `src/data/` — storage: Firestore (with offline cache) or localStorage.
-- `src/screens/` — screens: day schedule, students, student card, finances.
-- `firestore.rules` — each user sees only `users/{their uid}/…`.
+Found a bug or missing something? [Open an issue](https://github.com/EugeneZOM/tutorweek/issues), in Ukrainian or English. For security problems, see [SECURITY.md](SECURITY.md).
 
 ## License
 
