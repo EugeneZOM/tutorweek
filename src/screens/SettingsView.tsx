@@ -6,7 +6,8 @@ import type { CalendarAccess } from '../data/googleCalendar'
 import { newId } from '../data/store'
 import { today } from '../domain/dates'
 import type { Break, Subject, SubjectColor } from '../domain/types'
-import { getLang, setLang, LANGUAGES, t } from '../i18n'
+import { t } from '../i18n'
+import { LanguagePicker } from '../ui/LanguagePicker'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons'
@@ -59,6 +60,10 @@ export function SettingsView({
         <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{t.settings.subtitle}</div>
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.settings.title}</h1>
       </header>
+
+      <Section title={`🌐 ${t.settings.language}`}>
+        <LanguagePicker />
+      </Section>
 
       <Section
         title={t.settings.subjects}
@@ -148,10 +153,6 @@ export function SettingsView({
       </Section>
 
       <CalendarSection calendar={calendar} />
-
-      <Section title={t.settings.language}>
-        <Segmented value={getLang()} onChange={setLang} options={LANGUAGES} />
-      </Section>
 
       <Section title={t.settings.appearance}>
         <Segmented

@@ -23,6 +23,7 @@ import { reasonLabel, t } from '../i18n'
 import { cx, fmtMoney, greeting, lessonsWord, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconPlus, IconSparkles, IconUsers, IconWallet } from '../ui/icons'
 import { addDemoData, isEmpty } from '../data/demo'
+import { LanguagePicker } from '../ui/LanguagePicker'
 import { Avatar, Badge, Button, Card, Empty } from '../ui/kit'
 import { StatusBadge } from './common'
 import { LessonSheet, NewLessonSheet } from './LessonSheet'
@@ -291,6 +292,9 @@ function Welcome({ onAddStudent }: { onAddStudent: () => void }) {
   const steps = t.day.steps.map((step, i) => ({ ...step, Icon: icons[i] }))
   return (
     <div className="space-y-5 pt-4">
+      <div className="ml-auto max-w-60">
+        <LanguagePicker size="sm" />
+      </div>
       <div className="animate-fade-up rounded-[32px] bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 p-6 text-white shadow-xl shadow-indigo-500/30">
         <div className="text-4xl">👋</div>
         <h1 className="mt-3 text-[28px] leading-tight font-bold tracking-tight">{t.day.welcome}</h1>
