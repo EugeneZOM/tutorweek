@@ -1,5 +1,5 @@
 import { REMINDER_MINUTES, calendarWindow, type CalendarEvent } from '../domain/calendar'
-import { parseDate, today } from '../domain/dates'
+import { addDays, parseDate, today } from '../domain/dates'
 import type { DateStr } from '../domain/types'
 
 /** The narrowest scope: only calendars this app creates, never the user's own events. */
@@ -12,6 +12,8 @@ export interface CalendarSettings {
   syncedKey?: string
   /** the day of the last sync */
   syncedOn?: DateStr
+  /** add the students' breaks to the calendar */
+  studentBreaks?: boolean
 }
 
 /** What the signed-in account provides (see CloudApp). */
@@ -57,9 +59,11 @@ function body(e: CalendarEvent) {
     id: googleEventId(e.id),
     status: 'confirmed',
     summary: e.title,
-    start: { dateTime: `${e.start}:00`, timeZone },
-    end: { dateTime: `${e.end}:00`, timeZone },
-    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: REMINDER_MINUTES }] },
+    // all-day: Google's end date is exclusive, and there is nothing to remind about
+    start: e.allDay ? { date: e.start } : { dateTime: `${e.start}:00`, timeZone },
+    end: e.allDay ? { date: addDays(e.end, 1) } : { dateTime: `${e.end}:00`, timeZone },
+    transparency: e.free ? 'transparent' : 'opaque',
+    reminders: { useDefault: false, overrides: e.allDay ? [] : [{ method: 'popup', minutes: REMINDER_MINUTES }] },
     extendedProperties: { private: { key: eventsKey([e]) } },
   }
 }

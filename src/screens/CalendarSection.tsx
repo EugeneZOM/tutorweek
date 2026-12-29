@@ -13,7 +13,10 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
   const [settings, setSettings] = useState<CalendarSettings | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const events = useMemo(() => calendarEvents(data, now), [data, now])
+  // without an account (local mode) the choice lasts while the screen is open
+  const [localBreaks, setLocalBreaks] = useState(false)
+  const studentBreaks = access ? !!settings?.studentBreaks : localBreaks
+  const events = useMemo(() => calendarEvents(data, now, { studentBreaks }), [data, now, studentBreaks])
   const enabled = !!settings?.enabled
   const changed = enabled && settings.syncedKey !== eventsKey(events)
 
@@ -26,9 +29,9 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
     try {
       const token = await access.getToken()
       const since = settings?.syncedOn
-      const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, since), since)
+      const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { since, studentBreaks }), since)
       // the key covers the usual window only: that is what `changed` compares with
-      access.save({ enabled: true, calendarId, syncedKey: eventsKey(events), syncedOn: today() })
+      access.save({ ...settings, enabled: true, calendarId, syncedKey: eventsKey(events), syncedOn: today() })
       toast('Календар оновлено ✓')
     } catch (e) {
       const code = (e as { code?: string }).code
@@ -63,6 +66,17 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
   return (
     <Section title="Календар">
       <Card className="space-y-3">
+        <p className="text-xs leading-relaxed text-slate-500">Ваша відпустка потрапляє в календар завжди, подією на весь день.</p>
+        <label className="flex items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-indigo-600"
+            checked={studentBreaks}
+            disabled={busy || (!!access && !settings)}
+            onChange={(e) => (access ? access.save({ ...settings!, studentBreaks: e.target.checked }) : setLocalBreaks(e.target.checked))}
+          />
+          Показувати також канікули й паузи учнів
+        </label>
         {demoCount(data) > 0 && <Warning>Тестові заняття в календар не потрапляють — ні в Google, ні у файл.</Warning>}
         {access && (
           <>

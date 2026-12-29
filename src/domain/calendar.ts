@@ -2,13 +2,18 @@ import { addDays, datePart, parseDate } from './dates'
 import { getOccurrences } from './occurrences'
 import type { AppData, DateStr, DateTimeStr } from './types'
 
-/** Lessons that go to an external calendar. */
+/** A lesson or a break as it goes to an external calendar. */
 export interface CalendarEvent {
-  /** the lesson's occurrence id */
+  /** the lesson's occurrence id, or `break-…` */
   id: string
   title: string
-  start: DateTimeStr
-  end: DateTimeStr
+  /** a date-time for a lesson, a date for an all-day event */
+  start: DateTimeStr | DateStr
+  /** all-day events: the last day, inclusive */
+  end: DateTimeStr | DateStr
+  allDay?: boolean
+  /** doesn't make the day busy (a student's break) */
+  free?: boolean
 }
 
 export const PAST_DAYS = 7
@@ -23,12 +28,22 @@ export function calendarWindow(today: DateStr, since: DateStr = today) {
   return { from: addDays(since < today ? since : today, -PAST_DAYS), to: addDays(today, FUTURE_DAYS) }
 }
 
-/** Real lessons around today: no cancelled ones, none during holidays, no demo students. */
-export function calendarEvents(data: AppData, now: DateTimeStr, since?: DateStr): CalendarEvent[] {
+export interface CalendarOptions {
+  /** the day of the last sync, see `calendarWindow` */
+  since?: DateStr
+  /** add the students' holidays and pauses too */
+  studentBreaks?: boolean
+}
+
+/**
+ * Real lessons around today (no cancelled ones, none during breaks, no demo students),
+ * plus the tutor's vacations and, if asked, the students' breaks.
+ */
+export function calendarEvents(data: AppData, now: DateTimeStr, { since, studentBreaks }: CalendarOptions = {}): CalendarEvent[] {
   const { from, to } = calendarWindow(datePart(now), since)
   const students = new Map(data.students.filter((s) => !s.demo).map((s) => [s.id, s]))
   const subjects = new Map(data.subjects.map((s) => [s.id, s.name]))
-  return getOccurrences(data, from, to, now)
+  const lessons: CalendarEvent[] = getOccurrences(data, from, to, now)
     .filter((o) => students.has(o.studentId) && o.effectiveStatus !== 'cancelled' && o.effectiveStatus !== 'paused')
     .map((o) => ({
       id: o.id,
@@ -36,6 +51,19 @@ export function calendarEvents(data: AppData, now: DateTimeStr, since?: DateStr)
       start: o.start,
       end: o.end,
     }))
+  const breaks = data.breaks
+    .filter((b) => !b.demo && b.from <= to && b.to >= from)
+    .filter((b) => !b.studentId || (studentBreaks && students.has(b.studentId)))
+    .map((b): CalendarEvent => {
+      const reason = b.reason?.toLowerCase()
+      const title = b.studentId
+        ? `${students.get(b.studentId)!.name}: ${reason ?? 'пауза'}`
+        : !reason || reason === 'відпустка'
+          ? '🏖️ Моя відпустка'
+          : `🏖️ Не працюю: ${reason}`
+      return { id: `break-${b.id}`, title, start: b.from, end: b.to, allDay: true, free: !!b.studentId }
+    })
+  return [...lessons, ...breaks]
 }
 
 // ---------- .ics file (Apple Calendar, Outlook and others) ----------
@@ -64,21 +92,18 @@ function fold(line: string) {
 
 export function toIcs(events: CalendarEvent[], stamp: Date = new Date()): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TutorWeek//UK', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:TutorWeek']
+  const day = (d: DateStr) => d.replaceAll('-', '')
   for (const e of events) {
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${e.id}@tutorweek`,
-      `DTSTAMP:${utc(stamp)}`,
-      `DTSTART:${utc(e.start)}`,
-      `DTEND:${utc(e.end)}`,
-      `SUMMARY:${escape(e.title)}`,
-      'BEGIN:VALARM',
-      'ACTION:DISPLAY',
-      `DESCRIPTION:${escape(e.title)}`,
-      `TRIGGER:-PT${REMINDER_MINUTES}M`,
-      'END:VALARM',
-      'END:VEVENT',
-    )
+    lines.push('BEGIN:VEVENT', `UID:${e.id}@tutorweek`, `DTSTAMP:${utc(stamp)}`, `SUMMARY:${escape(e.title)}`)
+    if (e.allDay) {
+      // the end date of an all-day event is exclusive
+      lines.push(`DTSTART;VALUE=DATE:${day(e.start)}`, `DTEND;VALUE=DATE:${day(addDays(e.end, 1))}`)
+      if (e.free) lines.push('TRANSP:TRANSPARENT')
+    } else {
+      lines.push(`DTSTART:${utc(e.start)}`, `DTEND:${utc(e.end)}`)
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(e.title)}`, `TRIGGER:-PT${REMINDER_MINUTES}M`, 'END:VALARM')
+    }
+    lines.push('END:VEVENT')
   }
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'

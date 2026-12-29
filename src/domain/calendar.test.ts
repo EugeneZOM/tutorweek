@@ -23,18 +23,29 @@ describe('calendar', () => {
 
   it('takes real lessons only: no cancelled, holidays or demo students', () => {
     expect(events[0]).toEqual({ id: 's_2026-01-05', title: 'Аня · Математика', start: '2026-01-05T16:00', end: '2026-01-05T17:00' })
-    const days = events.map((e) => e.start.slice(0, 10))
+    const days = events.filter((e) => !e.allDay).map((e) => e.start.slice(0, 10))
     expect(days).not.toContain('2026-01-12')
     expect(days).not.toContain('2026-01-19')
     expect(days).toContain('2026-01-26')
-    expect(events.every((e) => e.title.startsWith('Аня'))).toBe(true)
+    expect(events.filter((e) => !e.allDay).every((e) => e.title.startsWith('Аня'))).toBe(true)
   })
 
   it('reaches back to the last sync, so late changes are corrected', () => {
     const late = calendarEvents(data, '2026-03-02T09:00')
     expect(late[0].start.slice(0, 10)).toBe('2026-02-23')
-    const since = calendarEvents(data, '2026-03-02T09:00', '2026-02-02')
+    const since = calendarEvents(data, '2026-03-02T09:00', { since: '2026-02-02' })
     expect(since[0].start.slice(0, 10)).toBe('2026-01-26')
+  })
+
+  it('adds vacations as all-day events, students’ breaks only when asked', () => {
+    const withPause = { ...data, breaks: [...data.breaks, { id: 'p', studentId: 'a', from: '2026-02-02', to: '2026-02-03', reason: 'Канікули' }] }
+    const allDay = (studentBreaks: boolean) => calendarEvents(withPause, '2026-01-05T09:00', { studentBreaks }).filter((e) => e.allDay)
+    expect(allDay(false).map((e) => e.title)).toEqual(['🏖️ Моя відпустка'])
+    expect(allDay(true).map((e) => e.title)).toEqual(['🏖️ Моя відпустка', 'Аня: канікули'])
+    const ics = toIcs(allDay(true))
+    expect(ics).toContain('DTSTART;VALUE=DATE:20260202')
+    expect(ics).toContain('DTEND;VALUE=DATE:20260204')
+    expect(ics).not.toContain('VALARM')
   })
 
   it('writes an .ics file with reminders and short lines', () => {
