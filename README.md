@@ -65,6 +65,14 @@ Switch between week, month and year to see what came in and what is still planne
 </tr>
 </table>
 
+## Screenshots
+
+| Lesson details | Lesson packages | Parents and contacts | Notes |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/media/screen-lesson.webp" width="200" alt="Lesson sheet with status and rescheduling"> | <img src="docs/media/screen-package.webp" width="200" alt="Recording a package of eight lessons"> | <img src="docs/media/screen-contacts.webp" width="200" alt="Student card with parents' contacts and call buttons"> | <img src="docs/media/screen-notes.webp" width="200" alt="All notes in one list with search"> |
+| **Day plan** | **Who owes you** | **Settings** | **New student** |
+| <img src="docs/media/screen-day-dark.webp" width="200" alt="Lessons of one day in the dark theme"> | <img src="docs/media/screen-owed-dark.webp" width="200" alt="Unpaid amounts and earnings by subject in the dark theme"> | <img src="docs/media/screen-settings-dark.webp" width="200" alt="Subjects and vacation in the dark theme"> | <img src="docs/media/screen-new-student-dark.webp" width="200" alt="New student form in the dark theme"> |
+
 ## Features
 
 | Area | What you get |

@@ -65,6 +65,14 @@
 </tr>
 </table>
 
+## Скриншоти
+
+| Заняття | Пакети занять | Батьки та контакти | Нотатки |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/media/screen-lesson.webp" width="200" alt="Картка заняття зі статусом і перенесенням"> | <img src="docs/media/screen-package.webp" width="200" alt="Запис пакета з восьми занять"> | <img src="docs/media/screen-contacts.webp" width="200" alt="Картка учня з контактами батьків і кнопками дзвінка"> | <img src="docs/media/screen-notes.webp" width="200" alt="Усі нотатки в одному списку з пошуком"> |
+| **План на день** | **Хто винен** | **Налаштування** | **Новий учень** |
+| <img src="docs/media/screen-day-dark.webp" width="200" alt="Заняття одного дня в темній темі"> | <img src="docs/media/screen-owed-dark.webp" width="200" alt="Неоплачені суми та заробіток за предметами в темній темі"> | <img src="docs/media/screen-settings-dark.webp" width="200" alt="Предмети й відпустка в темній темі"> | <img src="docs/media/screen-new-student-dark.webp" width="200" alt="Форма нового учня в темній темі"> |
+
 ## Можливості
 
 | Розділ | Що вміє |
