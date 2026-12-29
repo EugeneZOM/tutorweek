@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError, eventsKey, needsSync, syncCalendar, type CalendarAccess, type CalendarSettings } from '../data/googleCalendar'
 import { useData } from '../data/useData'
-import { calendarEvents } from '../domain/calendar'
+import { DEFAULT_REMINDER, calendarEvents, type CalendarOptions } from '../domain/calendar'
 import { today } from '../domain/dates'
 import { toast } from '../ui/format'
 
@@ -14,10 +14,12 @@ export function useCalendarSync(access?: CalendarAccess) {
   const [settings, setSettings] = useState<CalendarSettings | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // without an account (local mode) the choice lasts while the app is open
-  const [localBreaks, setLocalBreaks] = useState(false)
-  const studentBreaks = access ? !!settings?.studentBreaks : localBreaks
-  const events = useMemo(() => calendarEvents(data, now, { studentBreaks }), [data, now, studentBreaks])
+  // without an account (local mode) the choices last while the app is open
+  const [local, setLocal] = useState<CalendarOptions>({})
+  const chosen: CalendarOptions = access ? (settings ?? {}) : local
+  const { studentBreaks = false, hideNames = false, reminder = DEFAULT_REMINDER } = chosen
+  const options = useMemo(() => ({ studentBreaks, hideNames, reminder }), [studentBreaks, hideNames, reminder])
+  const events = useMemo(() => calendarEvents(data, now, options), [data, now, options])
   const enabled = !!settings?.enabled
   const changed = enabled && needsSync(data, now, settings)
   const running = useRef(false)
@@ -36,7 +38,7 @@ export function useCalendarSync(access?: CalendarAccess) {
       try {
         const token = await access.getToken()
         const since = settings?.syncedOn
-        const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { since, studentBreaks }), since)
+        const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { ...options, since }), since)
         access.save({ ...settings, enabled: true, calendarId, syncedKey: key, syncedOn: today() })
         failed.current = null
         if (!auto) toast('Календар оновлено ✓')
@@ -52,7 +54,7 @@ export function useCalendarSync(access?: CalendarAccess) {
         setBusy(false)
       }
     },
-    [access, data, events, now, settings, studentBreaks],
+    [access, data, events, now, settings, options],
   )
 
   const key = eventsKey(events)
@@ -87,8 +89,8 @@ export function useCalendarSync(access?: CalendarAccess) {
     changed,
     /** changes that only a tap can send */
     needsTap: changed && !!access && !access.hasToken(),
-    studentBreaks,
-    setStudentBreaks: (value: boolean) => (access ? access.save({ ...settings!, studentBreaks: value }) : setLocalBreaks(value)),
+    options,
+    setOptions: (patch: CalendarOptions) => (access ? access.save({ ...settings!, ...patch }) : setLocal({ ...local, ...patch })),
     sync,
   }
 }

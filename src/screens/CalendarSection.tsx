@@ -1,13 +1,14 @@
 import { confirmAction } from '../ui/format'
 import { saveFile } from '../data/backup'
-import { REMINDER_MINUTES, toIcs } from '../domain/calendar'
-import { Button, Card, Section, Warning } from '../ui/kit'
+import { REMINDER_CHOICES, toIcs } from '../domain/calendar'
+import { Button, Card, Section, Segmented, Warning } from '../ui/kit'
 import { demoCount } from '../data/demo'
 import { useData } from '../data/useData'
 import type { CalendarSync } from './useCalendarSync'
 
 export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
-  const { access, settings, events, busy, error, setError, enabled, changed, studentBreaks, setStudentBreaks, sync } = calendar
+  const { access, settings, events, busy, error, setError, enabled, changed, options, setOptions, sync } = calendar
+  const locked = busy || (!!access && !settings)
 
   const { data } = useData()
 
@@ -35,21 +36,36 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
     <Section title="Календар">
       <Card className="space-y-3">
         <p className="text-xs leading-relaxed text-slate-500">Ваша відпустка потрапляє в календар завжди, подією на весь день.</p>
-        <label className="flex items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="h-5 w-5 accent-indigo-600"
-            checked={studentBreaks}
-            disabled={busy || (!!access && !settings)}
-            onChange={(e) => setStudentBreaks(e.target.checked)}
+        <div className="space-y-1.5">
+          <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">Нагадування перед заняттям</div>
+          <Segmented
+            value={String(options.reminder)}
+            onChange={(v) => !locked && setOptions({ reminder: Number(v) })}
+            options={REMINDER_CHOICES.map((m) => ({ value: String(m), label: m ? `${m} хв` : 'Без' }))}
           />
-          Показувати також канікули й паузи учнів
-        </label>
+        </div>
+        {(
+          [
+            ['studentBreaks', 'Показувати також канікули й паузи учнів'],
+            ['hideNames', 'Не писати імена учнів у календарі'],
+          ] as const
+        ).map(([key, label]) => (
+          <label key={key} className="flex items-center gap-3 text-sm">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-indigo-600"
+              checked={options[key]}
+              disabled={locked}
+              onChange={(e) => setOptions({ [key]: e.target.checked })}
+            />
+            {label}
+          </label>
+        ))}
         {demoCount(data) > 0 && <Warning>Тестові заняття в календар не потрапляють — ні в Google, ні у файл.</Warning>}
         {access && (
           <>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              Заняття потраплять в окремий календар <b>TutorWeek</b> у вашому Google Calendar з нагадуванням за {REMINDER_MINUTES} хв. Інших ваших подій
+              Заняття потраплять в окремий календар <b>TutorWeek</b> у вашому Google Calendar з кольором предмета. Інших ваших подій
               застосунок не бачить. Близько години після синхронізації зміни відправляються самі.
             </p>
             {changed && !busy && <Warning>Є зміни, яких ще немає в календарі.</Warning>}

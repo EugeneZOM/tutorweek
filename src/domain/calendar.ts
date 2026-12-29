@@ -1,7 +1,7 @@
 import { breakEmoji } from './breakEmoji'
 import { addDays, datePart, parseDate } from './dates'
 import { getOccurrences } from './occurrences'
-import type { AppData, DateStr, DateTimeStr } from './types'
+import type { AppData, DateStr, DateTimeStr, SubjectColor } from './types'
 
 /** A lesson or a break as it goes to an external calendar. */
 export interface CalendarEvent {
@@ -15,11 +15,16 @@ export interface CalendarEvent {
   allDay?: boolean
   /** doesn't make the day busy (a student's break) */
   free?: boolean
+  /** minutes before the start; 0 or missing = no reminder */
+  reminder?: number
+  /** the subject's color */
+  color?: SubjectColor
 }
 
 export const PAST_DAYS = 7
 export const FUTURE_DAYS = 56
-export const REMINDER_MINUTES = 30
+export const REMINDER_CHOICES = [0, 15, 30, 60]
+export const DEFAULT_REMINDER = 30
 
 /**
  * `since`: the day of the last sync. Lessons changed after it must be corrected even if
@@ -34,31 +39,45 @@ export interface CalendarOptions {
   since?: DateStr
   /** add the students' holidays and pauses too */
   studentBreaks?: boolean
+  /** minutes before a lesson, 0 = none */
+  reminder?: number
+  /** leave the students' names out, e.g. to share the calendar */
+  hideNames?: boolean
 }
 
 /**
  * Real lessons around today (no cancelled ones, none during breaks, no demo students),
  * plus the tutor's vacations and, if asked, the students' breaks.
  */
-export function calendarEvents(data: AppData, now: DateTimeStr, { since, studentBreaks }: CalendarOptions = {}): CalendarEvent[] {
+export function calendarEvents(
+  data: AppData,
+  now: DateTimeStr,
+  { since, studentBreaks, reminder = DEFAULT_REMINDER, hideNames }: CalendarOptions = {},
+): CalendarEvent[] {
   const { from, to } = calendarWindow(datePart(now), since)
   const students = new Map(data.students.filter((s) => !s.demo).map((s) => [s.id, s]))
-  const subjects = new Map(data.subjects.map((s) => [s.id, s.name]))
+  const subjects = new Map(data.subjects.map((s) => [s.id, s]))
   const lessons: CalendarEvent[] = getOccurrences(data, from, to, now)
     .filter((o) => students.has(o.studentId) && o.effectiveStatus !== 'cancelled' && o.effectiveStatus !== 'paused')
-    .map((o) => ({
-      id: o.id,
-      title: [students.get(o.studentId)!.name, o.subjectId && subjects.get(o.subjectId)].filter(Boolean).join(' · '),
-      start: o.start,
-      end: o.end,
-    }))
+    .map((o) => {
+      const subject = o.subjectId ? subjects.get(o.subjectId) : undefined
+      const name = hideNames ? undefined : students.get(o.studentId)!.name
+      return {
+        id: o.id,
+        title: [name, subject?.name].filter(Boolean).join(' · ') || 'Заняття',
+        start: o.start,
+        end: o.end,
+        reminder,
+        color: subject?.color,
+      }
+    })
   const breaks = data.breaks
     .filter((b) => !b.demo && b.from <= to && b.to >= from)
     .filter((b) => !b.studentId || (studentBreaks && students.has(b.studentId)))
     .map((b): CalendarEvent => {
       const reason = b.reason?.toLowerCase()
       const title = b.studentId
-        ? `${students.get(b.studentId)!.name}: ${reason ?? 'пауза'}`
+        ? `${hideNames ? 'Учень' : students.get(b.studentId)!.name}: ${reason ?? 'пауза'}`
         : !reason || reason === 'відпустка'
           ? '🏖️ Моя відпустка'
           : reason === 'вихідні'
@@ -104,7 +123,7 @@ export function toIcs(events: CalendarEvent[], stamp: Date = new Date()): string
       if (e.free) lines.push('TRANSP:TRANSPARENT')
     } else {
       lines.push(`DTSTART:${utc(e.start)}`, `DTEND:${utc(e.end)}`)
-      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(e.title)}`, `TRIGGER:-PT${REMINDER_MINUTES}M`, 'END:VALARM')
+      if (e.reminder) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(e.title)}`, `TRIGGER:-PT${e.reminder}M`, 'END:VALARM')
     }
     lines.push('END:VEVENT')
   }

@@ -22,7 +22,14 @@ describe('calendar', () => {
   const events = calendarEvents(data, '2026-01-05T09:00')
 
   it('takes real lessons only: no cancelled, holidays or demo students', () => {
-    expect(events[0]).toEqual({ id: 's_2026-01-05', title: 'Аня · Математика', start: '2026-01-05T16:00', end: '2026-01-05T17:00' })
+    expect(events[0]).toEqual({
+      id: 's_2026-01-05',
+      title: 'Аня · Математика',
+      start: '2026-01-05T16:00',
+      end: '2026-01-05T17:00',
+      reminder: 30,
+      color: 'indigo',
+    })
     const days = events.filter((e) => !e.allDay).map((e) => e.start.slice(0, 10))
     expect(days).not.toContain('2026-01-12')
     expect(days).not.toContain('2026-01-19')
@@ -53,6 +60,12 @@ describe('calendar', () => {
       calendarEvents({ ...data, breaks: [{ ...data.breaks[0], reason }] }, '2026-01-05T09:00').find((e) => e.allDay)?.title
     expect(title('Вихідні')).toBe('🌿 Мої вихідні')
     expect(title('Хвороба')).toBe('🤒 Не працюю: хвороба')
+  })
+
+  it('can leave names out and drop the reminder', () => {
+    const [first] = calendarEvents(data, '2026-01-05T09:00', { hideNames: true, reminder: 0 })
+    expect(first.title).toBe('Математика')
+    expect(toIcs([first])).not.toContain('VALARM')
   })
 
   it('writes an .ics file with reminders and short lines', () => {

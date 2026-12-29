@@ -1,6 +1,6 @@
-import { REMINDER_MINUTES, calendarEvents, calendarWindow, type CalendarEvent } from '../domain/calendar'
+import { calendarEvents, calendarWindow, type CalendarEvent } from '../domain/calendar'
 import { addDays, parseDate, today } from '../domain/dates'
-import type { AppData, DateStr, DateTimeStr } from '../domain/types'
+import type { AppData, DateStr, DateTimeStr, SubjectColor } from '../domain/types'
 
 /** The narrowest scope: only calendars this app creates, never the user's own events. */
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
@@ -14,6 +14,8 @@ export interface CalendarSettings {
   syncedOn?: DateStr
   /** add the students' breaks to the calendar */
   studentBreaks?: boolean
+  reminder?: number
+  hideNames?: boolean
 }
 
 /** What the signed-in account provides (see CloudApp). */
@@ -27,7 +29,19 @@ export interface CalendarAccess {
   save: (s: CalendarSettings) => void
 }
 
-export const eventsKey = (events: CalendarEvent[]) => JSON.stringify(events.map((e) => [e.id, e.title, e.start, e.end]))
+export const eventsKey = (events: CalendarEvent[]) => JSON.stringify(events.map((e) => [e.id, e.title, e.start, e.end, e.reminder, e.color]))
+
+/** The closest of Google's eleven event colors to each subject color. */
+const GOOGLE_COLORS: Record<SubjectColor, string> = {
+  indigo: '9',
+  sky: '7',
+  emerald: '10',
+  amber: '5',
+  rose: '11',
+  fuchsia: '3',
+  teal: '2',
+  orange: '6',
+}
 
 /** After this many days the far end of the calendar is noticeably short. */
 const STALE_DAYS = 7
@@ -39,7 +53,7 @@ const STALE_DAYS = 7
 export function needsSync(data: AppData, now: DateTimeStr, s: CalendarSettings) {
   if (!s.enabled) return false
   if (!s.syncedOn || addDays(s.syncedOn, STALE_DAYS) <= now.slice(0, 10)) return true
-  const then = calendarEvents(data, `${s.syncedOn}T${now.slice(11)}`, { studentBreaks: s.studentBreaks })
+  const then = calendarEvents(data, `${s.syncedOn}T${now.slice(11)}`, s)
   return eventsKey(then) !== s.syncedKey
 }
 
@@ -80,7 +94,8 @@ function body(e: CalendarEvent) {
     start: e.allDay ? { date: e.start } : { dateTime: `${e.start}:00`, timeZone },
     end: e.allDay ? { date: addDays(e.end, 1) } : { dateTime: `${e.end}:00`, timeZone },
     transparency: e.free ? 'transparent' : 'opaque',
-    reminders: { useDefault: false, overrides: e.allDay ? [] : [{ method: 'popup', minutes: REMINDER_MINUTES }] },
+    reminders: { useDefault: false, overrides: e.reminder ? [{ method: 'popup', minutes: e.reminder }] : [] },
+    ...(e.color ? { colorId: GOOGLE_COLORS[e.color] } : {}),
     extendedProperties: { private: { key: eventsKey([e]) } },
   }
 }
