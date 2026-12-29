@@ -1,6 +1,7 @@
 import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
+import { lessonsUnderBreak } from '../domain/studies'
 import { newId } from '../data/store'
 import { addDays, datePart, formatRange, today } from '../domain/dates'
 import { getOccurrences } from '../domain/occurrences'
@@ -115,14 +116,20 @@ export function BreakSheet({
   const todayDate = datePart(now)
   const valid = from && to && from <= to
 
+  const saved = useMemo(
+    () => (valid ? lessonsUnderBreak(data, { studentId: forStudent, from, to }, existing) : { drop: [], cancel: [] }),
+    [data, from, to, forStudent, existing, valid],
+  )
+
   // how many scheduled lessons this break removes
-  const affected = useMemo(() => {
+  const scheduled = useMemo(() => {
     if (!valid) return 0
     const preview = { id: existing?.id ?? '__preview', studentId: forStudent, from, to }
     const others = data.breaks.filter((b) => b.id !== preview.id)
     const occ = getOccurrences({ ...data, breaks: [...others, preview] }, from, to, now)
     return occ.filter((o) => o.breakId === preview.id && (!forStudent || o.studentId === forStudent)).length
   }, [data, from, to, forStudent, existing, now, valid])
+  const affected = scheduled + saved.drop.length + saved.cancel.length
 
   const save = (patch: Partial<Break> = {}) => {
     const b: Break = { ...(existing ?? { id: newId() }), studentId: forStudent, from, to, reason: reason.trim() || undefined, ...patch }
@@ -176,6 +183,8 @@ export function BreakSheet({
             disabled={!valid}
             onClick={() => {
               save()
+              for (const id of saved.drop) void store.remove('lessons', id)
+              for (const l of saved.cancel) void store.put('lessons', l)
               onSaved?.(from, to)
               toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
               close()

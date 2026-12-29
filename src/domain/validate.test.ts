@@ -3,7 +3,7 @@ import { backupJson, parseBackup } from '../data/backup'
 import { buildDemoData } from '../data/demo'
 import { emptyData } from '../data/store'
 import { getOccurrences } from './occurrences'
-import { breakEffect, defaultSlotStart, hasLessonOn, lessonToKeep, planResume, lessonsToDrop, planSlotRemoval, stillScheduled } from './studies'
+import { breakEffect, defaultSlotStart, hasLessonOn, lessonToKeep, planResume, lessonsUnderBreak, lessonsToDrop, planSlotRemoval, stillScheduled } from './studies'
 import type { Lesson, Schedule } from './types'
 import { findBroken, isValidRecord, planRepair } from './validate'
 
@@ -183,7 +183,6 @@ describe('studies, breaks and repairs', () => {
     data.schedules = [{ ...slot, to: '2026-01-19' }]
     const plan = planResume(data, data.students[0], '2026-01-12', true)
     const after = { ...data, students: [plan.student], schedules: [...plan.close, ...plan.create.map((s) => ({ ...s, id: 'n' }))] }
-    if (plan.close.length === 0) after.schedules.unshift(data.schedules[0])
     const days = getOccurrences(after, '2026-01-05', '2026-01-26', '2026-02-01T00:00').map((o) => o.start.slice(0, 10))
     expect(days).toEqual(['2026-01-05', '2026-01-12', '2026-01-19', '2026-01-26'])
   })
@@ -213,5 +212,27 @@ describe('studies, breaks and repairs', () => {
     expect(plan.repair).toEqual([{ id: 'x', name: 'Bad', prices: [], archived: false }])
     expect(isValidRecord('students', plan.repair[0])).toBe(true)
     expect(plan.remove.map((r) => r.id)).toEqual(['n'])
+  })
+})
+
+describe('pauses over saved lessons, and an early return', () => {
+  const student = { id: 's', name: 'A', archived: false, prices: [{ from: '2000-01-01', amount: 100 }] }
+  const slot = { id: 'c', studentId: 's', weekday: 1, time: '10:00', duration: 60, from: '2026-01-05' }
+  const lesson = { id: 'c_2026-01-12', studentId: 's', scheduleId: 'c', plannedStart: '2026-01-12T10:00', start: '2026-01-13T10:00', duration: 60, status: 'planned' as const }
+  const data = { ...emptyData(), students: [student], schedules: [slot], lessons: [lesson] }
+
+  it('cancels a moved lesson inside the pause', () => {
+    const pause = { studentId: 's', from: '2026-01-13', to: '2026-01-18' }
+    expect(lessonsUnderBreak(data, pause).cancel.map((l) => l.status)).toEqual(['cancelled'])
+    expect(lessonsUnderBreak(data, { ...pause, studentId: 'other' }).cancel).toEqual([])
+    // already inside the pause before it was edited: kept on purpose
+    expect(lessonsUnderBreak(data, pause, { ...pause, id: 'b' }).cancel).toEqual([])
+  })
+
+  it('continues the old slots when the student is back before the end', () => {
+    const ended = { ...student, endedAt: '2026-01-19' }
+    const plan = planResume({ ...data, students: [ended], schedules: [{ ...slot, to: '2026-01-19' }] }, ended, '2026-01-12', true)
+    expect(plan.create).toEqual([])
+    expect(plan.close).toEqual([slot])
   })
 })

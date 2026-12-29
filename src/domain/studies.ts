@@ -1,6 +1,6 @@
 import { addDays, datePart } from './dates'
 import { getOccurrences, scheduleLessonId, type Occurrence } from './occurrences'
-import type { AppData, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
+import type { AppData, Break, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
 export function previousSlots(data: AppData, student: Student): Schedule[] {
@@ -21,7 +21,7 @@ export function previousSlots(data: AppData, student: Student): Schedule[] {
 }
 
 export interface ResumePlan {
-  /** existing schedules to close (so nothing appears between the end and the return) */
+  /** existing schedules to write: closed so nothing appears in the gap, or reopened when there is none */
   close: Schedule[]
   /** new schedules starting on the return date */
   create: Omit<Schedule, 'id'>[]
@@ -37,10 +37,14 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
   const close = data.schedules
     .filter((s) => s.studentId === student.id && (!s.to || s.to > endDay) && s.from <= endDay)
     .map((s) => ({ ...s, to: endDay }))
-  // the old slots run up to `endDay`: returning before that must not produce the same lessons twice
-  const from = resumeOn > endDay ? resumeOn : addDays(endDay, 1)
+  // back before (or right after) the end: there is no gap, so the old slots simply go on. New ones
+  // would either bill the same days twice or start later than the chosen date.
+  if (restoreSlots && student.endedAt && resumeOn <= addDays(student.endedAt, 1)) {
+    const reopen = previousSlots(data, student).map(({ to: _to, ...slot }) => slot)
+    return { close: reopen, create: [], student: { ...student, endedAt: undefined, archived: false } }
+  }
   const create = restoreSlots
-    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from }))
+    ? previousSlots(data, student).map(({ id: _id, to: _to, demo: _demo, ...rest }) => ({ ...rest, from: resumeOn }))
     : []
   return { close, create, student: { ...student, endedAt: undefined, archived: false } }
 }
@@ -130,10 +134,29 @@ export function defaultSlotStart(occurrences: Occurrence[], now: DateTimeStr): D
  */
 export function breakEffect(data: AppData, lessonId: string, from: DateStr, to: DateStr): 'drop' | 'cancel' | 'none' {
   const l = data.lessons.find((x) => x.id === lessonId)
-  if (!l || (l.status !== 'planned' && l.status !== 'done') || (l.plannedStart && l.plannedStart !== l.start)) return 'none'
+  if (!l || (l.status !== 'planned' && l.status !== 'done')) return 'none'
   const day = datePart(l.start)
   if (day < from || day > to) return 'none'
   const slot = data.schedules.find((s) => s.id === l.scheduleId)
   const untouched = l.price === undefined && !l.note && (!l.subjectId || l.subjectId === slot?.subjectId) && l.duration === slot?.duration
-  return untouched && stillScheduled(data, l) ? 'drop' : 'cancel'
+  // a moved lesson is never dropped: it would come back on its old day, outside the pause
+  const moved = !!l.plannedStart && l.plannedStart !== l.start
+  return untouched && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
+}
+
+/**
+ * The saved, still planned lessons a new or widened pause covers: without this they would override it
+ * and be billed. Days the pause already had are left alone ("the lesson happens anyway").
+ */
+export function lessonsUnderBreak(data: AppData, pause: Omit<Break, 'id'>, previous?: Break): { drop: string[]; cancel: Lesson[] } {
+  const result = { drop: [] as string[], cancel: [] as Lesson[] }
+  for (const l of data.lessons) {
+    if (l.status !== 'planned' || (pause.studentId && l.studentId !== pause.studentId)) continue
+    const day = datePart(l.start)
+    if (previous && day >= previous.from && day <= previous.to) continue
+    const effect = breakEffect(data, l.id, pause.from, pause.to)
+    if (effect === 'drop') result.drop.push(l.id)
+    else if (effect === 'cancel') result.cancel.push({ ...l, status: 'cancelled' })
+  }
+  return result
 }

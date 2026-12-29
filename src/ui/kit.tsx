@@ -11,7 +11,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
-import { avatarColor, cx, fmtMoney, initials, normalizeAmount, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
@@ -179,14 +179,20 @@ export function MoneyInput({
   integer,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> & { value: string; onValue: (v: string) => void; integer?: boolean }) {
+  const [typed, setTyped] = useState(value)
+  // the text as typed ("1,500") stays while it means the value; a value set from outside replaces it
+  const shown = !integer && amountValue(typed) === value ? typed : value
   return (
     <Input
       {...props}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
-      value={value}
+      value={shown}
       onChange={(e) => {
-        onValue(integer ? e.target.value.replace(/[^\d]/g, '') : normalizeAmount(e.target.value))
+        if (integer) return onValue(e.target.value.replace(/[^\d]/g, ''))
+        const next = amountText(e.target.value)
+        setTyped(next)
+        onValue(amountValue(next))
       }}
     />
   )
