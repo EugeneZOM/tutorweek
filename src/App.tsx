@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 're
 import { DataProvider } from './data/DataContext'
 import { isFirebaseConfigured } from './data/config'
 import { LocalStore } from './data/localStore'
+import { CalendarOffer } from './screens/CalendarOffer'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
 import { SettingsView, type Account } from './screens/SettingsView'
@@ -52,6 +53,11 @@ function Shell({ account }: { account?: Account }) {
                 setShowBanner(false)
               }}
             />
+          </div>
+        )}
+        {tab === 'day' && account && (
+          <div className="mb-4 empty:hidden">
+            <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
           </div>
         )}
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">

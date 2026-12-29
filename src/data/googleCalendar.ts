@@ -1,0 +1,120 @@
+import { REMINDER_MINUTES, calendarWindow, type CalendarEvent } from '../domain/calendar'
+import { parseDate, today } from '../domain/dates'
+
+/** The narrowest scope: only calendars this app creates, never the user's own events. */
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
+
+export interface CalendarSettings {
+  enabled: boolean
+  calendarId?: string
+  /** `eventsKey` of what was sent last, to tell whether something changed since */
+  syncedKey?: string
+}
+
+/** What the signed-in account provides (see CloudApp). */
+export interface CalendarAccess {
+  /** may open a Google window, so call it straight from a tap */
+  getToken: () => Promise<string>
+  watch: (cb: (s: CalendarSettings) => void) => () => void
+  save: (s: CalendarSettings) => void
+}
+
+export const eventsKey = (events: CalendarEvent[]) => JSON.stringify(events.map((e) => [e.id, e.title, e.start, e.end]))
+
+/** Google event ids allow only a–v and 0–9, so the lesson id goes in as hex. */
+export const googleEventId = (id: string) =>
+  [...new TextEncoder().encode(id)].map((b) => b.toString(16).padStart(2, '0')).join('')
+
+class ApiError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`Google Calendar: ${status}`)
+    this.status = status
+  }
+}
+
+async function api<T>(token: string, path: string, method = 'GET', body?: unknown): Promise<T> {
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw new ApiError(res.status)
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+interface RemoteEvent {
+  id: string
+  extendedProperties?: { private?: { key?: string } }
+}
+
+function body(e: CalendarEvent) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  return {
+    id: googleEventId(e.id),
+    status: 'confirmed',
+    summary: e.title,
+    start: { dateTime: `${e.start}:00`, timeZone },
+    end: { dateTime: `${e.end}:00`, timeZone },
+    reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: REMINDER_MINUTES }] },
+    extendedProperties: { private: { key: eventsKey([e]) } },
+  }
+}
+
+async function listEvents(token: string, calendar: string): Promise<RemoteEvent[]> {
+  const { from, to } = calendarWindow(today())
+  const result: RemoteEvent[] = []
+  let page: string | undefined
+  do {
+    const query = new URLSearchParams({
+      timeMin: parseDate(`${from}T00:00`).toISOString(),
+      timeMax: parseDate(`${to}T23:59`).toISOString(),
+      singleEvents: 'true',
+      maxResults: '2500',
+      ...(page ? { pageToken: page } : {}),
+    })
+    const res = await api<{ items?: RemoteEvent[]; nextPageToken?: string }>(token, `${calendar}/events?${query}`)
+    result.push(...(res.items ?? []))
+    page = res.nextPageToken
+  } while (page)
+  return result
+}
+
+/**
+ * Makes the app's Google calendar match `events` within the sync window: adds, updates and removes.
+ * Returns the calendar id (a new one if there was none or the user deleted it).
+ */
+export async function syncCalendar(token: string, calendarId: string | undefined, events: CalendarEvent[]): Promise<string> {
+  let id = calendarId
+  let remote: RemoteEvent[] = []
+  if (id) {
+    try {
+      remote = await listEvents(token, `calendars/${encodeURIComponent(id)}`)
+    } catch (e) {
+      if (!(e instanceof ApiError && (e.status === 404 || e.status === 410))) throw e
+      id = undefined
+    }
+  }
+  id ??= (await api<{ id: string }>(token, 'calendars', 'POST', { summary: 'TutorWeek' })).id
+  const path = `calendars/${encodeURIComponent(id)}/events`
+  const existing = new Map(remote.map((r) => [r.id, r.extendedProperties?.private?.key]))
+
+  // one at a time: Google limits how fast events can be written
+  for (const e of events) {
+    const next = body(e)
+    if (!existing.has(next.id)) {
+      try {
+        await api(token, path, 'POST', next)
+      } catch (err) {
+        // the id is taken by a deleted or moved-away event: bring it back
+        if (!(err instanceof ApiError && err.status === 409)) throw err
+        await api(token, `${path}/${next.id}`, 'PUT', next)
+      }
+    } else if (existing.get(next.id) !== next.extendedProperties.private.key) {
+      await api(token, `${path}/${next.id}`, 'PUT', next)
+    }
+    existing.delete(next.id)
+  }
+  for (const stale of existing.keys()) await api(token, `${path}/${stale}`, 'DELETE')
+  return id
+}

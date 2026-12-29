@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
-import { FirestoreStore, signIn, signOutUser, watchUser } from './data/firebase'
+import { FirestoreStore, calendarAccess, signIn, signOutUser, watchUser } from './data/firebase'
 import type { Account } from './screens/SettingsView'
 import { Splash } from './screens/Splash'
 import { isStandalone } from './ui/install'
@@ -13,8 +13,10 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   useEffect(() => watchUser(setUser), [])
   const store = useMemo(() => (user ? new FirestoreStore(user.uid) : null), [user])
 
+  const calendar = useMemo(() => (user ? calendarAccess(user.uid) : null), [user])
+
   if (user === undefined) return <Splash />
-  if (!user || !store) {
+  if (!user || !store || !calendar) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
         <div className="animate-fade-up">
@@ -37,7 +39,7 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   }
   return (
     <DataProvider key={user.uid} store={store}>
-      {renderApp({ email: user.email, onSignOut: () => void signOutUser() })}
+      {renderApp({ email: user.email, onSignOut: () => void signOutUser(), calendar })}
     </DataProvider>
   )
 }

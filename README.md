@@ -19,6 +19,7 @@
 - **Оплати** поштучно й пакетами, борги та передоплати кожного учня.
 - **Фінанси**: отримані гроші та заробіток за тиждень, місяць і рік.
 - **Канікули й паузи**, дні народження, нотатки та контакти батьків.
+- **Календар**: синхронізація з Google Calendar або файл `.ics`.
 - **Резервні копії**, світла й темна теми, синхронізація через вхід Google.
 
 ## Технології
@@ -75,6 +76,7 @@ npm run build   # збірка в dist/
 
 Обидва файли з вашими значеннями в git не потрапляють. Firebase CLI встановлено в проєкт, тому команди запускаються через `npx`.
 
+- Для синхронізації з Google Calendar увімкніть [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) і додайте дозвіл `https://www.googleapis.com/auth/calendar.app.created` в Google Auth Platform → Data Access.
 - ID сайту за замовчуванням збігається з ID проєкту.
 - Якщо `VITE_FIREBASE_AUTH_DOMAIN` — не типовий `*.firebaseapp.com`, додайте домен в Authentication → Authorized domains, а `https://<домен>/__/auth/handler` — у дозволені redirect URI OAuth-клієнта.
 - Правила доступу — `firestore.rules`: кожен бачить лише `users/{свій uid}/…`.

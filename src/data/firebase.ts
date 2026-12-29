@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   getAuth,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -21,6 +22,7 @@ import {
 } from 'firebase/firestore'
 import type { AppData, CollectionName } from '../domain/types'
 import { config } from './config'
+import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import { COLLECTIONS, clean, emptyData, type Doc, type Store } from './store'
 
 let app: FirebaseApp | undefined
@@ -60,6 +62,29 @@ export async function signIn() {
 
 export function signOutUser() {
   return signOut(getAuth(getApp().app))
+}
+
+/** Google Calendar access and settings of the signed-in user. */
+export function calendarAccess(uid: string): CalendarAccess {
+  const ref = () => doc(getApp().db, 'users', uid, 'meta', 'calendar')
+  // Google gives the browser a token for about an hour and nothing to renew it with
+  let cached: { token: string; until: number } | undefined
+  return {
+    async getToken() {
+      if (cached && Date.now() < cached.until) return cached.token
+      const user = getAuth(getApp().app).currentUser!
+      const provider = new GoogleAuthProvider()
+      provider.addScope(CALENDAR_SCOPE)
+      provider.setCustomParameters({ login_hint: user.email ?? '' })
+      const result = await reauthenticateWithPopup(user, provider)
+      const token = GoogleAuthProvider.credentialFromResult(result)?.accessToken
+      if (!token) throw new Error('No calendar access')
+      cached = { token, until: Date.now() + 50 * 60_000 }
+      return token
+    },
+    watch: (cb) => onSnapshot(ref(), (snap) => cb((snap.data() as CalendarSettings | undefined) ?? { enabled: false })),
+    save: (s) => void setDoc(ref(), clean(s)),
+  }
 }
 
 /** users/{uid}/{collection}/{id} */

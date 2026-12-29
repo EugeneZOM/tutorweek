@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useData } from '../data/useData'
 import { addDemoData, demoCount, isEmpty, removeDemoData } from '../data/demo'
+import type { CalendarAccess } from '../data/googleCalendar'
 import { newId } from '../data/store'
 import { today } from '../domain/dates'
 import type { Break, Subject, SubjectColor } from '../domain/types'
@@ -10,6 +11,7 @@ import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } fr
 import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
+import { CalendarSection } from './CalendarSection'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
 import { buildLabel, checkForUpdate, isUpdateReady } from '../ui/pwa'
@@ -18,6 +20,7 @@ import { BreakList, BreakSheet } from './breaks'
 export interface Account {
   email?: string | null
   onSignOut: () => void
+  calendar: CalendarAccess
 }
 
 export function SettingsView({ account, cloud, onInstall }: { account?: Account; cloud: boolean; onInstall: () => void }) {
@@ -137,6 +140,8 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
           )}
         </Card>
       </Section>
+
+      <CalendarSection access={account?.calendar} />
 
       <Section title="Оформлення">
         <Segmented

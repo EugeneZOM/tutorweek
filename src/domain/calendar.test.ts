@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { calendarEvents, toIcs } from './calendar'
+import type { AppData } from './types'
+
+const data: AppData = {
+  subjects: [{ id: 'm', name: 'Математика', color: 'indigo' }],
+  students: [
+    { id: 'a', name: 'Аня', prices: [], archived: false },
+    { id: 'd', name: 'Демо', prices: [], archived: false, demo: true },
+  ],
+  schedules: [
+    { id: 's', studentId: 'a', weekday: 1, time: '16:00', duration: 60, from: '2026-01-05', subjectId: 'm' },
+    { id: 'sd', studentId: 'd', weekday: 1, time: '18:00', duration: 60, from: '2026-01-05' },
+  ],
+  lessons: [{ id: 's_2026-01-12', studentId: 'a', scheduleId: 's', start: '2026-01-12T16:00', duration: 60, status: 'cancelled' }],
+  breaks: [{ id: 'b', from: '2026-01-19', to: '2026-01-19' }],
+  payments: [],
+  notes: [],
+}
+
+describe('calendar', () => {
+  const events = calendarEvents(data, '2026-01-05T09:00')
+
+  it('takes real lessons only: no cancelled, holidays or demo students', () => {
+    expect(events[0]).toEqual({ id: 's_2026-01-05', title: 'Аня · Математика', start: '2026-01-05T16:00', end: '2026-01-05T17:00' })
+    const days = events.map((e) => e.start.slice(0, 10))
+    expect(days).not.toContain('2026-01-12')
+    expect(days).not.toContain('2026-01-19')
+    expect(days).toContain('2026-01-26')
+    expect(events.every((e) => e.title.startsWith('Аня'))).toBe(true)
+  })
+
+  it('writes an .ics file with reminders and short lines', () => {
+    const ics = toIcs([{ ...events[0], title: 'Дуже довге ім’я учня, якому не вистачає одного рядка; і ще трохи' }])
+    expect(ics).toContain('UID:s_2026-01-05@tutorweek')
+    expect(ics).toContain('TRIGGER:-PT30M')
+    expect(ics.replace(/\r\n /g, '')).toContain('учня\\, якому')
+    for (const line of ics.split('\r\n')) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75)
+  })
+})
