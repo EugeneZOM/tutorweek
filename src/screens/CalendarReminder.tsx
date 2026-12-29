@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Button, Warning } from '../ui/kit'
 import type { CalendarSync } from './useCalendarSync'
 
@@ -9,9 +10,9 @@ export function CalendarReminder({ calendar }: { calendar: CalendarSync }) {
     <div className="mb-4">
       <Warning>
         <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1">📅 {error ?? 'Google Calendar не оновлений'}</span>
+          <span className="min-w-0 flex-1">📅 {error ?? t.calendar.behind}</span>
           <Button size="sm" disabled={busy} onClick={() => void sync()}>
-            {busy ? 'Оновлюю…' : 'Синхронізувати'}
+            {busy ? t.calendar.updating : t.calendar.sync}
           </Button>
         </div>
       </Warning>

@@ -4,6 +4,8 @@ import { isFirebaseConfigured } from './data/config'
 import { LocalStore } from './data/localStore'
 import { demoCount } from './data/demo'
 import { useData } from './data/useData'
+import { t } from './i18n'
+import { useLang } from './i18n/useLang'
 import { CalendarReminder } from './screens/CalendarReminder'
 import { useCalendarSync } from './screens/useCalendarSync'
 import { CalendarOffer } from './screens/CalendarOffer'
@@ -24,11 +26,11 @@ import { bannerDismissed, detectPlatform, dismissBanner, isStandalone } from './
 
 type Tab = 'day' | 'students' | 'finance' | 'settings'
 
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: 'day', label: 'Розклад', icon: <IconCalendar className="h-6 w-6" /> },
-  { id: 'students', label: 'Учні', icon: <IconUsers className="h-6 w-6" /> },
-  { id: 'finance', label: 'Фінанси', icon: <IconChart className="h-6 w-6" /> },
-  { id: 'settings', label: 'Налаштування', icon: <IconSettings className="h-6 w-6" /> },
+const TABS: { id: Tab; icon: ReactNode }[] = [
+  { id: 'day', icon: <IconCalendar className="h-6 w-6" /> },
+  { id: 'students', icon: <IconUsers className="h-6 w-6" /> },
+  { id: 'finance', icon: <IconChart className="h-6 w-6" /> },
+  { id: 'settings', icon: <IconSettings className="h-6 w-6" /> },
 ]
 
 function Shell({ account }: { account?: Account }) {
@@ -50,7 +52,7 @@ function Shell({ account }: { account?: Account }) {
     window.scrollTo({ top: 0 })
   }, [tab, openStudent])
 
-  const idx = TABS.findIndex((t) => t.id === tab)
+  const idx = TABS.findIndex((item) => item.id === tab)
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
@@ -104,20 +106,20 @@ function Shell({ account }: { account?: Account }) {
             className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/4)] rounded-[20px] bg-indigo-50 transition-transform duration-[400ms] ease-(--ease-spring) dark:bg-indigo-500/15"
             style={{ transform: `translateX(${idx * 100}%)` }}
           />
-          {TABS.map((t) => (
+          {TABS.map((item) => (
             <button
-              key={t.id}
+              key={item.id}
               onClick={() => {
-                setTab(t.id)
-                if (t.id === 'students') setOpenStudent(null)
+                setTab(item.id)
+                if (item.id === 'students') setOpenStudent(null)
               }}
               className={cx(
                 'relative z-10 flex min-w-0 flex-col items-center gap-0.5 py-2 text-[10.5px] font-semibold tracking-tight transition-colors duration-300',
-                tab === t.id ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-400',
+                tab === item.id ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-400',
               )}
             >
-              <span className={cx('transition-transform duration-300 ease-(--ease-spring)', tab === t.id && '-translate-y-0.5 scale-110')}>{t.icon}</span>
-              {t.label}
+              <span className={cx('transition-transform duration-300 ease-(--ease-spring)', tab === item.id && '-translate-y-0.5 scale-110')}>{item.icon}</span>
+              {t.tabs[item.id]}
             </button>
           ))}
         </div>
@@ -142,7 +144,7 @@ function Shell({ account }: { account?: Account }) {
         />
       )}
       {installOpen && (
-        <Sheet title="Встановити на пристрій" subtitle="Щоб відкривати як звичайну програму" onClose={() => setInstallOpen(false)}>
+        <Sheet title={t.install.sheetTitle} subtitle={t.install.sheetSubtitle} onClose={() => setInstallOpen(false)}>
           <InstallGuide />
         </Sheet>
       )}
@@ -165,6 +167,8 @@ function LocalApp() {
 }
 
 export default function App() {
+  // re-renders the whole app when the language is switched
+  useLang()
   if (window.location.pathname.startsWith('/install')) return <InstallPage />
   return (
     <>

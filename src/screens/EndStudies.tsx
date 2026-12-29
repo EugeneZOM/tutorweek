@@ -5,6 +5,8 @@ import { planResume, previousSlots } from '../domain/studies'
 import { newId } from '../data/store'
 import { lessonSpan } from '../domain/occurrences'
 import type { Student } from '../domain/types'
+import { t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { Button, Field, Hint, Input, Sheet, Warning } from '../ui/kit'
 
@@ -16,12 +18,12 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
   const { data, ledger, store, now } = useData()
   const sl = ledger.byStudent.get(student.id)
   const b = sl?.balance
-  const t = today()
+  const todayDate = today()
   const lastPast = useMemo(() => {
     const past = (sl?.occurrences ?? []).filter((o) => o.start <= now)
     return lessonSpan(past).last
   }, [sl, now])
-  const [end, setEnd] = useState(lastPast ? datePart(lastPast.start) : t)
+  const [end, setEnd] = useState(lastPast ? datePart(lastPast.start) : todayDate)
   const [archive, setArchive] = useState(true)
 
   const futureLessons = (sl?.occurrences ?? []).filter((o) => datePart(o.start) > end && (o.effectiveStatus === 'planned' || o.effectiveStatus === 'paused')).length
@@ -37,33 +39,34 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
       if (l.studentId === student.id && datePart(l.start) > end && l.status === 'planned') void store.remove('lessons', l.id)
     }
     void store.put('students', { ...student, endedAt: end, archived: archive })
-    toast(archive ? 'Навчання завершено, учня перенесено в архів' : 'Навчання завершено')
+    toast(archive ? t.endStudies.doneArchived : t.endStudies.done)
   }
 
   return (
-    <Sheet title="Завершити навчання" subtitle={student.name} onClose={onClose}>
+    <Sheet title={t.endStudies.title} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="Останнє заняття" hint={lastPast ? `Останнє за розкладом, що вже минуло: ${formatDayShort(datePart(lastPast.start))}.` : undefined}>
+          <Field label={t.endStudies.last} hint={lastPast ? t.endStudies.lastHint(formatDayShort(datePart(lastPast.start))) : undefined}>
             <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
 
           <Hint>
-            {futureLessons > 0 ? 'Усі заняття за розкладом після цього дня зникнуть.' : 'Після цього дня заняття за розкладом не з’являтимуться.'} Історія
-            занять, оплати й нотатки залишаться.
+            {futureLessons > 0 ? t.endStudies.removesFuture : t.endStudies.noFuture}
           </Hint>
 
           {b && b.debtAmount > 0 && (
             <Warning>
-              ⚠️ Учень ще винен <b>{fmtMoney(b.debtAmount)}</b> за {lessonsWord(b.debtCount)}. Борг залишиться у списку «Хто винен», доки його не оплатять.
+              <Rich text={t.endStudies.debt(fmtMoney(b.debtAmount), lessonsWord(b.debtCount))} />
             </Warning>
           )}
           {prepaid && b && (
             <div className="space-y-2 rounded-2xl bg-emerald-50 p-3.5 text-[13px] leading-relaxed text-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200">
               <div>
-                Залишилась передоплата:{' '}
-                <b>{[b.packageLeft ? `пакет — ${lessonsWord(b.packageLeft)}` : '', b.moneyLeft ? fmtMoney(b.moneyLeft) : ''].filter(Boolean).join(', ')}</b>. Якщо
-                повертаєте гроші — оформіть повернення.
+                <Rich
+                  text={t.endStudies.prepaid(
+                    [b.packageLeft ? t.endStudies.packageLeft(lessonsWord(b.packageLeft)) : '', b.moneyLeft ? fmtMoney(b.moneyLeft) : ''].filter(Boolean).join(', '),
+                  )}
+                />
               </div>
               <Button
                 size="sm"
@@ -73,7 +76,7 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
                   setTimeout(onRefund, 230)
                 }}
               >
-                Оформити повернення
+                {t.endStudies.refund}
               </Button>
             </div>
           )}
@@ -87,8 +90,8 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
               {archive && '✓'}
             </span>
             <span>
-              <span className="block text-sm font-semibold">Сховати в архів</span>
-              <span className="block text-xs text-slate-500">Учень зникне зі списку; знайти можна в «Архіві»</span>
+              <span className="block text-sm font-semibold">{t.endStudies.archive}</span>
+              <span className="block text-xs text-slate-500">{t.endStudies.archiveText}</span>
             </span>
           </button>
 
@@ -103,7 +106,7 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
               if (archive) setTimeout(onArchived, 230)
             }}
           >
-            👋 Завершити навчання
+            {t.endStudies.button}
           </Button>
         </div>
       )}
@@ -119,16 +122,15 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
   const [restore, setRestore] = useState(slots.length > 0)
 
   return (
-    <Sheet title="Учень повертається" subtitle={student.name} onClose={onClose}>
+    <Sheet title={t.endStudies.resumeTitle} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="З якого дня заняття знову">
+          <Field label={t.endStudies.resumeFrom}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           {student.endedAt && (
             <Hint>
-              Між {formatDayShort(student.endedAt)} і {date ? formatDayShort(date) : '…'} занять не буде — нічого не з’явиться «заднім числом» і не
-              порахується в оплатах.
+              {t.endStudies.gap(formatDayShort(student.endedAt), date ? formatDayShort(date) : '…')}
             </Hint>
           )}
           {slots.length > 0 ? (
@@ -141,14 +143,14 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
                 {restore && '✓'}
               </span>
               <span>
-                <span className="block text-sm font-semibold">Відновити попередній розклад</span>
+                <span className="block text-sm font-semibold">{t.endStudies.restore}</span>
                 <span className="block text-xs text-slate-500">
-                  {slots.map((s) => `${weekdayEvery(s.weekday)} о ${s.time}`).join(', ')}
+                  {slots.map((s) => t.dates.everyAt(weekdayEvery(s.weekday), s.time)).join(', ')}
                 </span>
               </span>
             </button>
           ) : (
-            <p className="text-sm text-slate-500">Після повернення додайте дні занять у розділі «Розклад».</p>
+            <p className="text-sm text-slate-500">{t.endStudies.addDaysLater}</p>
           )}
           <Button
             variant="primary"
@@ -160,11 +162,11 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
               for (const s of plan.close) void store.put('schedules', s)
               for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
               void store.put('students', plan.student)
-              toast(plan.create.length ? `Заняття знову з ${formatDayShort(date)}` : 'Учня повернуто — додайте дні в розклад')
+              toast(plan.create.length ? t.endStudies.resumed(formatDayShort(date)) : t.endStudies.resumedNoSlots)
               close()
             }}
           >
-            Повернути до занять
+            {t.endStudies.resume}
           </Button>
         </div>
       )}

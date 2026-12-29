@@ -1,19 +1,17 @@
-const money = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 })
-export const fmtMoney = (n: number) => `${money.format(n)} ₴`
+import { t } from '../i18n'
+
+const moneyFormats = new Map<string, Intl.NumberFormat>()
+export function fmtMoney(n: number) {
+  let f = moneyFormats.get(t.locale)
+  if (!f) moneyFormats.set(t.locale, (f = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 2 })))
+  return `${f.format(n)} ₴`
+}
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(' ')
 }
 
-export function plural(n: number, one: string, few: string, many: string) {
-  const m10 = n % 10
-  const m100 = n % 100
-  if (m10 === 1 && m100 !== 11) return one
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few
-  return many
-}
-
-export const lessonsWord = (n: number) => `${n} ${plural(n, 'заняття', 'заняття', 'занять')}`
+export const lessonsWord = (n: number) => t.common.lessons(n)
 
 const AVATAR_COLORS = [
   'from-indigo-400 to-violet-500',
@@ -43,10 +41,10 @@ export function initials(name: string) {
 }
 
 export function greeting(hour: number) {
-  if (hour >= 5 && hour < 12) return 'Доброго ранку'
-  if (hour >= 12 && hour < 18) return 'Добрий день'
-  if (hour >= 18 && hour < 23) return 'Добрий вечір'
-  return 'Доброї ночі'
+  if (hour >= 5 && hour < 12) return t.greeting.morning
+  if (hour >= 12 && hour < 18) return t.greeting.day
+  if (hour >= 18 && hour < 23) return t.greeting.evening
+  return t.greeting.night
 }
 
 // ---------- toasts ----------

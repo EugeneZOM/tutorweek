@@ -1,3 +1,4 @@
+import { getLang, messages, t, translated, type Lang } from '../i18n'
 import { breakEmoji } from './breakEmoji'
 import { addDays, datePart, parseDate } from './dates'
 import { getOccurrences } from './occurrences'
@@ -43,6 +44,8 @@ export interface CalendarOptions {
   reminder?: number
   /** leave the students' names out, e.g. to share the calendar */
   hideNames?: boolean
+  /** the language of the titles; the one on screen if not given */
+  lang?: Lang
 }
 
 /**
@@ -52,8 +55,9 @@ export interface CalendarOptions {
 export function calendarEvents(
   data: AppData,
   now: DateTimeStr,
-  { since, studentBreaks, reminder = DEFAULT_REMINDER, hideNames }: CalendarOptions = {},
+  { since, studentBreaks, reminder = DEFAULT_REMINDER, hideNames, lang }: CalendarOptions = {},
 ): CalendarEvent[] {
+  const words = lang ? messages(lang) : t
   const { from, to } = calendarWindow(datePart(now), since)
   const students = new Map(data.students.filter((s) => !s.demo).map((s) => [s.id, s]))
   const subjects = new Map(data.subjects.map((s) => [s.id, s]))
@@ -64,7 +68,7 @@ export function calendarEvents(
       const name = hideNames ? undefined : students.get(o.studentId)!.name
       return {
         id: o.id,
-        title: [name, subject?.name].filter(Boolean).join(' · ') || 'Заняття',
+        title: [name, subject?.name].filter(Boolean).join(' · ') || words.common.lesson,
         start: o.start,
         end: o.end,
         reminder,
@@ -76,13 +80,14 @@ export function calendarEvents(
     .filter((b) => !b.studentId || (studentBreaks && students.has(b.studentId)))
     .map((b): CalendarEvent => {
       const reason = b.reason?.toLowerCase()
+      const shown = b.reason ? translated(words.reasons, b.reason).toLowerCase() : undefined
       const title = b.studentId
-        ? `${hideNames ? 'Учень' : students.get(b.studentId)!.name}: ${reason ?? 'пауза'}`
-        : !reason || reason === 'відпустка'
-          ? '🏖️ Моя відпустка'
+        ? `${hideNames ? words.common.student : students.get(b.studentId)!.name}: ${shown ?? words.breaks.pauseLower}`
+        : !shown || reason === 'відпустка'
+          ? words.calendar.myVacation
           : reason === 'вихідні'
-            ? '🌿 Мої вихідні'
-            : `${breakEmoji(reason)} Не працюю: ${reason}`
+            ? words.calendar.myWeekend
+            : words.calendar.notWorking(breakEmoji(reason), shown)
       return { id: `break-${b.id}`, title, start: b.from, end: b.to, allDay: true, free: !!b.studentId }
     })
   return [...lessons, ...breaks]
@@ -113,7 +118,7 @@ function fold(line: string) {
 }
 
 export function toIcs(events: CalendarEvent[], stamp: Date = new Date()): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TutorWeek//UK', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:TutorWeek']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//TutorWeek//${getLang().toUpperCase()}`, 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:TutorWeek']
   const day = (d: DateStr) => d.replaceAll('-', '')
   for (const e of events) {
     lines.push('BEGIN:VEVENT', `UID:${e.id}@tutorweek`, `DTSTAMP:${utc(stamp)}`, `SUMMARY:${escape(e.title)}`)

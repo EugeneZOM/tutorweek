@@ -3,6 +3,7 @@ import { TrialTag } from './TrialTag'
 import { useData } from '../data/useData'
 import { addDays, datePart, formatDayMedium, parseDate, timePart } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
+import { t } from '../i18n'
 import { IconChevronRight, IconClock } from '../ui/icons'
 import { Avatar } from '../ui/kit'
 
@@ -11,11 +12,11 @@ function minutesBetween(a: string, b: string) {
 }
 
 function inWords(min: number) {
-  if (min < 1) return 'вже зараз'
-  if (min < 60) return `через ${min} хв`
+  if (min < 1) return t.next.now
+  if (min < 60) return t.next.inMinutes(min)
   const h = Math.floor(min / 60)
   const m = min % 60
-  if (h < 24) return m ? `через ${h} год ${m} хв` : `через ${h} год`
+  if (h < 24) return t.next.inHours(h, m)
   return null
 }
 
@@ -50,12 +51,12 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
 
   let when: string
   if (current) {
-    when = `ще ${minutesBetween(now, o.end)} хв · до ${timePart(o.end)}`
+    when = t.next.left(minutesBetween(now, o.end), timePart(o.end))
   } else {
     const rel = inWords(minutesBetween(now, o.start))
-    const dayWord = d === todayDate ? 'Сьогодні' : d === addDays(todayDate, 1) ? 'Завтра' : formatDayMedium(d)
+    const dayWord = d === todayDate ? t.common.today : d === addDays(todayDate, 1) ? t.common.tomorrow : formatDayMedium(d)
     const soon = minutesBetween(now, o.start) <= 180
-    when = `${dayWord} о ${timePart(o.start)}${rel && soon ? ` · ${rel}` : ''}`
+    when = `${t.next.at(dayWord, timePart(o.start))}${rel && soon ? ` · ${rel}` : ''}`
   }
   const progress = current ? Math.min(100, Math.max(0, (minutesBetween(o.start, now) / o.duration) * 100)) : 0
 
@@ -72,7 +73,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold tracking-wide text-white/80 uppercase">{current ? 'Зараз іде заняття' : 'Наступне заняття'}</div>
+          <div className="text-xs font-semibold tracking-wide text-white/80 uppercase">{current ? t.next.current : t.next.upcoming}</div>
           <div className="truncate text-lg leading-tight font-bold">{student?.name} <TrialTag studentId={student?.id} /></div>
           <div className="mt-0.5 flex items-center gap-1.5 text-sm text-white/90">
             <IconClock className="h-4 w-4 shrink-0" />
@@ -93,7 +94,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
             {subject && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-semibold">{subject.name}</span>}
             {d !== todayDate && (
               <button onClick={() => onGoTo(d)} className="ml-auto rounded-full bg-white/20 px-3 py-1 text-xs font-semibold transition active:scale-95">
-                Показати {parseDate(d).getDate()}-го
+                {t.next.show(parseDate(d).getDate())}
               </button>
             )}
           </div>

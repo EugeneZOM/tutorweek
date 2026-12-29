@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError, eventsKey, needsSync, syncCalendar, type CalendarAccess, type CalendarSettings } from '../data/googleCalendar'
+import { ApiError, calendarLang, eventsKey, needsSync, syncCalendar, type CalendarAccess, type CalendarSettings } from '../data/googleCalendar'
 import { useData } from '../data/useData'
 import { DEFAULT_REMINDER, calendarEvents, type CalendarOptions } from '../domain/calendar'
 import { today } from '../domain/dates'
+import { getLang, t } from '../i18n'
 import { toast } from '../ui/format'
 
 /** wait for a series of edits to end before sending them */
@@ -18,8 +19,13 @@ export function useCalendarSync(access?: CalendarAccess) {
   const [local, setLocal] = useState<CalendarOptions>({})
   const chosen: CalendarOptions = access ? (settings ?? {}) : local
   const { studentBreaks = false, hideNames = false, reminder = DEFAULT_REMINDER } = chosen
-  const options = useMemo(() => ({ studentBreaks, hideNames, reminder }), [studentBreaks, hideNames, reminder])
+  // the .ics file follows the language on screen, so a switch must rebuild its events
+  const lang = getLang()
+  const options = useMemo(() => ({ studentBreaks, hideNames, reminder, lang }), [studentBreaks, hideNames, reminder, lang])
   const events = useMemo(() => calendarEvents(data, now, options), [data, now, options])
+  // Google's copy keeps its own language until the next tap: devices may differ
+  const googleLang = calendarLang(settings)
+  const synced = useMemo(() => calendarEvents(data, now, { ...options, lang: googleLang }), [data, now, options, googleLang])
   const enabled = !!settings?.enabled
   const changed = enabled && needsSync(data, now, settings)
   const running = useRef(false)
@@ -34,30 +40,31 @@ export function useCalendarSync(access?: CalendarAccess) {
       running.current = true
       setError(null)
       setBusy(true)
-      const key = eventsKey(events)
+      const written = auto ? { ...options, lang: googleLang } : options
+      const key = eventsKey(calendarEvents(data, now, written))
       try {
         const token = await access.getToken()
         const since = settings?.syncedOn
-        const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { ...options, since }), since)
-        access.save({ ...settings, enabled: true, calendarId, syncedKey: key, syncedOn: today() })
+        const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { ...written, since }), since)
+        access.save({ ...settings, enabled: true, calendarId, syncedKey: key, syncedOn: today(), lang: written.lang })
         failed.current = null
-        if (!auto) toast('Календар оновлено ✓')
+        if (!auto) toast(t.calendar.updated)
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) access.forgetToken()
         const code = (e as { code?: string }).code
         if (auto) failed.current = key
         else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-          setError('Не вдалося оновити календар. Перевірте інтернет і спробуйте ще раз.')
+          setError(t.calendar.failed)
         }
       } finally {
         running.current = false
         setBusy(false)
       }
     },
-    [access, data, events, now, settings, options],
+    [access, data, now, settings, options, googleLang],
   )
 
-  const key = eventsKey(events)
+  const key = eventsKey(synced)
   const pending = enabled && settings.syncedKey !== key
   const latest = useRef(sync)
   useEffect(() => {

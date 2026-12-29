@@ -8,6 +8,8 @@ import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
+import { roleLabel, t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconPlus, IconSend, IconTrash, IconUndo, IconWallet } from '../ui/icons'
 import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet } from '../ui/kit'
@@ -41,27 +43,27 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
 
   const endSchedule = async (s: Schedule) => {
     const ok = await confirmAction({
-      title: 'Прибрати з розкладу?',
-      message: `Заняття ${weekdayEvery(s.weekday)} о ${s.time} більше не з’являтимуться. Минулі заняття та оплати залишаться.`,
-      confirmLabel: 'Прибрати',
+      title: t.student.removeSlotTitle,
+      message: t.student.removeSlotText(t.dates.everyAt(weekdayEvery(s.weekday), s.time)),
+      confirmLabel: t.student.remove,
       danger: true,
     })
     if (!ok) return
     if (s.from >= d) void store.remove('schedules', s.id)
     else void store.put('schedules', { ...s, to: addDays(d, -1) })
-    toast('Розклад оновлено')
+    toast(t.student.scheduleUpdated)
   }
 
   const deletePayment = async (p: Payment) => {
     const ok = await confirmAction({
-      title: 'Видалити оплату?',
-      message: `${fmtMoney(p.amount)} від ${formatDayShort(p.date)}. Баланс учня перерахується.`,
-      confirmLabel: 'Видалити',
+      title: t.student.deletePaymentTitle,
+      message: t.student.deletePaymentText(fmtMoney(p.amount), formatDayShort(p.date)),
+      confirmLabel: t.common.delete,
       danger: true,
     })
     if (!ok) return
     void store.remove('payments', p.id)
-    toast('Оплату видалено')
+    toast(t.student.paymentDeleted)
   }
 
   const span = lessonSpan(occurrences)
@@ -70,14 +72,14 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
 
   const toggleArchive = () => {
     void store.put('students', { ...student, archived: !student.archived })
-    toast(student.archived ? 'Учень знову у списку' : 'Учня перенесено в архів')
+    toast(student.archived ? t.student.unarchived : t.student.archived)
     if (!student.archived) onBack()
   }
 
   // quick "write / call" chips: student first, then contacts (Telegram preferred)
   const quick = [
-    { key: 'me', label: 'Учень', phone: student.phone, telegram: student.telegram },
-    ...contactsOf(student).map((c) => ({ key: c.id, label: c.role, phone: c.phone, telegram: c.telegram })),
+    { key: 'me', label: t.common.student, phone: student.phone, telegram: student.telegram },
+    ...contactsOf(student).map((c) => ({ key: c.id, label: roleLabel(c.role), phone: c.phone, telegram: c.telegram })),
   ]
     .filter((q) => q.phone || q.telegram)
     .map((q) => ({ key: q.key, label: q.label, tg: !!q.telegram, href: q.telegram ? telegramUrl(q.telegram) : telUrl(q.phone!) }))
@@ -86,27 +88,27 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
     <div className="space-y-6">
       <div className="animate-fade-up">
         <button className="-ml-1 flex items-center gap-0.5 py-2 text-[15px] font-medium text-indigo-600 dark:text-indigo-400" onClick={onBack}>
-          <IconChevronLeft className="h-5 w-5" /> Усі учні
+          <IconChevronLeft className="h-5 w-5" /> {t.student.all}
         </button>
         <div className="mt-1 flex items-center gap-4">
           <Avatar name={student.name} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
-            <div className="text-sm text-slate-500 dark:text-slate-400">{fmtMoney(price)} за заняття</div>
+            <div className="text-sm text-slate-500 dark:text-slate-400">{t.student.perLesson(fmtMoney(price))}</div>
             {startedOn && (
               <div className="text-xs text-slate-400">
                 {student.endedAt
-                  ? `Заняття: ${formatDayShort(startedOn)} ${startedOn.slice(0, 4)} – ${formatDayShort(student.endedAt)} ${student.endedAt.slice(0, 4)}`
+                  ? t.student.period(`${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`, `${formatDayShort(student.endedAt)} ${student.endedAt.slice(0, 4)}`)
                   : startedOn > today()
-                    ? `Перше заняття ${formatDayShort(startedOn)}`
-                    : `Займається з ${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`}
+                    ? t.student.firstLesson(formatDayShort(startedOn))
+                    : t.student.since(`${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`)}
               </div>
             )}
           </div>
           <button
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
             onClick={() => setSheet('edit')}
-            aria-label="Редагувати"
+            aria-label={t.common.edit}
           >
             <IconPencil className="h-4.5 w-4.5" />
           </button>
@@ -134,30 +136,30 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       {b && <BalanceHero b={b} price={price} onPay={() => setSheet('payment')} />}
 
       <Section
-        title="Розклад"
+        title={t.student.schedule}
         action={
           <Button variant="ghost" size="sm" onClick={() => setSheet('slot')}>
-            <IconPlus className="h-4 w-4" /> Додати день
+            <IconPlus className="h-4 w-4" /> {t.student.addDay}
           </Button>
         }
       >
         {schedules.length === 0 ? (
-          <Empty>Постійних занять немає</Empty>
+          <Empty>{t.student.noRegular}</Empty>
         ) : (
           <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
             {schedules.map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-2 px-4 py-3">
                 <div>
                   <div className="font-semibold first-letter:uppercase">
-                    {weekdayEvery(s.weekday)} о {s.time}
+                    {t.dates.everyAt(weekdayEvery(s.weekday), s.time)}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
                     <SubjectBadge subjectId={s.subjectId} />
                     {formatDuration(s.duration)}
-                    {s.from > d && ` · починаючи з ${formatDayShort(s.from)}`}
+                    {s.from > d && ` · ${t.student.startingFrom(formatDayShort(s.from))}`}
                   </div>
                 </div>
-                <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label="Прибрати з розкладу">
+                <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
                   <IconTrash className="h-4.5 w-4.5" />
                 </button>
               </div>
@@ -167,7 +169,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       </Section>
 
       {upcoming.length > 0 && (
-        <Section title="Найближчі заняття">
+        <Section title={t.student.upcoming}>
           <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
             {upcoming.map((o) => {
               const f = sl?.forecast.get(o.id)
@@ -176,9 +178,9 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                   <span className="text-[15px]">
                     <span className="font-medium">{formatDayMedium(datePart(o.start))}</span>
                     <span className="text-slate-500"> · {timePart(o.start)}</span>
-                    {o.moved && <span className="text-xs text-amber-600"> · перенесено</span>}
+                    {o.moved && <span className="text-xs text-amber-600"> · {t.student.moved}</span>}
                   </span>
-                  {f && f.unpaid === 0 ? <Badge tone="green">✓ оплачено</Badge> : <span className="text-sm whitespace-nowrap text-slate-400">{fmtMoney(o.price)}</span>}
+                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-slate-400">{fmtMoney(o.price)}</span>}
                 </button>
               )
             })}
@@ -187,35 +189,36 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       )}
 
       <Section
-        title="Канікули та паузи"
+        title={t.student.breaks}
         action={
           <Button variant="ghost" size="sm" onClick={() => setBreakEdit('new')}>
-            <IconPlus className="h-4 w-4" /> Додати
+            <IconPlus className="h-4 w-4" /> {t.common.add}
           </Button>
         }
       >
         <BreakList studentId={student.id} onEdit={setBreakEdit} />
       </Section>
 
-      <Section title="Оплати">
+      <Section title={t.student.payments}>
         {payments.length === 0 ? (
-          <Empty icon={<IconWallet className="h-6 w-6" />} title="Оплат ще немає">
-            Коли учень заплатить — натисніть «Записати оплату».
+          <Empty icon={<IconWallet className="h-6 w-6" />} title={t.student.noPayments}>
+            {t.student.noPaymentsText}
           </Empty>
         ) : (
           <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
             {payments.map((p) => {
               const pkg = b?.packages.find((x) => x.paymentId === p.id)
               const meta = PAYMENT_META[p.kind]
+              const kindLabel = t.student.kinds[p.kind].label
               return (
                 <div key={p.id} className="flex items-center gap-3 px-4 py-3">
                   <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', meta.iconCls)}>{meta.icon}</div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="truncate text-sm font-semibold">
-                        {p.kind === 'package' ? `Пакет на ${lessonsWord(p.lessonsCount ?? 0)}` : meta.label}
+                      <span className="min-w-0 text-sm font-semibold">
+                        {p.kind === 'package' ? t.student.packageOf(lessonsWord(p.lessonsCount ?? 0)) : kindLabel}
                       </span>
-                      <span className={cx('font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400')}>
+                      <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400')}>
                         {p.kind === 'refund' ? '−' : '+'}
                         {fmtMoney(p.amount)}
                       </span>
@@ -233,12 +236,12 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                           />
                         </div>
                         <div className="mt-1 text-xs text-slate-500">
-                          {pkg.refunded ? 'Залишок повернено' : pkg.left === 0 ? 'Пакет використано повністю' : `Використано ${pkg.total - pkg.left} з ${pkg.total}, залишилось ${pkg.left}`}
+                          {pkg.refunded ? t.student.packageRefunded : pkg.left === 0 ? t.student.packageUsedUp : t.student.packageUsed(pkg.total - pkg.left, pkg.total, pkg.left)}
                         </div>
                       </div>
                     )}
                   </div>
-                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label="Видалити оплату">
+                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
                     <IconTrash className="h-4 w-4" />
                   </button>
                 </div>
@@ -254,9 +257,9 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
 
       <StudentNotes student={student} onOpenLesson={setLesson} />
 
-      <Section title="Історія занять">
+      <Section title={t.student.history}>
         {past.length === 0 ? (
-          <Empty>Ще не було жодного заняття</Empty>
+          <Empty>{t.student.noHistory}</Empty>
         ) : (
           <>
             <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
@@ -270,7 +273,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                     </span>
                     <span className="flex gap-1">
                       {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
-                      {a && (a.unpaid > 0 ? <Badge tone="red">не оплачено</Badge> : <Badge tone="green">✓ {a.packageId ? 'з пакета' : 'оплачено'}</Badge>)}
+                      {a && (a.unpaid > 0 ? <Badge tone="red">{t.student.notPaid}</Badge> : <Badge tone="green">✓ {a.packageId ? t.student.fromPackage : t.student.paidWord}</Badge>)}
                     </span>
                   </button>
                 )
@@ -278,7 +281,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
             </Card>
             {past.length > 8 && !showAllLessons && (
               <button className="w-full py-2 text-sm font-medium text-indigo-600" onClick={() => setShowAllLessons(true)}>
-                Показати всі ({past.length})
+                {t.common.showAll(past.length)}
               </button>
             )}
           </>
@@ -288,18 +291,18 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       {ended ? (
         <div className="space-y-2">
           <div className="rounded-2xl bg-slate-200/60 p-3.5 text-center text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            👋 Навчання завершено{student.endedAt && ` ${formatDayShort(student.endedAt)}`}
+            {t.student.finishedOn(student.endedAt && formatDayShort(student.endedAt))}
           </div>
           <Button variant="primary" className="w-full" onClick={() => setSheet('resume')}>
-            <IconUndo className="h-4 w-4" /> Учень повертається до занять
+            <IconUndo className="h-4 w-4" /> {t.student.comesBack}
           </Button>
           <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
-            <IconArchive className="h-4 w-4" /> {student.archived ? 'Показати у списку учнів' : 'Сховати в архів'}
+            <IconArchive className="h-4 w-4" /> {student.archived ? t.student.showInList : t.student.hide}
           </Button>
         </div>
       ) : (
         <Button variant="secondary" className="w-full text-slate-500" onClick={() => setSheet('end')}>
-          👋 Завершити навчання
+          {t.endStudies.button}
         </Button>
       )}
 
@@ -324,19 +327,19 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
   let sub: ReactNode
   if (b.debtAmount > 0) {
     tone = 'from-rose-500 to-pink-600 shadow-rose-500/30'
-    label = `Не оплачено ${lessonsWord(b.debtCount)}`
+    label = t.student.unpaidLessons(lessonsWord(b.debtCount))
     value = <AnimatedMoney value={b.debtAmount} />
-    sub = 'Заняття вже відбулися, але ще не оплачені'
+    sub = t.student.unpaidText
   } else if (b.prepaidLessons > 0 || b.moneyLeft > 0) {
     tone = 'from-emerald-500 to-teal-600 shadow-emerald-500/30'
-    label = 'Оплачено наперед'
-    value = `ще ${lessonsWord(b.prepaidLessons)}`
-    sub = [b.packageLeft ? `з пакета: ${b.packageLeft}` : '', b.moneyLeft ? `на балансі ${fmtMoney(b.moneyLeft)}` : ''].filter(Boolean).join(' · ')
+    label = t.student.prepaidTitle
+    value = t.student.more(lessonsWord(b.prepaidLessons))
+    sub = [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
   } else {
     tone = 'from-indigo-500 to-violet-600 shadow-indigo-500/30'
-    label = 'Баланс'
-    value = 'Все оплачено ✓'
-    sub = price ? `Наступне заняття — ${fmtMoney(price)}` : 'Боргів немає'
+    label = t.student.balance
+    value = t.student.allPaid
+    sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noDebt
   }
   return (
     <div className={cx('animate-fade-up rounded-[28px] bg-linear-to-br p-5 text-white shadow-xl [animation-delay:60ms]', tone)}>
@@ -347,28 +350,22 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
         onClick={onPay}
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white/95 text-[15px] font-semibold text-slate-900 shadow-sm transition active:scale-[0.97]"
       >
-        <IconPlus className="h-5 w-5" /> Записати оплату
+        <IconPlus className="h-5 w-5" /> {t.student.record}
       </button>
     </div>
   )
 }
 
-const PAYMENT_META: Record<PaymentKind, { label: string; desc: string; icon: ReactNode; iconCls: string }> = {
+const PAYMENT_META: Record<PaymentKind, { icon: ReactNode; iconCls: string }> = {
   money: {
-    label: 'Оплата за заняття',
-    desc: 'Гроші за одне чи кілька занять',
     icon: <IconWallet className="h-5 w-5" />,
     iconCls: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300',
   },
   package: {
-    label: 'Пакет занять',
-    desc: 'Наперед за кілька занять за спеціальною ціною',
     icon: <IconPackage className="h-5 w-5" />,
     iconCls: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300',
   },
   refund: {
-    label: 'Повернення',
-    desc: 'Повернули гроші за невикористані заняття',
     icon: <IconUndo className="h-5 w-5" />,
     iconCls: 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300',
   },
@@ -408,15 +405,15 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 
   const quick: { label: string; value: number }[] = []
   if (kind === 'money') {
-    if (price) quick.push({ label: `1 заняття`, value: price })
-    if (b && b.debtAmount > 0 && b.debtAmount !== price) quick.push({ label: `весь борг`, value: b.debtAmount })
-    if (price) quick.push({ label: '4 заняття', value: price * 4 })
+    if (price) quick.push({ label: t.student.oneLesson, value: price })
+    if (b && b.debtAmount > 0 && b.debtAmount !== price) quick.push({ label: t.student.wholeDebt, value: b.debtAmount })
+    if (price) quick.push({ label: t.student.fourLessons, value: price * 4 })
   }
 
   const kinds = (['money', 'package', 'refund'] as PaymentKind[]).filter((k) => k !== 'refund' || canRefund)
 
   return (
-    <Sheet title="Записати оплату" subtitle={student.name} onClose={onClose}>
+    <Sheet title={t.student.record} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
           <div className="space-y-2">
@@ -435,8 +432,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 >
                   <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', m.iconCls)}>{m.icon}</div>
                   <div className="min-w-0 flex-1">
-                    <div className="text-[15px] font-semibold">{m.label}</div>
-                    <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">{m.desc}</div>
+                    <div className="text-[15px] font-semibold">{t.student.kinds[k].label}</div>
+                    <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">{t.student.kinds[k].desc}</div>
                   </div>
                   <div className={cx('flex h-5 w-5 items-center justify-center rounded-full border-2 transition', on ? 'border-indigo-500 bg-indigo-500' : 'border-slate-300 dark:border-slate-600')}>
                     {on && <div className="h-2 w-2 animate-pop rounded-full bg-white" />}
@@ -448,12 +445,12 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 
           {kind === 'money' && b && b.debtAmount > 0 && (
             <Hint>
-              Зараз не оплачено <b>{lessonsWord(b.debtCount)}</b> на <b>{fmtMoney(b.debtAmount)}</b>. Оплата спершу покриє найстаріші з них.
+              <Rich text={t.student.debtHint(lessonsWord(b.debtCount), fmtMoney(b.debtAmount))} />
             </Hint>
           )}
 
           {kind === 'package' && (
-            <Field label="Скільки занять у пакеті?">
+            <Field label={t.student.howMany}>
               <div className="flex flex-wrap gap-2">
                 {[4, 8, 10, 12].map((n) => (
                   <button
@@ -471,13 +468,13 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     {n}
                   </button>
                 ))}
-                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => setCount(Number(v))} className="w-20 min-h-10!" aria-label="Інша кількість" />
+                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => setCount(Number(v))} className="w-20 min-h-10!" aria-label={t.student.otherCount} />
               </div>
             </Field>
           )}
 
           {kind === 'refund' && (
-            <Field label="Що повертаєте?">
+            <Field label={t.student.whatRefund}>
               <div className="space-y-2">
                 {openPackages.map((p) => (
                   <button
@@ -489,9 +486,9 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     }}
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === p.paymentId ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
-                    <div className="font-semibold">Залишок пакета від {formatDayShort(p.date)}</div>
+                    <div className="font-semibold">{t.student.packageRest(formatDayShort(p.date))}</div>
                     <div className="text-xs text-slate-500">
-                      невикористано {lessonsWord(p.left)} з {p.total} · пакет буде закрито
+                      {t.student.packageRestText(lessonsWord(p.left), p.total)}
                     </div>
                   </button>
                 ))}
@@ -504,8 +501,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     }}
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === '' ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
-                    <div className="font-semibold">Передоплату</div>
-                    <div className="text-xs text-slate-500">на балансі {fmtMoney(b?.moneyLeft ?? 0)}</div>
+                    <div className="font-semibold">{t.student.prepayment}</div>
+                    <div className="text-xs text-slate-500">{t.student.onBalance(fmtMoney(b?.moneyLeft ?? 0))}</div>
                   </button>
                 )}
               </div>
@@ -513,8 +510,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
           )}
 
           <Field
-            label={kind === 'refund' ? 'Скільки повернули, ₴' : kind === 'package' ? 'Вартість пакета, ₴' : 'Скільки заплатили, ₴'}
-            hint={kind === 'package' && count > 0 && Number(amount) > 0 ? `Виходить ${fmtMoney(Math.round((Number(amount) / count) * 100) / 100)} за одне заняття` : undefined}
+            label={t.student.amount[kind]}
+            hint={kind === 'package' && count > 0 && Number(amount) > 0 ? t.student.unitPrice(fmtMoney(Math.round((Number(amount) / count) * 100) / 100)) : undefined}
           >
             <MoneyInput value={amount} onValue={setAmount} className="text-lg font-semibold" />
           </Field>
@@ -529,11 +526,11 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
           )}
 
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Дата оплати">
+            <Field label={t.student.paymentDate}>
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
-            <Field label="Коментар">
-              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Напр.: на картку" />
+            <Field label={t.student.comment}>
+              <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.commentPlaceholder} />
             </Field>
           </div>
 
@@ -554,11 +551,11 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 note: note.trim() || undefined,
               }
               void store.put('payments', p)
-              toast(kind === 'refund' ? 'Повернення записано' : `Оплату ${fmtMoney(p.amount)} записано`)
+              toast(kind === 'refund' ? t.student.refundSaved : t.student.paymentSaved(fmtMoney(p.amount)))
               close()
             }}
           >
-            Зберегти
+            {t.common.save}
           </Button>
         </div>
       )}
@@ -579,36 +576,36 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
   const priceChanged = Number(price) !== current
 
   return (
-    <Sheet title="Про учня" onClose={onClose}>
+    <Sheet title={t.student.aboutTitle} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="Ім’я учня">
+          <Field label={t.student.name}>
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Дата народження" hint="Нагадаємо заздалегідь у розкладі.">
+          <Field label={t.students.birthday} hint={t.student.remindHint}>
             <Input type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)} />
           </Field>
           <div className="grid grid-cols-2 gap-2">
-            <Field label="Телефон учня">
-              <Input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+380…" />
+            <Field label={t.student.phone}>
+              <Input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={t.common.phonePlaceholder} />
             </Field>
-            <Field label="Telegram учня">
-              <Input value={telegram} onChange={(e) => setTelegram(e.target.value)} placeholder="@нікнейм" />
+            <Field label={t.student.telegram}>
+              <Input value={telegram} onChange={(e) => setTelegram(e.target.value)} placeholder={t.common.telegramPlaceholder} />
             </Field>
           </div>
-          <Field label="Коротко про учня">
-            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Напр.: 9 клас, готується до НМТ" />
+          <Field label={t.student.short}>
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.shortPlaceholder} />
           </Field>
-          <p className="-mt-2 text-xs text-slate-500">Контакти батьків — у розділі «Батьки та контакти» на сторінці учня.</p>
-          <Field label="Ціна одного заняття, ₴">
+          <p className="-mt-2 text-xs text-slate-500">{t.student.parentsHint}</p>
+          <Field label={t.students.price}>
             <MoneyInput value={price} onValue={setPrice} />
           </Field>
           {priceChanged && (
             <div className="animate-fade-up space-y-2">
-              <Field label="Нова ціна діє з">
+              <Field label={t.student.newPriceFrom}>
                 <Input type="date" value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} />
               </Field>
-              <Hint>Заняття до цієї дати залишаться за старою ціною ({fmtMoney(current)}).</Hint>
+              <Hint>{t.student.oldPrice(fmtMoney(current))}</Hint>
             </div>
           )}
           <Button
@@ -628,11 +625,11 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
                 telegram: telegram.trim().replace(/^@/, '') || undefined,
                 prices,
               })
-              toast('Збережено')
+              toast(t.common.saved)
               close()
             }}
           >
-            Зберегти
+            {t.common.save}
           </Button>
         </div>
       )}
@@ -649,25 +646,25 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
   const [from, setFrom] = useState(today())
 
   return (
-    <Sheet title="Додати день занять" subtitle={student.name} onClose={onClose}>
+    <Sheet title={t.student.addSlotTitle} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="День тижня">
+          <Field label={t.student.weekday}>
             <WeekdayPicker selected={weekday ? [weekday] : []} onToggle={setWeekday} />
           </Field>
-          <Field label="Початок">
+          <Field label={t.common.start}>
             <Input type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
           </Field>
-          <Field label="Тривалість">
+          <Field label={t.common.duration}>
             <DurationPicker value={duration} onChange={setDuration} />
           </Field>
-          <Field label="Предмет">
+          <Field label={t.common.subject}>
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
-          <Field label="Починаючи з">
+          <Field label={t.student.startingFromLabel}>
             <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
-          <Hint>Щоб змінити час постійного заняття: видаліть старий день і додайте новий. Минулі заняття не зміняться.</Hint>
+          <Hint>{t.student.slotHint}</Hint>
           <Button
             variant="primary"
             size="lg"
@@ -675,11 +672,11 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
             disabled={!weekday || !time || duration <= 0}
             onClick={() => {
               void store.put('schedules', { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId } satisfies Schedule)
-              toast('День додано до розкладу')
+              toast(t.student.slotAdded)
               close()
             }}
           >
-            {weekday ? `Додати: ${weekdayEvery(weekday)} о ${time}` : 'Оберіть день'}
+            {weekday ? t.student.addSlot(t.dates.everyAt(weekdayEvery(weekday), time)) : t.student.chooseDay}
           </Button>
         </div>
       )}

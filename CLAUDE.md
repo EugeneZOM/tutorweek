@@ -13,12 +13,13 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 - `src/domain/` — pure logic without React (occurrences, FIFO payment allocation, finances). Cover changes with tests.
 - `src/data/` — stores: Firestore or localStorage, behind the `Store` interface; backups.
 - `src/screens/`, `src/ui/` — screens and shared components.
+- `src/i18n/` — translations and the current language.
 - `vite.site.ts` — puts `VITE_SITE_URL` into `index.html`, generates `robots.txt` and `sitemap.xml`.
 
 ## Rules
 
 - Billing and data model rules are in `SPEC.md`. Read it before changing them, and update it with the change.
-- UI texts are in Ukrainian.
+- UI texts exist in Ukrainian and English: add them to both `src/i18n/uk.ts` and `src/i18n/en.ts`, never inline. Read `t` while rendering, not into module constants.
 - A component file exports only components; hooks and helpers live in their own files.
 - Stored data must keep loading: don't rename or drop fields, storage keys or the backup format without a migration.
 - Firebase is loaded lazily: import `src/data/firebase.ts` only from `CloudApp`; read the config from `src/data/config.ts`.

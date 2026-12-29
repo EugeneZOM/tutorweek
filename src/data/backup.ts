@@ -1,4 +1,5 @@
 import { datePart, formatDuration, nowStr, timePart, today } from '../domain/dates'
+import { t } from '../i18n'
 import type { Ledger } from '../domain/ledger'
 import type { AppData, CollectionName } from '../domain/types'
 import { COLLECTIONS, emptyData, type Store } from './store'
@@ -26,24 +27,24 @@ export interface ParsedBackup {
   counts: Record<CollectionName, number>
 }
 
-/** Validates a backup file. Throws a user-readable Ukrainian message on bad input. */
+/** Validates a backup file. Throws a message for the user on bad input. */
 export function parseBackup(text: string): ParsedBackup {
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new Error('Це не файл резервної копії (не вдалося прочитати JSON).')
+    throw new Error(t.backup.notJson)
   }
   const file = raw as Partial<BackupFile>
   if (!file || typeof file !== 'object' || ![APP, OLD_APP].includes(file.app as string) || typeof file.data !== 'object' || !file.data) {
-    throw new Error('Цей файл не схожий на резервну копію застосунку «TutorWeek».')
+    throw new Error(t.backup.foreign)
   }
   const data = emptyData()
   const counts = {} as Record<CollectionName, number>
   for (const c of COLLECTIONS) {
     const list = (file.data as Partial<AppData>)[c] ?? []
     if (!Array.isArray(list) || list.some((d) => !d || typeof d !== 'object' || typeof (d as { id?: unknown }).id !== 'string')) {
-      throw new Error(`Файл пошкоджений: неправильний розділ «${c}».`)
+      throw new Error(t.backup.damaged(c))
     }
     ;(data[c] as unknown[]) = list
     counts[c] = list.length
@@ -58,30 +59,21 @@ export async function restoreBackup(store: Store, data: AppData) {
 
 // ---------- CSV tables (Excel / Google Sheets) ----------
 
-const STATUS_UA: Record<string, string> = {
-  planned: 'заплановано',
-  done: 'проведено',
-  cancelled: 'скасовано',
-  missed: 'пропуск',
-  paused: 'канікули',
-}
-const KIND_UA: Record<string, string> = { money: 'оплата', package: 'пакет', refund: 'повернення' }
-
 function csv(rows: (string | number | undefined)[][]): string {
   const cell = (v: string | number | undefined) => {
     const s = v === undefined ? '' : String(v)
-    return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+    return s.includes(t.csv.separator) || /["\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
-  // ";" separator + BOM: opens correctly in Excel with Ukrainian locale and in Google Sheets
-  return '﻿' + rows.map((r) => r.map(cell).join(';')).join('\r\n')
+  // BOM and the language's separator: opens correctly in Excel and in Google Sheets
+  return '﻿' + rows.map((r) => r.map(cell).join(t.csv.separator)).join('\r\n')
 }
 
-const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', t.csv.decimal)
 
 /** All lessons up to today (and planned ones up to the horizon) with payment state. */
 export function lessonsCsv(data: AppData, ledger: Ledger): string {
   const subjects = new Map(data.subjects.map((s) => [s.id, s.name]))
-  const rows: (string | number | undefined)[][] = [['Дата', 'Час', 'Учень', 'Предмет', 'Тривалість', 'Статус', 'Ціна, ₴', 'Не оплачено, ₴', 'Нотатка']]
+  const rows: (string | number | undefined)[][] = [t.csv.lessons]
   const all = [...ledger.byStudent.values()].flatMap((sl) => sl.occurrences.map((o) => ({ o, sl })))
   all.sort((a, b) => a.o.start.localeCompare(b.o.start))
   for (const { o, sl } of all) {
@@ -92,7 +84,7 @@ export function lessonsCsv(data: AppData, ledger: Ledger): string {
       sl.student.name,
       o.subjectId ? subjects.get(o.subjectId) : '',
       formatDuration(o.duration),
-      STATUS_UA[o.effectiveStatus] ?? o.effectiveStatus,
+      t.csv.status[o.effectiveStatus],
       num(o.price),
       alloc ? num(alloc.unpaid) : '',
       o.note,
@@ -103,9 +95,9 @@ export function lessonsCsv(data: AppData, ledger: Ledger): string {
 
 export function paymentsCsv(data: AppData): string {
   const names = new Map(data.students.map((s) => [s.id, s.name]))
-  const rows: (string | number | undefined)[][] = [['Дата', 'Учень', 'Тип', 'Сума, ₴', 'Занять у пакеті', 'Коментар']]
+  const rows: (string | number | undefined)[][] = [t.csv.payments]
   for (const p of [...data.payments].sort((a, b) => a.date.localeCompare(b.date))) {
-    rows.push([p.date, names.get(p.studentId), KIND_UA[p.kind], num(p.kind === 'refund' ? -p.amount : p.amount), p.lessonsCount, p.note])
+    rows.push([p.date, names.get(p.studentId), t.csv.kind[p.kind], num(p.kind === 'refund' ? -p.amount : p.amount), p.lessonsCount, p.note])
   }
   return csv(rows)
 }

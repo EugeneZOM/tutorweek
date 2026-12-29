@@ -16,7 +16,7 @@ Commit messages are short and in English. Project rules for people and AI assist
 
 ## Rules
 
-- UI texts are in Ukrainian.
+- UI texts exist in Ukrainian and English: add them to both `src/i18n/uk.ts` and `src/i18n/en.ts`, never inline. Read `t` while rendering, not into module constants.
 - Billing and data model rules are in [SPEC.md](SPEC.md). Update it together with the change.
 - Stored data must keep loading: don't rename or drop fields, storage keys or the backup format without a migration.
 - No project IDs or keys in the repository: they belong in `.env.local` and `.firebaserc`.

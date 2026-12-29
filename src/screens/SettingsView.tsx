@@ -6,10 +6,12 @@ import type { CalendarAccess } from '../data/googleCalendar'
 import { newId } from '../data/store'
 import { today } from '../domain/dates'
 import type { Break, Subject, SubjectColor } from '../domain/types'
+import { getLang, setLang, LANGUAGES, t } from '../i18n'
+import { Rich } from '../ui/Rich'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons'
 import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } from '../ui/kit'
-import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../ui/subjectColors'
+import { COLOR_ORDER, SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
 import { CalendarSection } from './CalendarSection'
@@ -44,7 +46,7 @@ export function SettingsView({
   const [checking, setChecking] = useState(false)
   const empty = isEmpty(data)
   const demo = demoCount(data)
-  const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, 'uk'))
+  const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, t.locale))
 
   const usage = (id: string) => {
     const students = new Set(data.schedules.filter((s) => s.subjectId === id).map((s) => s.studentId))
@@ -54,20 +56,20 @@ export function SettingsView({
   return (
     <div className="space-y-6">
       <header className="animate-fade-up px-1">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">Предмети, відпустка, дані</div>
-        <h1 className="text-[28px] leading-tight font-bold tracking-tight">Налаштування</h1>
+        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{t.settings.subtitle}</div>
+        <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.settings.title}</h1>
       </header>
 
       <Section
-        title="Предмети"
+        title={t.settings.subjects}
         action={
           <Button variant="ghost" size="sm" onClick={() => setEditing('new')}>
-            <IconPlus className="h-4 w-4" /> Додати
+            <IconPlus className="h-4 w-4" /> {t.common.add}
           </Button>
         }
       >
         {subjects.length === 0 ? (
-          <Empty title="Предметів ще немає">Додайте предмети, щоб бачити їх у розкладі й рахувати заробіток окремо по кожному.</Empty>
+          <Empty title={t.settings.noSubjects}>{t.settings.noSubjectsText}</Empty>
         ) : (
           <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
             {subjects.map((s) => {
@@ -77,7 +79,7 @@ export function SettingsView({
                   <SubjectDot subject={s} className="h-3.5 w-3.5" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{s.name}</span>
-                    <span className="text-xs text-slate-500">{n ? `учнів у розкладі: ${n}` : 'поки не використовується'}</span>
+                    <span className="text-xs text-slate-500">{n ? t.settings.studentsInSchedule(n) : t.settings.unused}</span>
                   </span>
                   <IconChevronRight className="h-4 w-4 text-slate-300" />
                 </button>
@@ -88,22 +90,22 @@ export function SettingsView({
       </Section>
 
       <Section
-        title="Моя відпустка"
+        title={t.settings.vacation}
         action={
           <Button variant="ghost" size="sm" onClick={() => setVacation('new')}>
-            <IconPlus className="h-4 w-4" /> Додати
+            <IconPlus className="h-4 w-4" /> {t.common.add}
           </Button>
         }
       >
         <BreakList onEdit={setVacation} />
       </Section>
 
-      <Section title="Тестові дані">
+      <Section title={t.settings.demo}>
         <Card className="space-y-3">
           {demo > 0 ? (
             <>
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Зараз у застосунку є <b>тестові дані</b>: вигадані учні, заняття й оплати. Коли надивитесь — видаліть їх і починайте зі своїми учнями.
+                <Rich text={t.settings.demoPresent} />
               </p>
               <Button
                 variant="danger"
@@ -115,13 +117,13 @@ export function SettingsView({
                   setBusy(false)
                 }}
               >
-                <IconTrash className="h-4 w-4" /> Видалити тестові дані
+                <IconTrash className="h-4 w-4" /> {t.settings.removeDemo}
               </Button>
             </>
           ) : empty ? (
             <>
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Хочете спершу роздивитися, як усе працює? Додамо 8 вигаданих учнів з розкладом, оплатами, пакетами, боргами, канікулами й днями народження.
+                {t.settings.demoOffer}
               </p>
               <Button
                 variant="primary"
@@ -131,15 +133,15 @@ export function SettingsView({
                   setBusy(true)
                   await addDemoData(store, today())
                   setBusy(false)
-                  toast('Тестові дані додано')
+                  toast(t.settings.demoAdded)
                 }}
               >
-                <IconSparkles className="h-4 w-4" /> Додати тестові дані
+                <IconSparkles className="h-4 w-4" /> {t.settings.addDemo}
               </Button>
             </>
           ) : (
             <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-              Тестові дані можна додати лише в порожній застосунок — щоб вони не змішалися з вашими справжніми учнями.
+              {t.settings.demoBlocked}
             </p>
           )}
         </Card>
@@ -147,7 +149,11 @@ export function SettingsView({
 
       <CalendarSection calendar={calendar} />
 
-      <Section title="Оформлення">
+      <Section title={t.settings.language}>
+        <Segmented value={getLang()} onChange={setLang} options={LANGUAGES} />
+      </Section>
+
+      <Section title={t.settings.appearance}>
         <Segmented
           value={theme}
           onChange={(t) => {
@@ -155,58 +161,57 @@ export function SettingsView({
             setThemePref(t)
           }}
           options={[
-            { value: 'system', label: '🌓 Авто' },
-            { value: 'light', label: '☀️ Світла' },
-            { value: 'dark', label: '🌙 Темна' },
+            { value: 'system', label: t.settings.themes.system },
+            { value: 'light', label: t.settings.themes.light },
+            { value: 'dark', label: t.settings.themes.dark },
           ]}
         />
         <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
-          {theme === 'system' ? 'Авто — як на телефоні чи комп’ютері: вдень світла, ввечері темна (якщо так налаштовано).' : 'Тема зберігається для цього пристрою.'}
+          {theme === 'system' ? t.settings.themeAuto : t.settings.themeSaved}
         </p>
       </Section>
 
-      <Section title="Застосунок на пристрої">
+      <Section title={t.settings.app}>
         <Card className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
           <div className="min-w-0 flex-1">
-            <div className="font-semibold">{isStandalone() ? 'Встановлено ✓' : 'Встановіть як програму'}</div>
+            <div className="font-semibold">{isStandalone() ? t.settings.installed : t.settings.installIt}</div>
             <div className="text-xs text-slate-500">iPhone, Android, Mac, Windows</div>
           </div>
           <Button size="sm" onClick={onInstall}>
-            Інструкція
+            {t.settings.instructions}
           </Button>
         </Card>
         <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
-          Поділитися з іншим репетитором: <a className="font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
+          {t.settings.share} <a className="font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
         </p>
       </Section>
 
       <BackupSection />
 
-      <Section title="Збереження даних">
+      <Section title={t.settings.storage}>
         <Card className="space-y-3">
           {cloud ? (
             <>
               <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                Дані зберігаються в хмарі й однакові на всіх пристроях, де ви увійшли{account?.email ? ' як ' : ''}
-                {account?.email && <b>{account.email}</b>}. Без інтернету все працює — зміни синхронізуються пізніше.
+                <Rich text={t.settings.cloud(account?.email)} />
               </p>
               {account && (
                 <Button className="w-full" onClick={account.onSignOut}>
-                  Вийти з акаунта
+                  {t.settings.signOut}
                 </Button>
               )}
             </>
           ) : (
             <Hint>
-              <b>Дані зберігаються лише на цьому пристрої.</b> Щоб бачити ті самі дані на телефоні й комп’ютері, потрібно підключити хмарне збереження з входом через Google.
+              <Rich text={t.settings.local} />
             </Hint>
           )}
         </Card>
       </Section>
 
       <div className="space-y-2 pb-2 text-center">
-        <p className="text-xs text-slate-400">TutorWeek · версія 0.3 · збірка {buildLabel()}</p>
+        <p className="text-xs text-slate-400">{t.settings.version('0.3', buildLabel())}</p>
         <button
           className="text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
           disabled={checking}
@@ -216,10 +221,10 @@ export function SettingsView({
             // give a freshly found version a moment to download
             if (found && !isUpdateReady()) await new Promise((r) => setTimeout(r, 2500))
             setChecking(false)
-            if (!found && !isUpdateReady()) toast('У вас остання версія ✓')
+            if (!found && !isUpdateReady()) toast(t.settings.upToDate)
           }}
         >
-          {checking ? 'Перевіряю…' : 'Перевірити оновлення'}
+          {checking ? t.settings.checking : t.settings.checkUpdates}
         </button>
       </div>
 
@@ -234,30 +239,30 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
   const [name, setName] = useState(subject?.name ?? '')
   const [color, setColor] = useState<SubjectColor>(subject?.color ?? nextColor(data.subjects))
   const duplicate = data.subjects.some((s) => s.id !== subject?.id && s.name.toLowerCase() === name.trim().toLowerCase())
-  const suggestions = SUBJECT_SUGGESTIONS.filter((s) => !data.subjects.some((x) => x.name.toLowerCase() === s.toLowerCase()))
+  const suggestions = t.subjectSuggestions.filter((s) => !data.subjects.some((x) => x.name.toLowerCase() === s.toLowerCase()))
 
   const remove = async (close: () => void) => {
     if (!subject) return
     const ok = await confirmAction({
-      title: `Видалити «${subject.name}»?`,
-      message: 'Заняття та розклад залишаться, просто без предмета.',
-      confirmLabel: 'Видалити',
+      title: t.settings.deleteSubjectTitle(subject.name),
+      message: t.settings.deleteSubjectText,
+      confirmLabel: t.common.delete,
       danger: true,
     })
     if (!ok) return
     for (const s of data.schedules) if (s.subjectId === subject.id) void store.put('schedules', { ...s, subjectId: undefined })
     for (const l of data.lessons) if (l.subjectId === subject.id) void store.put('lessons', { ...l, subjectId: undefined })
     void store.remove('subjects', subject.id)
-    toast('Предмет видалено')
+    toast(t.settings.subjectDeleted)
     close()
   }
 
   return (
-    <Sheet title={subject ? 'Предмет' : 'Новий предмет'} onClose={onClose}>
+    <Sheet title={subject ? t.common.subject : t.settings.newSubject} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label="Назва" hint={duplicate ? <span className="text-rose-600">Такий предмет уже є</span> : undefined}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Напр.: Математика" />
+          <Field label={t.settings.subjectName} hint={duplicate ? <span className="text-rose-600">{t.settings.duplicate}</span> : undefined}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t.settings.subjectPlaceholder} />
           </Field>
           {!subject && suggestions.length > 0 && (
             <div className="-mt-2 flex flex-wrap gap-1.5">
@@ -268,7 +273,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
               ))}
             </div>
           )}
-          <Field label="Колір">
+          <Field label={t.settings.color}>
             <div className="flex flex-wrap gap-2.5">
               {COLOR_ORDER.map((c) => (
                 <button
@@ -292,15 +297,15 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
             disabled={!name.trim() || duplicate}
             onClick={() => {
               void store.put('subjects', { ...(subject ?? { id: newId() }), name: name.trim(), color } satisfies Subject)
-              toast(subject ? 'Збережено' : 'Предмет додано')
+              toast(subject ? t.common.saved : t.settings.subjectAdded)
               close()
             }}
           >
-            {subject ? 'Зберегти' : 'Додати предмет'}
+            {subject ? t.common.save : t.settings.addSubject}
           </Button>
           {subject && (
             <Button variant="danger" size="sm" className="w-full" onClick={() => remove(close)}>
-              <IconTrash className="h-4 w-4" /> Видалити предмет
+              <IconTrash className="h-4 w-4" /> {t.settings.deleteSubject}
             </Button>
           )}
         </div>

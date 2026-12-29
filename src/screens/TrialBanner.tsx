@@ -1,6 +1,8 @@
 import { demoCount, isTrialMode } from '../data/demo'
 import { useData } from '../data/useData'
+import { t } from '../i18n'
 import { Button, Warning } from '../ui/kit'
+import { Rich } from '../ui/Rich'
 import { confirmRemoveDemo } from './confirmRemoveDemo'
 
 /** Shown on every screen while there is demo data. */
@@ -12,13 +14,7 @@ export function TrialBanner({ onRemoved }: { onRemoved: () => void }) {
     <div className="mb-4">
       <Warning>
         <p>
-          {trial ? (
-            <>
-              <b>Тестовий режим: дані вигадані.</b> Усе, що ви створите зараз, теж пробне й видалиться разом із ними.
-            </>
-          ) : (
-            <b>Поруч зі справжніми учнями є тестові дані.</b>
-          )}
+          <Rich text={trial ? t.demo.bannerTrial : t.demo.bannerMixed} />
         </p>
         <Button
           size="sm"
@@ -27,7 +23,7 @@ export function TrialBanner({ onRemoved }: { onRemoved: () => void }) {
             if (await confirmRemoveDemo(rawStore, data)) onRemoved()
           }}
         >
-          {trial ? 'Видалити тестові й почати' : 'Видалити тестові дані'}
+          {trial ? t.demo.removeAndStart : t.demo.remove}
         </Button>
       </Warning>
     </div>

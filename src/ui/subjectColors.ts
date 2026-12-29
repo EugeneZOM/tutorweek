@@ -19,5 +19,3 @@ export function nextColor(subjects: Subject[]): SubjectColor {
   const used = new Set(subjects.map((s) => s.color))
   return COLOR_ORDER.find((c) => !used.has(c)) ?? COLOR_ORDER[subjects.length % COLOR_ORDER.length]
 }
-
-export const SUBJECT_SUGGESTIONS = ['Математика', 'Українська мова', 'Англійська мова', 'Історія', 'Фізика', 'Хімія', 'Біологія', 'Підготовка до школи']
