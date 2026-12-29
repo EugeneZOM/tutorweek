@@ -3,7 +3,7 @@ import { useData } from '../data/useData'
 import { addDays, datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
 import { planResume, previousSlots } from '../domain/studies'
 import { newId } from '../data/store'
-import { lessonSpan } from '../domain/occurrences'
+import { lessonSpan, settleEnd } from '../domain/occurrences'
 import type { Student } from '../domain/types'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -115,8 +115,9 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
 }
 
 /** "The student is back": choose the return date and optionally restore the previous weekly slots. */
-export function ResumeSheet({ student, onClose }: { student: Student; onClose: () => void }) {
+export function ResumeSheet({ student: saved, onClose }: { student: Student; onClose: () => void }) {
   const { data, store } = useData()
+  const student = settleEnd(data, saved, today())
   const slots = previousSlots(data, student)
   const [date, setDate] = useState(today())
   const [restore, setRestore] = useState(slots.length > 0)

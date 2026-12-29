@@ -176,6 +176,12 @@ export function studentBalance(
   return { ...res, packageLeft, prepaidLessons }
 }
 
+/** What can still be given back: the unused part of a package, or (without one) the prepaid money. */
+export function refundable(balance: BillingResult, packageId: string): number {
+  const pkg = balance.packages.find((p) => p.paymentId === packageId && p.left > 0)
+  return pkg ? round(pkg.left * pkg.unitPrice) : balance.moneyLeft
+}
+
 /** Payment cash effect: positive for money/package, negative for refund. */
 export function cashAmount(p: Payment): number {
   return p.kind === 'refund' ? -p.amount : p.amount

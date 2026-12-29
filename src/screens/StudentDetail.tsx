@@ -4,9 +4,9 @@ import { telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import type { StudentBalance } from '../domain/billing'
+import { refundable, round, type StudentBalance } from '../domain/billing'
 import { datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
-import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
+import { currentPrice, lessonSpan, settleEnd, type Occurrence } from '../domain/occurrences'
 import { defaultSlotStart, hasLessonOn, planSlotRemoval } from '../domain/studies'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
@@ -79,7 +79,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const ended = !!student.endedAt || student.archived
 
   const toggleArchive = () => {
-    void store.put('students', { ...student, archived: !student.archived })
+    // showing again must not change the bill: an end that was only implied by the archive is written down
+    void store.put('students', student.archived ? { ...settleEnd(data, student, d), archived: false } : { ...student, archived: true })
     toast(student.archived ? t.student.unarchived : t.student.archived)
     if (!student.archived) onBack()
   }
@@ -388,26 +389,26 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 
   const [kind, setKind] = useState<PaymentKind>(initialKind)
   const [date, setDate] = useState(today())
+  const refundSuggestion = (pid: string) => String((b && refundable(b, pid)) || '')
   const [amount, setAmount] = useState(() => {
-    if (initialKind === 'refund') {
-      const pkg = openPackages[0]
-      return pkg ? String(Math.round(pkg.left * pkg.unitPrice)) : String(b?.moneyLeft ?? '')
-    }
+    if (initialKind === 'refund') return refundSuggestion(openPackages[0]?.paymentId ?? '')
     return String(b && b.debtAmount > 0 ? b.debtAmount : price || '')
   })
   const [count, setCount] = useState(8)
   const [packageId, setPackageId] = useState(openPackages[0]?.paymentId ?? '')
   const [note, setNote] = useState('')
 
-  const refundSuggestion = (pid: string) => {
-    const pkg = openPackages.find((p) => p.paymentId === pid)
-    return pkg ? String(Math.round(pkg.left * pkg.unitPrice)) : String(b?.moneyLeft ?? '')
+  const packagePrice = (n: number) => String(round(price * n) || amount)
+  const changeCount = (n: number) => {
+    setCount(n)
+    setAmount(packagePrice(n))
   }
+  const refundLeft = b ? refundable(b, packageId) : 0
 
   const changeKind = (k: PaymentKind) => {
     setKind(k)
     if (k === 'money') setAmount(String(b && b.debtAmount > 0 ? b.debtAmount : price || ''))
-    if (k === 'package') setAmount(String(price * count || ''))
+    if (k === 'package') setAmount(String(round(price * count) || ''))
     if (k === 'refund') setAmount(refundSuggestion(packageId))
   }
 
@@ -464,10 +465,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <button
                     key={n}
                     type="button"
-                    onClick={() => {
-                      setCount(n)
-                      setAmount(String(price * n || amount))
-                    }}
+                    onClick={() => changeCount(n)}
                     className={cx(
                       'min-h-10 min-w-12 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
                       count === n ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 dark:bg-slate-800',
@@ -476,7 +474,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     {n}
                   </button>
                 ))}
-                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => setCount(Number(v))} className="w-20 min-h-10!" aria-label={t.student.otherCount} />
+                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => changeCount(Number(v))} className="w-20 min-h-10!" aria-label={t.student.otherCount} />
               </div>
             </Field>
           )}
@@ -541,6 +539,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
               <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.commentPlaceholder} />
             </Field>
           </div>
+
+          {kind === 'refund' && Number(amount) > refundLeft && <Warning>{t.student.refundOver(fmtMoney(refundLeft))}</Warning>}
 
           <Button
             variant="primary"

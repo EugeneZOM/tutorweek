@@ -422,6 +422,7 @@ export const en: Messages = {
     comment: 'Comment',
     commentPlaceholder: 'E.g. by card',
     refundSaved: 'Refund recorded',
+    refundOver: (money) => `This is more than what is left (${money}). The whole amount will still be subtracted from the money received.`,
     paymentSaved: (money) => `Payment of ${money} recorded`,
     aboutTitle: 'About the student',
     name: 'Student name',

@@ -43,6 +43,16 @@ export function currentPrice(student: Student | undefined, date: DateStr): numbe
   return priceAt(student, date)
 }
 
+/**
+ * The price to save with a lesson held on `date`; undefined follows the student's price for that day.
+ * `own` is the price already saved with the lesson, `typed` the price field, or null if left alone.
+ */
+export function priceToSave(student: Student | undefined, date: DateStr, own: number | undefined, typed: string | null): number | undefined {
+  // an empty or half-typed field changes nothing
+  const entered = typed !== null && typed.trim() !== '' && Number.isFinite(Number(typed)) ? Number(typed) : own
+  return Number.isFinite(entered) && entered !== priceAt(student, date) ? entered : undefined
+}
+
 /** Lessons that are billed: given ones and misses marked as paid. */
 export function isCharged(o: Occurrence): boolean {
   return o.charged
@@ -160,6 +170,16 @@ function legacyArchiveEnds(data: AppData): Map<string, DateStr> {
   for (const p of data.payments) bump(p.studentId, p.date)
   for (const l of data.lessons) bump(l.studentId, datePart(l.start))
   return result
+}
+
+/**
+ * A student archived by an early version, with the end of studies that is implied for them written
+ * down (today if there is no activity to go by). Lifting the archive without it would bill every week
+ * since.
+ */
+export function settleEnd(data: AppData, student: Student, today: DateStr): Student {
+  if (!student.archived || student.endedAt) return student
+  return { ...student, endedAt: legacyArchiveEnds(data).get(student.id) ?? today }
 }
 
 /** Earliest date anything could have happened — the start of the billing timeline. */

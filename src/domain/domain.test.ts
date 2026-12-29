@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { allocate } from './billing'
+import { allocate, refundable } from './billing'
 import { buildLedger, financeSummary } from './ledger'
-import { getOccurrences, scheduleLessonId } from './occurrences'
+import { getOccurrences, priceToSave, scheduleLessonId, settleEnd } from './occurrences'
 import type { AppData, Payment } from './types'
 
 const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01', amount: 500 }], archived: false }
@@ -340,5 +340,64 @@ describe('resume studies', () => {
     const d = data({ students: [{ ...student, archived: true }], payments: [money('p', '2026-11-09', 1000)] })
     const ledger = buildLedger(d, '2026-11-30T00:00')
     expect(ledger.byStudent.get('s1')!.balance.debtCount).toBe(0)
+  })
+})
+
+describe('archived by an old version and shown again', () => {
+  const now = '2026-12-30T00:00'
+  const archived = { ...student, archived: true }
+
+  it('keeps the same bill', () => {
+    const d = data({ students: [archived], payments: [money('p', '2026-11-09', 500)] })
+    const shown = { ...settleEnd(d, archived, '2026-12-30'), archived: false }
+    expect(shown.endedAt).toBe('2026-11-09')
+    const balance = (s: typeof student) => buildLedger({ ...d, students: [s] }, now).byStudent.get('s1')!.balance.debtAmount
+    expect(balance(shown)).toBe(balance(archived))
+  })
+
+  it('bills nothing for the time away after coming back', async () => {
+    const { planResume } = await import('./studies')
+    const d = data({ students: [archived], payments: [money('p', '2026-11-09', 1000)] })
+    const plan = planResume(d, settleEnd(d, archived, '2026-12-30'), '2027-01-04', true)
+    const after = { ...d, students: [plan.student], schedules: [...plan.close, ...plan.create.map((c, i) => ({ ...c, id: `n${i}` }))] }
+    expect(plan.create).toHaveLength(1)
+    expect(buildLedger(after, now).byStudent.get('s1')!.balance.debtCount).toBe(0)
+  })
+
+  it('leaves other students as they are', () => {
+    expect(settleEnd(data(), student, '2026-12-30')).toBe(student)
+  })
+})
+
+describe('lesson in progress', () => {
+  it('counts as planned in finances', () => {
+    const d = data()
+    const f = financeSummary(d, buildLedger(d, '2026-11-09T16:30'), '2026-11-09', '2026-11-09')
+    expect(f).toMatchObject({ earned: 0, forecastEarned: 500, expectedIncome: 500, plannedCount: 1 })
+  })
+})
+
+describe('price of a saved lesson', () => {
+  const s = { ...student, prices: [{ from: '2026-01-01', amount: 500 }, { from: '2026-11-15', amount: 600 }] }
+
+  it('follows the new day when nothing was set by hand', () => {
+    expect(priceToSave(s, '2026-11-16', undefined, null)).toBeUndefined()
+  })
+
+  it('keeps the lesson’s own or typed price', () => {
+    expect(priceToSave(s, '2026-11-16', 450, null)).toBe(450)
+    expect(priceToSave(s, '2026-11-16', undefined, '500')).toBe(500)
+    expect(priceToSave(s, '2026-11-16', 450, '')).toBe(450)
+    expect(priceToSave(s, '2026-11-16', 450, '600')).toBeUndefined()
+  })
+})
+
+describe('refundable', () => {
+  it('is the unused part of a package or the prepaid money', () => {
+    const res = allocate([pkg('k', '2026-11-01', 2000, 3), money('m', '2026-11-02', 300)], [])
+    expect(refundable(res, 'k')).toBe(2000)
+    expect(refundable(res, '')).toBe(300)
+    const used = allocate([pkg('k', '2026-11-01', 2000, 3)], getOccurrences(data(), '2026-11-02', '2026-11-02', '2026-11-03T00:00'))
+    expect(refundable(used, 'k')).toBe(1333.33)
   })
 })

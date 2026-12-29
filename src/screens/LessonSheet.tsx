@@ -5,7 +5,7 @@ import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
 import { breakEffect, stillScheduled } from '../domain/studies'
-import { findOverlaps, getOccurrences, priceAt, type Occurrence } from '../domain/occurrences'
+import { findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -44,7 +44,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
   const [date, setDate] = useState(datePart(o.start))
   const [time, setTime] = useState(timePart(o.start))
   const [duration, setDuration] = useState(o.duration)
-  const [price, setPrice] = useState(String(o.price))
+  const [typedPrice, setPrice] = useState<string | null>(null)
   const [note, setNote] = useState(o.note ?? '')
   const [subjectId, setSubjectId] = useState(o.subjectId)
   const [showMore, setShowMore] = useState(false)
@@ -52,17 +52,20 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
   const alloc = ledger.byStudent.get(o.studentId)?.balance.allocations.get(o.id)
   const forecast = ledger.byStudent.get(o.studentId)?.forecast.get(o.id)
 
+  // until typed over, the field follows the day: a lesson without its own price takes that day's one
+  const ownPrice = data.lessons.find((l) => l.id === o.id)?.price
+  const price = typedPrice ?? String(Number.isFinite(ownPrice) ? ownPrice : priceAt(student, date || datePart(o.start)))
+
   const newStart = combine(date, time)
   const moved = newStart !== o.start
   const changed =
-    moved || duration !== o.duration || Number(price) !== o.price || note.trim() !== (o.note ?? '') || subjectId !== o.subjectId
+    moved || duration !== o.duration || (typedPrice !== null && Number(typedPrice) !== o.price) || note.trim() !== (o.note ?? '') || subjectId !== o.subjectId
   const scheduleSubject = data.schedules.find((s) => s.id === o.scheduleId)?.subjectId
   const past = o.end <= now
 
   const build = (patch: Partial<Lesson>): Lesson => {
-    const defaultPrice = priceAt(student, date)
-    // a price field that is empty or half typed keeps the lesson's price
-    const entered = price.trim() !== '' && Number.isFinite(Number(price)) ? Number(price) : Number.isFinite(o.price) ? o.price : defaultPrice
+    // status buttons keep the old start, so the price is that of the day the lesson ends up on
+    const day = datePart(patch.start ?? newStart)
     return {
       id: o.id,
       studentId: o.studentId,
@@ -71,7 +74,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       start: newStart,
       duration,
       status: o.status,
-      price: entered !== defaultPrice ? entered : undefined,
+      price: priceToSave(student, day, ownPrice, typedPrice),
       note: note.trim() || undefined,
       // store only when it differs from the schedule's subject
       subjectId: subjectId !== scheduleSubject ? subjectId : undefined,

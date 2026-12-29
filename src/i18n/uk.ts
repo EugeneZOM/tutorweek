@@ -432,6 +432,7 @@ export const uk = {
     comment: 'Коментар',
     commentPlaceholder: 'Напр.: на картку',
     refundSaved: 'Повернення записано',
+    refundOver: (money: string) => `Це більше, ніж залишилось (${money}). Уся сума все одно відніметься від «Отримано».`,
     paymentSaved: (money: string) => `Оплату ${money} записано`,
     aboutTitle: 'Про учня',
     name: 'Ім’я учня',

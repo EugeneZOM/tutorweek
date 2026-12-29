@@ -13,6 +13,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
+import { openLayer } from './sheetStack'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
 
@@ -53,11 +54,13 @@ export function Sheet({
   }, [closing])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const layer = openLayer()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && layer.isTop() && close()
     window.addEventListener('keydown', onKey)
     lockScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
+      layer.remove()
       unlockScroll()
     }
   }, [close])
@@ -350,7 +353,7 @@ function useCountUp(value: number, duration = 650) {
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / duration)
       const eased = 1 - Math.pow(1 - p, 3)
-      setShown(a + (value - a) * eased)
+      setShown(p < 1 ? a + (value - a) * eased : value)
       if (p < 1) raf = requestAnimationFrame(tick)
       else from.current = value
     }
@@ -360,7 +363,8 @@ function useCountUp(value: number, duration = 650) {
       from.current = value
     }
   }, [value, duration])
-  return Math.round(shown)
+  // whole hryvnias while it runs, the exact figure once it stops
+  return shown === value ? value : Math.round(shown)
 }
 
 export function AnimatedMoney({ value }: { value: number }) {
