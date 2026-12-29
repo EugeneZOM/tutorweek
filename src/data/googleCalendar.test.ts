@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { eventsKey, googleEventId, syncCalendar } from './googleCalendar'
+import { calendarEvents } from '../domain/calendar'
+import type { AppData } from '../domain/types'
+import { eventsKey, googleEventId, needsSync, syncCalendar } from './googleCalendar'
+import { emptyData } from './store'
 
 const event = (id: string, title = 'Аня') => ({ id, title, start: '2026-01-05T16:00', end: '2026-01-05T17:00' })
 
@@ -42,5 +45,25 @@ describe('google calendar sync', () => {
     })
     expect(await syncCalendar('t', 'old', [event('a')])).toBe('fresh')
     expect(calls.slice(1)).toEqual(['POST calendars', 'POST calendars/fresh/events', `PUT calendars/fresh/events/${googleEventId('a')}`])
+  })
+})
+
+describe('needsSync', () => {
+  const data: AppData = {
+    ...emptyData(),
+    students: [{ id: 'a', name: 'Аня', prices: [], archived: false }],
+    schedules: [{ id: 's', studentId: 'a', weekday: 1, time: '16:00', duration: 60, from: '2026-01-05' }],
+  }
+  const sent = { enabled: true, syncedOn: '2026-01-05', syncedKey: eventsKey(calendarEvents(data, '2026-01-05T09:00')) }
+
+  it('ignores a new day with no edits, until the sync gets old', () => {
+    expect(needsSync(data, '2026-01-08T09:00', sent)).toBe(false)
+    expect(needsSync(data, '2026-01-12T09:00', sent)).toBe(true)
+  })
+
+  it('sees an edit, and nothing when turned off', () => {
+    const moved = { ...data, schedules: [{ ...data.schedules[0], time: '17:00' }] }
+    expect(needsSync(moved, '2026-01-06T09:00', sent)).toBe(true)
+    expect(needsSync(moved, '2026-01-06T09:00', { ...sent, enabled: false })).toBe(false)
   })
 })

@@ -13,6 +13,7 @@ import { COLOR_ORDER, SUBJECT_COLORS, SUBJECT_SUGGESTIONS, nextColor } from '../
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
 import { CalendarSection } from './CalendarSection'
+import type { CalendarSync } from './useCalendarSync'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
 import { buildLabel, checkForUpdate, isUpdateReady } from '../ui/pwa'
@@ -24,7 +25,17 @@ export interface Account {
   calendar: CalendarAccess
 }
 
-export function SettingsView({ account, cloud, onInstall }: { account?: Account; cloud: boolean; onInstall: () => void }) {
+export function SettingsView({
+  account,
+  calendar,
+  cloud,
+  onInstall,
+}: {
+  account?: Account
+  calendar: CalendarSync
+  cloud: boolean
+  onInstall: () => void
+}) {
   const { data, store, rawStore } = useData()
   const [editing, setEditing] = useState<Subject | 'new' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -134,7 +145,7 @@ export function SettingsView({ account, cloud, onInstall }: { account?: Account;
         </Card>
       </Section>
 
-      <CalendarSection access={account?.calendar} />
+      <CalendarSection calendar={calendar} />
 
       <Section title="Оформлення">
         <Segmented

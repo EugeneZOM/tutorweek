@@ -1,47 +1,15 @@
-import { useEffect, useMemo, useState } from 'react'
+import { confirmAction } from '../ui/format'
 import { saveFile } from '../data/backup'
-import { eventsKey, syncCalendar, type CalendarAccess, type CalendarSettings } from '../data/googleCalendar'
+import { REMINDER_MINUTES, toIcs } from '../domain/calendar'
+import { Button, Card, Section, Warning } from '../ui/kit'
 import { demoCount } from '../data/demo'
 import { useData } from '../data/useData'
-import { REMINDER_MINUTES, calendarEvents, toIcs } from '../domain/calendar'
-import { today } from '../domain/dates'
-import { confirmAction, toast } from '../ui/format'
-import { Button, Card, Section, Warning } from '../ui/kit'
+import type { CalendarSync } from './useCalendarSync'
 
-export function CalendarSection({ access }: { access?: CalendarAccess }) {
-  const { data, now } = useData()
-  const [settings, setSettings] = useState<CalendarSettings | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  // without an account (local mode) the choice lasts while the screen is open
-  const [localBreaks, setLocalBreaks] = useState(false)
-  const studentBreaks = access ? !!settings?.studentBreaks : localBreaks
-  const events = useMemo(() => calendarEvents(data, now, { studentBreaks }), [data, now, studentBreaks])
-  const enabled = !!settings?.enabled
-  const changed = enabled && settings.syncedKey !== eventsKey(events)
+export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
+  const { access, settings, events, busy, error, setError, enabled, changed, studentBreaks, setStudentBreaks, sync } = calendar
 
-  useEffect(() => access?.watch(setSettings), [access])
-
-  const sync = async () => {
-    if (!access) return
-    setError(null)
-    setBusy(true)
-    try {
-      const token = await access.getToken()
-      const since = settings?.syncedOn
-      const calendarId = await syncCalendar(token, settings?.calendarId, calendarEvents(data, now, { since, studentBreaks }), since)
-      // the key covers the usual window only: that is what `changed` compares with
-      access.save({ ...settings, enabled: true, calendarId, syncedKey: eventsKey(events), syncedOn: today() })
-      toast('Календар оновлено ✓')
-    } catch (e) {
-      const code = (e as { code?: string }).code
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
-        setError('Не вдалося оновити календар. Перевірте інтернет і дозвольте доступ у вікні Google.')
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { data } = useData()
 
   const turnOff = async () => {
     if (!access || !settings) return
@@ -73,7 +41,7 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
             className="h-5 w-5 accent-indigo-600"
             checked={studentBreaks}
             disabled={busy || (!!access && !settings)}
-            onChange={(e) => (access ? access.save({ ...settings!, studentBreaks: e.target.checked }) : setLocalBreaks(e.target.checked))}
+            onChange={(e) => setStudentBreaks(e.target.checked)}
           />
           Показувати також канікули й паузи учнів
         </label>
@@ -82,10 +50,10 @@ export function CalendarSection({ access }: { access?: CalendarAccess }) {
           <>
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               Заняття потраплять в окремий календар <b>TutorWeek</b> у вашому Google Calendar з нагадуванням за {REMINDER_MINUTES} хв. Інших ваших подій
-              застосунок не бачить.
+              застосунок не бачить. Близько години після синхронізації зміни відправляються самі.
             </p>
             {changed && !busy && <Warning>Є зміни, яких ще немає в календарі.</Warning>}
-            <Button variant="primary" className="w-full" disabled={!settings || busy} onClick={sync}>
+            <Button variant="primary" className="w-full" disabled={!settings || busy} onClick={() => void sync()}>
               {busy ? 'Оновлюю…' : enabled ? '🔄 Синхронізувати з календарем' : 'Увімкнути Google Calendar'}
             </Button>
             {enabled && (

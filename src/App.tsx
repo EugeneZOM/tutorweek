@@ -4,6 +4,8 @@ import { isFirebaseConfigured } from './data/config'
 import { LocalStore } from './data/localStore'
 import { demoCount } from './data/demo'
 import { useData } from './data/useData'
+import { CalendarReminder } from './screens/CalendarReminder'
+import { useCalendarSync } from './screens/useCalendarSync'
 import { CalendarOffer } from './screens/CalendarOffer'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
@@ -35,6 +37,7 @@ function Shell({ account }: { account?: Account }) {
   const [newStudent, setNewStudent] = useState(false)
   const [choosing, setChoosing] = useState(false)
   const { data } = useData()
+  const calendar = useCalendarSync(account?.calendar)
   // with demo data around, first ask what kind of student this is
   const addStudent = () => (demoCount(data) > 0 ? setChoosing(true) : setNewStudent(true))
   const [dayDate, setDayDate] = useState(today)
@@ -69,6 +72,7 @@ function Shell({ account }: { account?: Account }) {
             <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
           </div>
         )}
+        {tab === 'day' && <CalendarReminder calendar={calendar} />}
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">
           {tab === 'day' && (
             <DayView
@@ -81,7 +85,7 @@ function Shell({ account }: { account?: Account }) {
               }}
             />
           )}
-          {tab === 'settings' && <SettingsView account={account} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
+          {tab === 'settings' && <SettingsView account={account} calendar={calendar} cloud={isFirebaseConfigured} onInstall={() => setInstallOpen(true)} />}
           {tab === 'students' && <StudentsView openId={openStudent} setOpenId={setOpenStudent} onAddStudent={addStudent} />}
           {tab === 'finance' && (
             <FinanceView

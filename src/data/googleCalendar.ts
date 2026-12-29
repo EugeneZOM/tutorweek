@@ -1,6 +1,6 @@
-import { REMINDER_MINUTES, calendarWindow, type CalendarEvent } from '../domain/calendar'
+import { REMINDER_MINUTES, calendarEvents, calendarWindow, type CalendarEvent } from '../domain/calendar'
 import { addDays, parseDate, today } from '../domain/dates'
-import type { DateStr } from '../domain/types'
+import type { AppData, DateStr, DateTimeStr } from '../domain/types'
 
 /** The narrowest scope: only calendars this app creates, never the user's own events. */
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created'
@@ -18,7 +18,10 @@ export interface CalendarSettings {
 
 /** What the signed-in account provides (see CloudApp). */
 export interface CalendarAccess {
-  /** may open a Google window, so call it straight from a tap */
+  /** true while Google's access is still valid: syncing then needs no window */
+  hasToken: () => boolean
+  forgetToken: () => void
+  /** may open a Google window, so call it straight from a tap unless `hasToken` */
   getToken: () => Promise<string>
   watch: (cb: (s: CalendarSettings) => void) => () => void
   save: (s: CalendarSettings) => void
@@ -26,11 +29,25 @@ export interface CalendarAccess {
 
 export const eventsKey = (events: CalendarEvent[]) => JSON.stringify(events.map((e) => [e.id, e.title, e.start, e.end]))
 
+/** After this many days the far end of the calendar is noticeably short. */
+const STALE_DAYS = 7
+
+/**
+ * Is it worth asking the user to tap "sync"? Compares what the last sync's window holds now
+ * with what was sent, so a new day alone doesn't count as a change.
+ */
+export function needsSync(data: AppData, now: DateTimeStr, s: CalendarSettings) {
+  if (!s.enabled) return false
+  if (!s.syncedOn || addDays(s.syncedOn, STALE_DAYS) <= now.slice(0, 10)) return true
+  const then = calendarEvents(data, `${s.syncedOn}T${now.slice(11)}`, { studentBreaks: s.studentBreaks })
+  return eventsKey(then) !== s.syncedKey
+}
+
 /** Google event ids allow only a–v and 0–9, so the lesson id goes in as hex. */
 export const googleEventId = (id: string) =>
   [...new TextEncoder().encode(id)].map((b) => b.toString(16).padStart(2, '0')).join('')
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly status: number
   constructor(status: number) {
     super(`Google Calendar: ${status}`)
