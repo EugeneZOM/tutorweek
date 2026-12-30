@@ -725,6 +725,9 @@ export const en: Messages = {
     cloud: (email) =>
       `Data is stored in the cloud and is the same on every device where you are signed in${email ? ` as **${email}**` : ''}. Everything works offline and syncs later.`,
     signOut: 'Sign out',
+    signOutTitle: 'Sign out?',
+    signOutText: 'The key to your data will be erased from this device. To sign in again, you will need your Google Drive or the spare key.',
+    signOutConfirm: 'Sign out',
     local: '**Data is stored only on this device.** To see the same data on your phone and computer, cloud storage with Google sign-in has to be set up.',
     version: (version, build) => `TutorWeek · version ${version} · build ${build}`,
     upToDate: 'You have the latest version ✓',

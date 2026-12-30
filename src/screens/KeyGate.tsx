@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import type { KeyAccess } from '../data/keyAccess'
-import { Vault, newCode } from '../data/vault'
+import { keyForSetup, lookUpKey, type KeyAccess } from '../data/keyAccess'
+import { Vault } from '../data/vault'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { Button, Card, Field, Input, Warning } from '../ui/kit'
@@ -21,10 +21,9 @@ type Phase =
 /** What this account needs; the key itself if it is at hand without another tap (just signed in). */
 async function lookUp(access: KeyAccess): Promise<Phase | Vault> {
   try {
-    const keyId = await access.currentKeyId()
-    if (!keyId) return { name: 'setup' }
-    const vault = access.hasDrive() ? await access.findOnDrive(keyId).catch(() => null) : null
-    return vault ?? { name: 'unlock', keyId }
+    const found = await lookUpKey(access)
+    if (found instanceof Vault) return found
+    return found ? { name: 'unlock', keyId: found } : { name: 'setup' }
   } catch (e) {
     console.error(e)
     return { name: 'offline' }
@@ -148,8 +147,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
             disabled={busy}
             onClick={() =>
               void attempt(t.key.driveFailed, async () => {
-                // a key from an earlier attempt that was not finished
-                const vault = (await access.findOnDrive()) ?? (await Vault.open(await newCode()))!
+                const vault = await keyForSetup(access, true)
                 await access.saveToDrive(vault)
                 await claim(vault, true)
               })
@@ -162,7 +160,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
               disabled={busy}
               onClick={() =>
                 void attempt(t.key.failed, async () => {
-                  setPhase({ name: 'code', vault: (await Vault.open(await newCode()))! })
+                  setPhase({ name: 'code', vault: await keyForSetup(access, false) })
                 })
               }
             >

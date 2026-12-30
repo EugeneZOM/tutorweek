@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
-import { deviceKey, forgetDeviceKey, saveDeviceKey } from './data/deviceKey'
+import { saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
 import { calendarAccess, dropLeftOfflineCopy, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
 import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
-import { Vault } from './data/vault'
+import type { Vault } from './data/vault'
 import { today } from './domain/dates'
 import { t } from './i18n'
 import { KeyGate } from './screens/KeyGate'
@@ -58,9 +58,8 @@ function SignedIn({ user, renderApp }: { user: User; renderApp: (account: Accoun
 
   useEffect(() => {
     let current = true
-    const code = deviceKey(uid)
     const read = async () => {
-      const saved = code ? await Vault.open(code) : null
+      const saved = await access.findOnDevice()
       if (saved) await dropLeftOfflineCopy()
       if (current) setVault(saved)
     }
@@ -68,7 +67,7 @@ function SignedIn({ user, renderApp }: { user: User; renderApp: (account: Accoun
     return () => {
       current = false
     }
-  }, [uid])
+  }, [access])
 
   const open = useCallback(
     (v: Vault) => {
@@ -83,10 +82,8 @@ function SignedIn({ user, renderApp }: { user: User; renderApp: (account: Accoun
     if (!vault) return
     // an old version of the app on another device may have written plain records since
     if (navigator.onLine) sealOldRecords(uid, vault).catch((e) => console.warn(e))
-    return watchKeyChange(uid, vault.keyId, () => {
-      forgetDeviceKey(uid)
-      setVault(null)
-    })
+    // the key stays on the device: if the account's record of it was lost by mistake, this may be the last copy
+    return watchKeyChange(uid, vault.keyId, () => setVault(null))
   }, [uid, vault])
 
   const opened = useMemo(
