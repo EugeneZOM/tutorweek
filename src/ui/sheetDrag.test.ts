@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dragCloses } from './sheetDrag'
+import { dragCloses, releaseSpeed } from './sheetDrag'
 
 describe('closing a sheet by dragging', () => {
   it('closes after a long pull or a short flick', () => {
@@ -19,5 +19,30 @@ describe('closing a sheet by dragging', () => {
 
   it('needs a shorter pull on a low sheet', () => {
     expect(dragCloses(80, 0, 210)).toBe(true)
+  })
+})
+
+describe('speed of a released drag', () => {
+  /** a steady pull of `px` per 10 ms, 20 points */
+  const pull = (px: number) => Array.from({ length: 20 }, (_, i) => ({ y: i * px, time: i * 10 }))
+
+  it('is the speed of the last stretch', () => {
+    expect(releaseSpeed(pull(10), 190)).toBeCloseTo(1)
+    expect(releaseSpeed([{ y: 0, time: 0 }, { y: 40, time: 40 }], 40)).toBe(1)
+  })
+
+  it('a trembling finger does not decide the outcome', () => {
+    const long = [...pull(10), { y: 189, time: 198 }]
+    expect(dragCloses(189, releaseSpeed(long, 198), 600)).toBe(true)
+    const short = [{ y: 0, time: 0 }, { y: 11, time: 400 }, { y: 12, time: 401 }]
+    expect(dragCloses(12, releaseSpeed(short, 401), 600)).toBe(false)
+  })
+
+  it('a finger that rested before lifting is not a flick', () => {
+    expect(releaseSpeed(pull(10), 400)).toBe(0)
+  })
+
+  it('is zero for a tap', () => {
+    expect(releaseSpeed([{ y: 5, time: 0 }], 0)).toBe(0)
   })
 })
