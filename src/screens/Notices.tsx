@@ -22,7 +22,7 @@ export function Notices({ store, stale }: { store: Store; stale: boolean }) {
     )
 
   return (
-    <div role="alert" className="fixed inset-x-4 bottom-24 z-40 mx-auto max-w-sm space-y-2">
+    <div role="alert" className="fixed left-4 right-[calc(1rem+var(--scrollbar-gap))] bottom-24 z-40 mx-auto max-w-sm space-y-2">
       {showStale && (
         <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
           <p>{t.failure.stale}</p>

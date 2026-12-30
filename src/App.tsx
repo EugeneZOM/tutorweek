@@ -100,7 +100,7 @@ function Shell({ account }: { account?: Account }) {
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <nav className="fixed left-0 right-(--scrollbar-gap) bottom-0 z-40 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
         <div className="relative mx-auto grid max-w-md grid-cols-4 rounded-[26px] bg-white/80 p-1.5 shadow-[0_8px_32px_-8px_rgb(15_23_42/0.25)] ring-1 ring-slate-900/5 backdrop-blur-xl dark:bg-slate-900/80 dark:ring-white/10">
           <div
             className="absolute inset-y-1.5 left-1.5 w-[calc((100%-0.75rem)/4)] rounded-[20px] bg-indigo-50 transition-transform duration-[400ms] ease-(--ease-spring) dark:bg-indigo-500/15"

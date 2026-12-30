@@ -16,7 +16,7 @@ export function UpdatePrompt() {
 
   if (!ready || hidden) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
+    <div className="pointer-events-none fixed left-0 right-(--scrollbar-gap) bottom-[calc(5.75rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4">
       <div className="pointer-events-auto flex w-full max-w-md animate-toast-in items-center gap-3 rounded-3xl bg-slate-900/95 p-3 pl-4 text-white shadow-2xl backdrop-blur dark:bg-white/95 dark:text-slate-900">
         <span className="text-2xl">✨</span>
         <div className="min-w-0 flex-1">
