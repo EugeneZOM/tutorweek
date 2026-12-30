@@ -49,6 +49,7 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
 
   const [loadFailed, setLoadFailed] = useState(false)
   const [stale, setStale] = useState(false)
+  const [sealed, setSealed] = useState(false)
   useEffect(
     () =>
       onDataError((kind) => {
@@ -56,7 +57,8 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
         if (kind === 'load') {
           if (latest.current === undefined) setLoadFailed(true)
           else setStale(true)
-        } else toast(kind === 'save' ? t.failure.saveFailed : t.failure.calendarFailed, 'error')
+        } else if (kind === 'decrypt') setSealed(true)
+        else toast(kind === 'save' ? t.failure.saveFailed : t.failure.calendarFailed, 'error')
       }),
     [],
   )
@@ -73,7 +75,7 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
           {children}
         </Provide>
       </CrashGuard>
-      <Notices store={rawStore} stale={stale} />
+      <Notices store={rawStore} stale={stale} sealed={sealed} />
     </>
   )
 }

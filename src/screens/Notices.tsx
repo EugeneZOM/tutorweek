@@ -5,12 +5,14 @@ import { t } from '../i18n'
 import { Button } from '../ui/kit'
 
 /** Lasting problems, shown over the app until dealt with. */
-export function Notices({ store, stale }: { store: Store; stale: boolean }) {
+export function Notices({ store, stale, sealed }: { store: Store; stale: boolean; sealed: boolean }) {
   const [unreadable, setUnreadable] = useState(() => store.unreadable?.() ?? null)
   // hiding the warning leaves the data as old as it was: it returns on the next start if still true
   const [staleHidden, setStaleHidden] = useState(false)
   const showStale = stale && !staleHidden
-  if (!showStale && unreadable === null) return null
+  const [sealedHidden, setSealedHidden] = useState(false)
+  const showSealed = sealed && !sealedHidden
+  if (!showStale && !showSealed && unreadable === null) return null
 
   const save = (text: string) =>
     saveFile(backupName('txt', 'unreadable'), text, 'text/plain').then(
@@ -34,6 +36,14 @@ export function Notices({ store, stale }: { store: Store; stale: boolean }) {
               {t.failure.later}
             </Button>
           </div>
+        </div>
+      )}
+      {showSealed && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
+          <p>{t.key.sealedRecords}</p>
+          <Button size="sm" className="w-full" onClick={() => setSealedHidden(true)}>
+            {t.failure.later}
+          </Button>
         </div>
       )}
       {unreadable !== null && (

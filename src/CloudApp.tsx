@@ -1,8 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
-import { FirestoreStore, calendarAccess, signIn, signOutUser, watchUser } from './data/firebase'
+import { deviceKey, forgetDeviceKey, saveDeviceKey } from './data/deviceKey'
+import { EncryptedStore } from './data/encryptedStore'
+import { calendarAccess, dropLeftOfflineCopy, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
+import { Vault } from './data/vault'
 import { t } from './i18n'
+import { KeyGate } from './screens/KeyGate'
 import type { Account } from './screens/SettingsView'
 import { Splash } from './screens/Splash'
 import { isStandalone } from './ui/install'
@@ -13,12 +17,8 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   const [user, setUser] = useState<User | null | undefined>(undefined)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => watchUser(setUser), [])
-  const store = useMemo(() => (user ? new FirestoreStore(user.uid) : null), [user])
-
-  const calendar = useMemo(() => (user ? calendarAccess(user.uid) : null), [user])
-
   if (user === undefined) return <Splash />
-  if (!user || !store || !calendar) {
+  if (!user) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-8 px-6 text-center">
         <div className="animate-fade-up">
@@ -42,9 +42,61 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
       </div>
     )
   }
+  return <SignedIn key={user.uid} user={user} renderApp={renderApp} />
+}
+
+const signOut = () => void signOutUser()
+
+/** Opens the account's data once the device has its key. */
+function SignedIn({ user, renderApp }: { user: User; renderApp: (account: Account) => ReactNode }) {
+  const { uid, email } = user
+  /** undefined while the key saved on this device is being read */
+  const [vault, setVault] = useState<Vault | null | undefined>(undefined)
+  const access = useMemo(() => keyAccess(uid), [uid])
+
+  useEffect(() => {
+    let current = true
+    const code = deviceKey(uid)
+    const read = async () => {
+      const saved = code ? await Vault.open(code) : null
+      if (saved) await dropLeftOfflineCopy()
+      if (current) setVault(saved)
+    }
+    void read()
+    return () => {
+      current = false
+    }
+  }, [uid])
+
+  const open = useCallback(
+    (v: Vault) => {
+      // only now: a device with a key opens at once, so its old records must be sealed already
+      saveDeviceKey(uid, v.code)
+      setVault(v)
+    },
+    [uid],
+  )
+
+  useEffect(() => {
+    if (!vault) return
+    // an old version of the app on another device may have written plain records since
+    if (navigator.onLine) sealOldRecords(uid, vault).catch((e) => console.warn(e))
+    return watchKeyChange(uid, vault.keyId, () => {
+      forgetDeviceKey(uid)
+      setVault(null)
+    })
+  }, [uid, vault])
+
+  const opened = useMemo(
+    () => vault && { store: new EncryptedStore(sealedRecords(uid), vault), calendar: calendarAccess(uid, vault), encryption: { code: vault.code, saveToDrive: () => access.saveToDrive(vault) } },
+    [uid, vault, access],
+  )
+
+  if (vault === undefined) return <Splash />
+  if (!opened) return <KeyGate access={access} onOpen={open} onSignOut={signOut} />
   return (
-    <DataProvider key={user.uid} store={store} onSignOut={() => void signOutUser()}>
-      {renderApp({ email: user.email, onSignOut: () => void signOutUser(), calendar })}
+    <DataProvider key={vault!.keyId} store={opened.store} onSignOut={signOut}>
+      {renderApp({ email, onSignOut: signOut, calendar: opened.calendar, encryption: opened.encryption })}
     </DataProvider>
   )
 }

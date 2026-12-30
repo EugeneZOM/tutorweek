@@ -16,6 +16,7 @@ import { COLOR_ORDER, SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
 import { CalendarSection } from './CalendarSection'
+import { EncryptionSection, type Encryption } from './EncryptionSection'
 import type { CalendarSync } from './useCalendarSync'
 import { isStandalone } from '../ui/install'
 import { getThemePref, setThemePref, type ThemePref } from '../ui/theme'
@@ -26,6 +27,7 @@ export interface Account {
   email?: string | null
   onSignOut: () => void
   calendar: CalendarAccess
+  encryption: Encryption
 }
 
 export function SettingsView({
@@ -189,6 +191,8 @@ export function SettingsView({
       </Section>
 
       <BackupSection />
+
+      {account && <EncryptionSection encryption={account.encryption} />}
 
       <Section title={t.settings.storage}>
         <Card className="space-y-3">
