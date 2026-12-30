@@ -51,8 +51,10 @@ const EPS = 0.005
  *   so a new payment first pays off the oldest debt.
  * - Package: 1 unit per lesson regardless of duration; earned = amount / lessonsCount.
  * - Money: lesson takes its price, possibly from several money credits; shortfall stays as debt.
- * - Refund with packageId zeroes the package's remainder from the refund date on;
- *   refund without packageId takes money back from the remaining money credits.
+ * - A refund is set aside before any lesson is paid, so money or units that were given back can't pay
+ *   for a lesson later on (one held after the refund that day, or one recorded afterwards).
+ *   Money comes from the newest payments made by the refund's date, then from later ones.
+ * - Refund with packageId also closes the package's remainder from the refund date on.
  */
 export function allocate(payments: Payment[], charged: Occurrence[]): BillingResult {
   const sortedPayments = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
@@ -80,11 +82,32 @@ export function allocate(payments: Payment[], charged: Occurrence[]): BillingRes
     }
   }
 
+  refunds.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  for (const r of refunds) {
+    let toTake = r.amount
+    if (r.packageId) {
+      const pkg = packagesById.get(r.packageId)
+      if (pkg && pkg.unitPrice > 0) {
+        const value = pkg.left * pkg.unitPrice
+        pkg.left -= Math.min(pkg.left, Math.floor((r.amount + EPS) / pkg.unitPrice))
+        // more than the package could give back: the rest comes out of the money
+        toTake = Math.max(0, r.amount - value)
+      } else toTake = 0
+    }
+    const money = credits.filter((c) => c.kind === 'money')
+    const before = money.filter((c) => c.date <= r.date).reverse()
+    for (const c of [...before, ...money.filter((c) => c.date > r.date)]) {
+      const take = Math.min(c.left, toTake)
+      c.left -= take
+      toTake -= take
+    }
+  }
+
   // Merge lessons and refunds into one timeline; refunds on the same day apply after that day's lessons.
   type Event = { at: string; lesson?: Occurrence; refund?: Payment }
   const events: Event[] = [
     ...charged.map((o) => ({ at: o.start, lesson: o })),
-    ...refunds.map((r) => ({ at: `${r.date}T99:99`, refund: r })),
+    ...refunds.filter((r) => r.packageId).map((r) => ({ at: `${r.date}T99:99`, refund: r })),
   ].sort((a, b) => a.at.localeCompare(b.at))
 
   const allocations = new Map<string, Allocation>()
@@ -92,21 +115,10 @@ export function allocate(payments: Payment[], charged: Occurrence[]): BillingRes
 
   for (const ev of events) {
     if (ev.refund) {
-      const r = ev.refund
-      if (r.packageId) {
-        const pkg = packagesById.get(r.packageId)
-        if (pkg) {
-          pkg.left = 0
-          pkg.refunded = true
-        }
-      } else {
-        let toTake = r.amount
-        for (const c of credits) {
-          if (c.kind !== 'money' || toTake <= EPS) continue
-          const take = Math.min(c.left, toTake)
-          c.left -= take
-          toTake -= take
-        }
+      const pkg = packagesById.get(ev.refund.packageId!)
+      if (pkg) {
+        pkg.left = 0
+        pkg.refunded = true
       }
       continue
     }

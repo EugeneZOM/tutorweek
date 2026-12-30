@@ -149,6 +149,7 @@ export function DayView({
               <button
                 key={d}
                 onClick={() => go(d)}
+                aria-pressed={isSel}
                 className={cx('relative z-10 flex flex-col items-center rounded-2xl py-2 transition-colors', isSel ? 'text-white' : d === todayDate ? 'text-indigo-600 dark:text-indigo-400' : '')}
               >
                 {weekBirthdays.some((e) => e.date === d) && <span className="absolute -top-1 right-0.5 animate-pop text-[13px]">🎂</span>}

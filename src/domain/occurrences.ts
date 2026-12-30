@@ -26,6 +26,9 @@ export interface Occurrence {
   moved: boolean
 }
 
+/** Saved on a lesson that has no subject although its weekly day does (the stores drop empty strings). */
+export const NO_SUBJECT = 'none'
+
 export function scheduleLessonId(scheduleId: string, date: DateStr): string {
   return `${scheduleId}_${date}`
 }
@@ -53,6 +56,15 @@ export function priceToSave(student: Student | undefined, date: DateStr, own: nu
   return Number.isFinite(entered) && entered !== priceAt(student, date) ? entered : undefined
 }
 
+/**
+ * The price history after "`amount` from `from` on": it replaces the changes made since that day. Changes
+ * scheduled for the future stay (they are listed, and can be removed).
+ */
+export function withPrice(prices: Student['prices'], from: DateStr, amount: number, today: DateStr): Student['prices'] {
+  const replaced = (d: DateStr) => d === from || (d > from && d <= today)
+  return [...prices.filter((p) => !replaced(p.from)), { from, amount }]
+}
+
 /** Lessons that are billed: given ones and misses marked as paid. */
 export function isCharged(o: Occurrence): boolean {
   return o.charged
@@ -69,7 +81,9 @@ export function breakFor(breaks: Break[], studentId: string, date: DateStr): Bre
   return general
 }
 
-function effective(status: LessonStatus, end: DateTimeStr, now: DateTimeStr): LessonStatus {
+function effective(status: LessonStatus, start: DateTimeStr, end: DateTimeStr, now: DateTimeStr): LessonStatus {
+  // a lesson that has not started can't have been given, whatever was saved
+  if (status === 'done' && start > now) return 'planned'
   return status === 'planned' && end <= now ? 'done' : status
 }
 
@@ -84,12 +98,12 @@ function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, s
     end,
     duration: l.duration,
     status: l.status,
-    effectiveStatus: effective(l.status, end, now),
-    charged: effective(l.status, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed),
+    effectiveStatus: effective(l.status, l.start, end, now),
+    charged: effective(l.status, l.start, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed && l.start <= now),
     // an unusable stored price (once possible from a half-typed field) counts as not set
     price: Number.isFinite(l.price) ? l.price! : priceAt(student, datePart(l.start)),
     note: l.note,
-    subjectId: l.subjectId ?? scheduleSubject,
+    subjectId: l.subjectId === NO_SUBJECT ? undefined : (l.subjectId ?? scheduleSubject),
     stored: true,
     moved: !!l.plannedStart && l.plannedStart !== l.start,
   }
@@ -107,6 +121,16 @@ export function getOccurrences(
 ): Occurrence[] {
   const students = new Map(data.students.map((s) => [s.id, s]))
   const lessonIds = new Set(data.lessons.map((l) => l.id))
+  // A lesson saved under a weekly day that has since ended or gone still stands for its time: without this
+  // a day started again (a new id) would repeat it
+  const slotEnds = new Map(data.schedules.map((s) => [s.id, s.to]))
+  const orphaned = new Set(
+    data.lessons.flatMap((l) => {
+      if (!l.scheduleId || !l.plannedStart) return []
+      const to = slotEnds.get(l.scheduleId)
+      return !slotEnds.has(l.scheduleId) || (to && to < datePart(l.plannedStart)) ? [`${l.studentId}|${l.plannedStart}`] : []
+    }),
+  )
   const legacyEnd = legacyArchiveEnds(data)
   const result: Occurrence[] = []
 
@@ -124,6 +148,7 @@ export function getOccurrences(
       const id = scheduleLessonId(s.id, d)
       if (lessonIds.has(id)) continue
       const start = combine(d, s.time)
+      if (orphaned.has(`${s.studentId}|${start}`)) continue
       const end = addMinutes(start, s.duration)
       const brk = breakFor(data.breaks, s.studentId, d)
       result.push({
@@ -135,7 +160,7 @@ export function getOccurrences(
         end,
         duration: s.duration,
         status: 'planned',
-        effectiveStatus: brk ? 'paused' : effective('planned', end, now),
+        effectiveStatus: brk ? 'paused' : effective('planned', start, end, now),
         charged: !brk && end <= now,
         breakId: brk?.id,
         price: priceAt(student, d),

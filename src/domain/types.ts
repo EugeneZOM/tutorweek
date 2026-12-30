@@ -75,6 +75,8 @@ export interface Schedule extends DemoFlag {
   from: DateStr
   to?: DateStr
   subjectId?: string
+  /** the tutor removed this day: it is not offered again when the student comes back */
+  removed?: boolean
 }
 
 export type LessonStatus = 'planned' | 'done' | 'cancelled' | 'missed'

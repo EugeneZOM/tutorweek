@@ -1,16 +1,17 @@
 import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useRef, useState } from 'react'
 import { useData } from '../data/useData'
-import { lessonsReleased, lessonsUnderBreak } from '../domain/studies'
+import { chargedBy, lessonsKeptUnderBreak, lessonsReleased, lessonsUnderBreak, withBreakChange } from '../domain/studies'
 import { newId } from '../data/store'
-import { addDays, datePart, formatRange, today } from '../domain/dates'
+import { EARLIEST_START, addDays, datePart, formatRange, today } from '../domain/dates'
 import { getOccurrences } from '../domain/occurrences'
 import type { Break } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
+import { chargeNote, confirmCharge } from './confirmCharge'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
-import { Badge, Button, Card, Empty, Field, Hint, Input, Sheet } from '../ui/kit'
+import { Badge, Button, Card, Empty, Field, Hint, Warning, Input, Sheet } from '../ui/kit'
 
 const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
 const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
@@ -97,7 +98,7 @@ export function BreakSheet({
   defaultFrom,
   defaultTo,
   onClose,
-  onSaved,
+  lessonId,
 }: {
   studentId?: string
   existing?: Break
@@ -105,7 +106,8 @@ export function BreakSheet({
   defaultTo?: string
   /** `changed` is false when the sheet was only dismissed */
   onClose: (changed: boolean) => void
-  onSaved?: (pause: Break) => void
+  /** the lesson the sheet was opened from */
+  lessonId?: string
 }) {
   const { data, store, now } = useData()
   const forStudent = existing ? existing.studentId : studentId
@@ -115,11 +117,11 @@ export function BreakSheet({
   const [from, setFrom] = useState(existing?.from ?? defaultFrom ?? today())
   const [to, setTo] = useState(defaultTo ?? existing?.to ?? addDays(defaultFrom ?? today(), 6))
   const todayDate = datePart(now)
-  const valid = from && to && from <= to
+  const valid = from && to && from >= EARLIEST_START && from <= to
 
   const saved = useMemo(
-    () => (valid ? lessonsUnderBreak(data, { studentId: forStudent, from, to }, existing) : { drop: [], cancel: [] }),
-    [data, from, to, forStudent, existing, valid],
+    () => (valid ? lessonsUnderBreak(data, { studentId: forStudent, from, to }, existing, lessonId) : { drop: [], cancel: [] }),
+    [data, from, to, forStudent, existing, lessonId, valid],
   )
 
   // how many scheduled lessons this break removes
@@ -131,15 +133,23 @@ export function BreakSheet({
     return occ.filter((o) => o.breakId === preview.id && (!forStudent || o.studentId === forStudent)).length
   }, [data, from, to, forStudent, existing, now, valid])
   const affected = scheduled + saved.drop.length + saved.cancel.length
+  const kept = valid ? lessonsKeptUnderBreak(data, { studentId: forStudent, from, to }, existing, lessonId).length : 0
 
   const changed = useRef(false)
 
-  const save = (patch: Partial<Break> = {}) => {
+  const build = (patch: Partial<Break> = {}): Break => ({
+    ...(existing ?? { id: newId() }),
+    studentId: forStudent,
+    from,
+    to,
+    reason: reason.trim() || undefined,
+    ...patch,
+  })
+
+  const save = (b: Break) => {
     changed.current = true
-    const b: Break = { ...(existing ?? { id: newId() }), studentId: forStudent, from, to, reason: reason.trim() || undefined, ...patch }
     void store.put('breaks', b)
     release(b)
-    return b
   }
 
   /** Lessons the pause had cancelled and no longer covers. */
@@ -174,17 +184,20 @@ export function BreakSheet({
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label={t.breaks.from}>
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <Input type="date" min={EARLIEST_START} value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label={t.breaks.to}>
               <Input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
             </Field>
           </div>
           {valid ? (
-            <Hint>
-              {affected > 0 ? <Rich text={(forStudent ? t.breaks.affected : t.breaks.affectedAll)(lessonsWord(affected))} /> : t.breaks.noLessons}{' '}
-              {forStudent ? t.breaks.returnHint : t.breaks.plansHint}
-            </Hint>
+            <>
+              <Hint>
+                {affected > 0 ? <Rich text={(forStudent ? t.breaks.affected : t.breaks.affectedAll)(lessonsWord(affected))} /> : t.breaks.noLessons}{' '}
+                {forStudent ? t.breaks.returnHint : t.breaks.plansHint}
+              </Hint>
+              {kept > 0 && <Warning><Rich text={t.breaks.kept(kept)} /></Warning>}
+            </>
           ) : (
             <p className="text-sm text-rose-700 dark:text-rose-400">{t.breaks.invalid}</p>
           )}
@@ -194,11 +207,13 @@ export function BreakSheet({
             size="lg"
             className="w-full"
             disabled={!valid}
-            onClick={() => {
-              const pause = save()
+            onClick={async () => {
+              const pause = build()
+              // fewer days than before bring lessons back, some of them already past
+              if (!(await confirmCharge(chargedBy(data, withBreakChange(data, existing, pause, saved), now)))) return
+              save(pause)
               for (const id of saved.drop) void store.remove('lessons', id)
               for (const l of saved.cancel) void store.put('lessons', { ...l, pausedBy: pause.id })
-              onSaved?.(pause)
               toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
               close()
             }}
@@ -211,12 +226,15 @@ export function BreakSheet({
               {isNow && (
                 <Button
                   className="w-full"
-                  onClick={() => {
-                    if (existing.from >= todayDate) {
+                  onClick={async () => {
+                    const next = existing.from >= todayDate ? undefined : build({ from: existing.from, to: addDays(todayDate, -1) })
+                    if (!(await confirmCharge(chargedBy(data, withBreakChange(data, existing, next), now)))) return
+                    if (next) save(next)
+                    else {
                       changed.current = true
                       void store.remove('breaks', existing.id)
                       release()
-                    } else save({ from: existing.from, to: addDays(todayDate, -1) })
+                    }
                     toast(forStudent ? t.breaks.ended : t.breaks.vacationEnded)
                     close()
                   }}
@@ -229,9 +247,10 @@ export function BreakSheet({
                 size="sm"
                 className="w-full"
                 onClick={async () => {
+                  const note = chargeNote(chargedBy(data, withBreakChange(data, existing, undefined), now))
                   const ok = await confirmAction({
                     title: t.breaks.deleteTitle,
-                    message: t.breaks.deleteText(formatRange(existing.from, existing.to)),
+                    message: [t.breaks.deleteText(formatRange(existing.from, existing.to)), note].filter(Boolean).join(' '),
                     confirmLabel: t.common.delete,
                     danger: true,
                   })

@@ -3,9 +3,9 @@ import { TrialTag } from './TrialTag'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart } from '../domain/dates'
-import { breakEffect, lessonsReleased, stillScheduled } from '../domain/studies'
-import { findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
+import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart, EARLIEST_START } from '../domain/dates'
+import { chargedBy, lessonsReleased, stillScheduled, withBreakChange, withLesson } from '../domain/studies'
+import { NO_SUBJECT, findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -14,6 +14,7 @@ import { IconBan, IconCheck, IconClock, IconTrash, IconUndo, IconUserX } from '.
 import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet, Warning } from '../ui/kit'
 import { DurationPicker } from './common'
 import { BreakSheet } from './breaks'
+import { chargeNote, confirmCharge } from './confirmCharge'
 import { SubjectBadge, SubjectPicker } from './subjects'
 
 function useOverlapWarning(id: string, date: string, time: string, duration: number) {
@@ -64,7 +65,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
   const past = o.end <= now
 
   const build = (patch: Partial<Lesson>): Lesson => {
-    // status buttons keep the old start, so the price is that of the day the lesson ends up on
+    // the price is that of the day the lesson ends up on
     const day = datePart(patch.start ?? newStart)
     return {
       id: o.id,
@@ -77,7 +78,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
       price: priceToSave(student, day, ownPrice, typedPrice),
       note: note.trim() || undefined,
       // store only when it differs from the schedule's subject
-      subjectId: subjectId !== scheduleSubject ? subjectId : undefined,
+      subjectId: subjectId !== scheduleSubject ? (subjectId ?? NO_SUBJECT) : undefined,
       chargeMissed: o.status === 'missed' && o.charged ? true : undefined,
       // saved by hand: no longer the pause's to bring back
       pausedBy: undefined,
@@ -95,10 +96,14 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
     const d = datePart(o.start)
     const recent = data.breaks
       .filter((b) => b.studentId === o.studentId && b.to < d && b.to >= addDays(d, -21))
+      // lessons held since mean the student came back: stretching that pause would un-bill them
+      .filter((b) => !(ledger.byStudent.get(o.studentId)?.occurrences ?? []).some((x) => x.id !== o.id && x.charged && datePart(x.start) > b.to && datePart(x.start) < d))
       .sort((a, b) => b.to.localeCompare(a.to))[0]
     setBreakSheet(recent ? { existing: recent, from: recent.from, to: d } : { from: d, to: addDays(d, 6) })
   }
   const isFutureMove = newStart > now
+  // status buttons save what the fields say, so those must hold a whole lesson
+  const incomplete = !date || date < EARLIEST_START || !time || duration <= 0
 
   return (
     <Sheet
@@ -137,18 +142,24 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             <div className="grid grid-cols-2 gap-2">
               {STATUS_TILES.map((tile) => {
                 const on = o.effectiveStatus === tile.status
+                // not started yet: it can't have been given or missed
+                const tooEarly = isFutureMove && (tile.status === 'done' || tile.status === 'missed')
                 return (
                   <button
                     key={tile.status}
                     aria-pressed={on}
-                    onClick={() => {
+                    disabled={!on && (tooEarly || incomplete)}
+                    onClick={async () => {
                       if (on) return
-                      void store.put('lessons', build({ status: tile.status, start: o.start, duration: o.duration, chargeMissed: undefined }))
+                      const lesson = build({ status: tile.status, chargeMissed: undefined })
+                      // "planned" on a time already past means held, which the button does not say
+                      if (tile.status === 'planned' && !(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                      void store.put('lessons', lesson)
                       toast(t.lesson.statusToast[tile.status])
                       close()
                     }}
                     className={cx(
-                      'flex items-center gap-2.5 rounded-2xl p-3 text-left transition-all duration-200 active:scale-[0.97]',
+                      'flex items-center gap-2.5 rounded-2xl p-3 text-left transition-all duration-200 active:scale-[0.97] disabled:opacity-40',
                       on ? cx('shadow-lg', tile.on) : 'bg-slate-100 dark:bg-slate-800',
                     )}
                   >
@@ -167,13 +178,14 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               <button
                 type="button"
                 aria-pressed={o.status === 'missed' && !!o.charged}
+                disabled={isFutureMove || incomplete}
                 onClick={() => {
                   const next = !(o.status === 'missed' && o.charged)
-                  void store.put('lessons', build({ status: 'missed', start: o.start, duration: o.duration, chargeMissed: next || undefined }))
+                  void store.put('lessons', build({ status: 'missed', chargeMissed: next || undefined }))
                   toast(next ? t.lesson.willBeCharged : t.lesson.notCharged)
                   close()
                 }}
-                className="flex w-full animate-fade-in items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left transition active:scale-[0.98] dark:bg-amber-950/40"
+                className="flex w-full animate-fade-in items-center gap-3 rounded-2xl bg-amber-50 p-3 text-left transition active:scale-[0.98] disabled:opacity-40 dark:bg-amber-950/40"
               >
                 <span className="text-xl">💰</span>
                 <span className="min-w-0 flex-1">
@@ -187,6 +199,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             ) : (
               <p className="px-1 text-xs text-muted">{t.lesson.freeHint}</p>
             )}
+            {isFutureMove && <p className="px-1 text-xs text-muted">{t.lesson.futureHint}</p>}
           </section>
 
           <section className="space-y-3">
@@ -211,12 +224,13 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             </div>
             <div className="grid grid-cols-2 gap-2">
               <Field label={t.common.day}>
-                <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input type="date" min={EARLIEST_START} value={date} onChange={(e) => setDate(e.target.value)} />
               </Field>
               <Field label={t.common.start}>
                 <Input type="time" value={time} step={300} onChange={(e) => setTime(e.target.value)} />
               </Field>
             </div>
+            {!!date && date < EARLIEST_START && <Warning>{t.student.badStart}</Warning>}
             {overlaps.length > 0 && <Warning>{t.lesson.overlap(overlaps.join(', '))}</Warning>}
           </section>
 
@@ -247,16 +261,17 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               variant="primary"
               size="lg"
               className="w-full animate-fade-up"
-              disabled={!date || !time || duration <= 0 || price.trim() === '' || !Number.isFinite(Number(price))}
-              onClick={() => {
-                // moving a past "auto-done" lesson into the future makes it planned again
-                const status = moved && isFutureMove && o.status === 'done' ? 'planned' : o.status
-                void store.put('lessons', build({ status }))
+              disabled={incomplete || price.trim() === '' || !Number.isFinite(Number(price))}
+              onClick={async () => {
+                // moved into the future it is yet to happen, whatever became of it before
+                const lesson = build(moved && isFutureMove ? { status: 'planned', chargeMissed: undefined } : {})
+                if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                void store.put('lessons', lesson)
                 toast(moved ? t.lesson.movedTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.changesSaved)
                 close()
               }}
             >
-              {moved ? t.lesson.moveTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.saveChanges}
+              {moved && !incomplete ? t.lesson.moveTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.saveChanges}
             </Button>
           )}
 
@@ -270,7 +285,8 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
+                onClick={async () => {
+                  if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id), now)))) return
                   void store.remove('lessons', o.id)
                   toast(t.lesson.restored)
                   close()
@@ -284,9 +300,11 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 variant="danger"
                 size="sm"
                 onClick={async () => {
+                  // a newer weekly day at the same time may show its own lesson in this one's place
+                  const note = chargeNote(chargedBy(data, withLesson(data, o.id), now))
                   const ok = await confirmAction({
                     title: t.lesson.deleteTitle,
-                    message: t.lesson.deleteText,
+                    message: [t.lesson.deleteText, note].filter(Boolean).join(' '),
                     confirmLabel: t.common.delete,
                     danger: true,
                   })
@@ -306,13 +324,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               existing={breakSheet.existing}
               defaultFrom={breakSheet.from}
               defaultTo={breakSheet.to}
-              onSaved={({ id, from, to }) => {
-                if (!o.stored) return
-                const effect = breakEffect(data, o.id, from, to)
-                const saved = data.lessons.find((l) => l.id === o.id)
-                if (effect === 'drop') void store.remove('lessons', o.id)
-                else if (effect === 'cancel' && saved) void store.put('lessons', { ...saved, status: 'cancelled', pausedBy: id })
-              }}
+              lessonId={o.id}
               onClose={(changed) => {
                 setBreakSheet(null)
                 // dismissing the pause returns to the lesson; after a change the lesson card is out of date
@@ -360,8 +372,8 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
             <Button
               variant="primary"
               className="w-full"
-              onClick={() => {
-                void store.put('lessons', {
+              onClick={async () => {
+                const lesson: Lesson = {
                   id: o.id,
                   studentId: o.studentId,
                   scheduleId: o.scheduleId,
@@ -369,7 +381,9 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
                   start: o.start,
                   duration: o.duration,
                   status: o.end <= now ? 'done' : 'planned',
-                } satisfies Lesson)
+                }
+                if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                void store.put('lessons', lesson)
                 toast(t.lesson.backInSchedule)
                 close()
               }}
@@ -379,8 +393,9 @@ function PausedLessonSheet({ o, onClose }: { o: Occurrence; onClose: () => void 
             {brk && brk.from < d && (
               <Button
                 className="w-full"
-                onClick={() => {
+                onClick={async () => {
                   const shortened = { ...brk, to: addDays(d, -1) }
+                  if (!(await confirmCharge(chargedBy(data, withBreakChange(data, brk, shortened), now)))) return
                   void store.put('breaks', shortened)
                   for (const l of lessonsReleased(data, brk.id, shortened)) void store.put('lessons', l)
                   toast(own ? t.lesson.returnedEarly(formatDayMedium(d)) : t.lesson.vacationShortened)
@@ -421,7 +436,7 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
   const [time, setTime] = useState('16:00')
   const [duration, setDuration] = useState(60)
   const start = combine(date, time)
-  const [kind, setKind] = useState<'planned' | 'done'>(initialDate < datePart(now) ? 'done' : 'planned')
+  const [kind, setKind] = useState<'planned' | 'done'>('planned')
   const overlaps = useOverlapWarning('', date, time, duration)
 
   return (
@@ -455,7 +470,7 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
           </Field>
           <div className="grid grid-cols-2 gap-2">
             <Field label={t.common.day}>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input type="date" min={EARLIEST_START} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label={t.common.start}>
               <Input type="time" value={time} step={300} onChange={(e) => setTime(e.target.value)} />
@@ -464,7 +479,7 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
           <Field label={t.common.duration}>
             <DurationPicker value={duration} onChange={setDuration} />
           </Field>
-          {start <= now && (
+          {start <= now && addMinutes(start, duration) > now && (
             <Field label={t.lesson.happened}>
               <Segmented
                 value={kind}
@@ -481,16 +496,20 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!studentId || !date || !time || duration <= 0}
-            onClick={() => {
-              void store.put('lessons', {
+            disabled={!studentId || !date || date < EARLIEST_START || !time || duration <= 0}
+            onClick={async () => {
+              const lesson: Lesson = {
                 id: newId(),
                 studentId,
                 start,
                 duration,
-                status: start <= now ? kind : 'planned',
+                // once its time is over it counts as given either way
+                status: start > now ? 'planned' : addMinutes(start, duration) > now ? kind : 'done',
                 subjectId,
-              } satisfies Lesson)
+              }
+              // one dated back is charged as soon as it is saved
+              if (addMinutes(start, duration) <= now && !(await confirmCharge(chargedBy(data, withLesson(data, lesson.id, lesson), now)))) return
+              void store.put('lessons', lesson)
               toast(t.lesson.added)
               close()
             }}

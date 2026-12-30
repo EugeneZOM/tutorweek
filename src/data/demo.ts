@@ -260,13 +260,31 @@ export function withTrialMark<T extends { id: string; demo?: boolean }>(data: Ap
   return demo ? { ...doc, demo: true } : doc
 }
 
+function demoFilter(data: AppData) {
+  const demoStudents = new Set(data.students.filter((s) => s.demo).map((s) => s.id))
+  return (d: { demo?: boolean; studentId?: string }) => !!d.demo || (!!d.studentId && demoStudents.has(d.studentId))
+}
+
+/** The data as it will be once the demo records are gone. */
+export function withoutDemo(data: AppData): AppData {
+  const goes = demoFilter(data)
+  const keep = <T extends { demo?: boolean; studentId?: string }>(records: T[]) => records.filter((d) => !goes(d))
+  return {
+    ...data,
+    students: keep(data.students),
+    schedules: keep(data.schedules),
+    lessons: keep(data.lessons),
+    payments: keep(data.payments),
+    breaks: keep(data.breaks),
+  }
+}
+
 /**
  * Removes demo records and anything the user added to demo students (lessons, payments, breaks).
  * A demo subject that a real student uses stays, as an ordinary one.
  */
 export async function removeDemoData(store: Store, data: AppData) {
-  const demoStudents = new Set(data.students.filter((s) => s.demo).map((s) => s.id))
-  const goes = (d: { demo?: boolean; studentId?: string }) => d.demo || (!!d.studentId && demoStudents.has(d.studentId))
+  const goes = demoFilter(data)
   const inUse = new Set([...data.schedules, ...data.lessons].filter((d) => !goes(d)).map((d) => d.subjectId))
   for (const subject of data.subjects) {
     if (subject.demo && inUse.has(subject.id)) await store.put('subjects', { ...subject, demo: undefined })

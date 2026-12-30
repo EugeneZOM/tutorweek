@@ -115,18 +115,24 @@ export function setConfirmListener(l: ((r: ConfirmRequest | null) => void) | nul
   confirmListener = l
 }
 
+/** Thousands grouped by one kind of separator: "1,500", "1.500", "12.500,50". */
+const GROUPED = /^[1-9]\d{0,2}([.,])\d{3}(?:\1\d{3})*/
+
 /**
- * What an amount field keeps of the typed text: digits with at most two decimals, or thousands grouped
- * by commas. A third decimal is not accepted; only "1,500" (not "1500,500" or "1.500") is read as thousands.
+ * What an amount field keeps of the typed text: digits with at most two decimals, or grouped thousands.
+ * Money has no third decimal, so a separator followed by three digits groups thousands.
  */
 export function amountText(raw: string): string {
   const v = raw.replace(/[^\d.,]/g, '')
-  const grouped = /^[1-9]\d{0,2}(?:,\d{3})+(?:,\d{0,2}|\.\d{0,2})?/.exec(v)?.[0] ?? ''
-  const plain = /^\d*(?:[.,]\d{0,2})?/.exec(v)![0]
-  return grouped.length > plain.length ? grouped : plain
+  const grouped = GROUPED.exec(v)
+  // after the groups come decimals, or the start of the next group while it is being typed
+  if (grouped) return grouped[0] + (/^[.,]\d{0,2}/.exec(v.slice(grouped[0].length))?.[0] ?? '')
+  return /^\d*(?:[.,]\d{0,2})?/.exec(v)![0]
 }
 
 /** The number an amount field's text stands for. */
 export function amountValue(text: string): string {
-  return text.replace(/,(?=\d{3})/g, '').replace(',', '.')
+  const grouped = GROUPED.exec(text)
+  const whole = grouped ? grouped[0].replace(/[.,]/g, '') + text.slice(grouped[0].length) : text
+  return whole.replace(',', '.')
 }

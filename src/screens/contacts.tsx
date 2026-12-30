@@ -1,4 +1,4 @@
-import { telegramUrl, telUrl } from './contactUtils'
+import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
@@ -205,7 +205,7 @@ function ContactSheet({ student, contact, onClose }: { student: Student; contact
                 role: finalRole,
                 name: name.trim() || undefined,
                 phone: phone.trim() || undefined,
-                telegram: telegram.trim().replace(/^@/, '') || undefined,
+                telegram: telegramName(telegram) || undefined,
                 email: email.trim() || undefined,
                 birthday: birthday || undefined,
                 note: note.trim() || undefined,

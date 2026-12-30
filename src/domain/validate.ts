@@ -11,9 +11,15 @@ type Check = (v: unknown) => boolean
 
 const text: Check = (v) => typeof v === 'string'
 const number: Check = (v) => typeof v === 'number' && Number.isFinite(v)
-const date: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
-const dateTime: Check = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v)
-const time: Check = (v) => typeof v === 'string' && /^\d{2}:\d{2}$/.test(v)
+const amount: Check = (v) => number(v) && (v as number) >= 0
+// a day that exists: "2026-13-45" looks like a date but would break the calculations
+const date: Check = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const parsed = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(v)
+}
+const time: Check = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+const dateTime: Check = (v) => typeof v === 'string' && v[10] === 'T' && date(v.slice(0, 10)) && time(v.slice(11, 16))
 const oneOf = (...list: unknown[]): Check => (v) => list.includes(v)
 const optional = (check: Check): Check => (v) => v === undefined || v === null || check(v)
 const listOf = (check: Check): Check => (v) => Array.isArray(v) && v.every(check)
@@ -23,7 +29,7 @@ const shape = (fields: Record<string, Check>): Check => (v) =>
 
 // Earlier versions let a date field be saved empty and a price typed as "." (stored as null).
 // The app copes with both, so a backup holding them must still restore.
-const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || typeof v === 'number' })
+const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || (typeof v === 'number' && !(v < 0)) })
 const contact = shape({ id: text, role: text, name: optional(text), telegram: optional(text), phone: optional(text), birthday: optional(date) })
 
 const RECORDS: Record<CollectionName, Check> = {
@@ -40,14 +46,14 @@ const RECORDS: Record<CollectionName, Check> = {
     endedAt: optional(date),
     birthday: optional(date),
   }),
-  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: number, from: optional(date), to: optional(date), subjectId: optional(text) }),
+  schedules: shape({ id: text, studentId: text, weekday: oneOf(1, 2, 3, 4, 5, 6, 7), time, duration: amount, from: optional(date), to: optional(date), subjectId: optional(text) }),
   lessons: shape({
     id: text,
     studentId: text,
     start: dateTime,
-    duration: number,
+    duration: amount,
     status: oneOf('planned', 'done', 'cancelled', 'missed'),
-    price: optional((v) => typeof v === 'number'),
+    price: optional((v) => typeof v === 'number' && !(v < 0)),
     plannedStart: optional(dateTime),
     note: optional(text),
     scheduleId: optional(text),
@@ -58,8 +64,8 @@ const RECORDS: Record<CollectionName, Check> = {
     studentId: text,
     date,
     kind: oneOf('money', 'package', 'refund'),
-    amount: number,
-    lessonsCount: optional(number),
+    amount,
+    lessonsCount: optional(amount),
     note: optional(text),
     packageId: optional(text),
   }),
