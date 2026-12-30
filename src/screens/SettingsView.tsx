@@ -205,7 +205,13 @@ export function SettingsView({
                 <Rich text={t.settings.cloud(account?.email)} />
               </p>
               {account && (
-                <Button className="w-full" onClick={account.onSignOut}>
+                <Button
+                  className="w-full"
+                  onClick={async () => {
+                    const ok = await confirmAction({ title: t.settings.signOutTitle, message: t.settings.signOutText, confirmLabel: t.settings.signOutConfirm })
+                    if (ok) account.onSignOut()
+                  }}
+                >
                   {t.settings.signOut}
                 </Button>
               )}

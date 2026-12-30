@@ -33,7 +33,7 @@ import { today } from '../domain/dates'
 import { deletionProblem, type AccountDeletion } from './accountDeletion'
 import { forgetBackupDate } from './backup'
 import { config } from './config'
-import { forgetDeviceKey } from './deviceKey'
+import { deviceKey, forgetDeviceKey } from './deviceKey'
 import { DRIVE_SCOPE, DriveError, deleteKeysFromDrive, findKeyOnDrive, saveKeyToDrive } from './driveKey'
 import { sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
@@ -41,7 +41,7 @@ import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './go
 import type { KeyAccess } from './keyAccess'
 import { startSpareKeyReminder, stopSpareKeyReminder } from './spareKey'
 import { COLLECTIONS, clean, type Doc } from './store'
-import type { Vault } from './vault'
+import { Vault } from './vault'
 
 let app: FirebaseApp | undefined
 let db: Firestore | undefined
@@ -352,6 +352,10 @@ export function keyAccess(uid: string): KeyAccess {
   return {
     async currentKeyId() {
       return ((await getDocFromServer(vaultRef(uid))).data() as VaultMeta | undefined)?.keyId ?? null
+    },
+    async findOnDevice() {
+      const code = deviceKey(uid)
+      return code ? Vault.open(code) : null
     },
     hasDrive: () => !!driveToken(uid),
     findOnDrive: (keyId) => withDrive(uid, (token) => findKeyOnDrive(token, keyId)),
