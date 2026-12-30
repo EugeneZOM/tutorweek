@@ -5,9 +5,25 @@ export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata'
 
 export class DriveError extends Error {
   readonly status: number
-  constructor(status: number) {
-    super(`Google Drive: ${status}`)
+  /** the user has to allow access; otherwise Drive itself is out of reach and asking again won't help */
+  readonly noAccess: boolean
+  constructor(status: number, reason = '') {
+    super(`Google Drive: ${status} ${reason}`.trim())
     this.status = status
+    this.noAccess = status === 401 || (status === 403 && !NOT_ABOUT_ACCESS.test(reason))
+  }
+}
+
+/** Google answers 403 also when the Drive API is off in the project or there are too many requests. */
+const NOT_ABOUT_ACCESS = /SERVICE_DISABLED|accessNotConfigured|LimitExceeded|RATE_LIMIT/i
+
+/** Google's own words for what went wrong. */
+async function reasonOf(res: Response) {
+  try {
+    const { error } = (await res.json()) as { error?: { errors?: { reason?: string }[]; details?: { reason?: string }[] } }
+    return [...(error?.details ?? []), ...(error?.errors ?? [])].flatMap((d) => d.reason ?? []).join(', ')
+  } catch {
+    return ''
   }
 }
 
@@ -19,8 +35,9 @@ async function request(token: string, url: string, init: RequestInit = {}) {
     ...init,
     headers: { ...init.headers, Authorization: `Bearer ${token}` },
   })
-  if (!res.ok) throw new DriveError(res.status)
-  return res.json() as Promise<unknown>
+  if (!res.ok) throw new DriveError(res.status, await reasonOf(res))
+  // nothing comes back after deleting
+  return res.status === 204 ? undefined : (res.json() as Promise<unknown>)
 }
 
 /** The key with this id, or without an id the newest one. */
@@ -56,4 +73,30 @@ export async function saveKeyToDrive(token: string, vault: Vault): Promise<void>
       `--${boundary}--`,
   })
   if (!(await findKeyOnDrive(token, vault.keyId))) throw new Error('The key was not saved to Google Drive')
+}
+
+/** Deletes every key of this app, also ones left from starting over. */
+export async function deleteKeysFromDrive(token: string): Promise<void> {
+  const ids: string[] = []
+  let page: string | undefined
+  do {
+    const query = new URLSearchParams({
+      spaces: 'appDataFolder',
+      fields: 'nextPageToken,files(id)',
+      pageSize: '100',
+      q: `name contains '${PREFIX}'`,
+      ...(page ? { pageToken: page } : {}),
+    })
+    const list = (await request(token, `drive/v3/files?${query}`)) as { files?: { id: string }[]; nextPageToken?: string }
+    ids.push(...(list.files ?? []).map((f) => f.id))
+    page = list.nextPageToken
+  } while (page)
+  for (const id of ids) {
+    try {
+      await request(token, `drive/v3/files/${id}`, { method: 'DELETE' })
+    } catch (e) {
+      // already deleted
+      if (!(e instanceof DriveError && e.status === 404)) throw e
+    }
+  }
 }

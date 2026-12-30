@@ -95,6 +95,7 @@ export const en: Messages = {
     create: 'Protect and continue',
     wait: 'Please wait…',
     driveFailed: 'Could not access Google Drive. Try again and allow access in the Google window.',
+    driveOff: 'Google Drive is not responding to the app right now. You did everything right. Try again a little later or continue without it.',
     withoutDrive: 'Continue without Google Drive',
     failed: 'That did not work. Check your connection and try again.',
     codeTitle: 'Spare key',
@@ -123,6 +124,7 @@ export const en: Messages = {
     startOverSure: 'All data will be deleted for good. Tap again',
     sealingTitle: 'Protecting your data…',
     sealingText: 'Keep the app open. This usually takes a few seconds.',
+    stillWorking: 'Still working. With many records or a slow connection it can take longer.',
     sealingFailed: 'Could not protect all of the data. Nothing is lost: check your connection and try again.',
     offlineTitle: 'You need the internet',
     offlineText: 'Connect to the internet to open your data on this device for the first time. After that the app works offline too.',
@@ -143,6 +145,119 @@ export const en: Messages = {
     remindShow: 'Show the key',
     remindTitle: 'Save your spare key.',
     remindText: 'It takes 10 seconds and protects your data if something happens to your Google Drive.',
+  },
+
+  deletion: {
+    open: 'Delete account and all data',
+    title: 'Delete account and all data?',
+    what: 'Your students, schedule, payments and notes, the key on your Google Drive and your TutorWeek account will be gone for good. **Nobody will be able to bring them back.** Your Google account is not affected.',
+    stays: [
+      'Backups and tables you saved to files stay with you.',
+      'The “TutorWeek” calendar in Google Calendar stays too. If you don’t need it, delete it there.',
+      'If you used TutorWeek on other devices, sign out there first.',
+    ],
+    backupText: '**Might you need the data later?** Save a backup: everything can be restored from it, even in a new account.',
+    backup: '💾 Save a backup first',
+    backupSaved: 'Backup saved ✓',
+    confirm: 'Delete everything',
+    sure: 'Yes, delete for good',
+    google: 'Google may ask you to confirm it’s you. After that, deleting starts right away.',
+    running: 'Deleting your data…',
+    runningText: 'Keep the app open. This usually takes a few seconds.',
+    stoppedTitle: 'Not everything is deleted yet',
+    problems: {
+      left: 'Something got in the way last time, so some data may still be there. Continue and we will delete the rest.',
+      failed: 'Something got in the way. Check your connection and continue: what is already deleted won’t be a problem.',
+      signIn: 'Confirm with Google that it’s you, and deleting will go on.',
+      otherAccount: 'You chose a different Google account. Try again and choose the one you use for TutorWeek.',
+      window: 'The browser did not open the Google window. Sign out, sign in again and repeat the deletion right away.',
+      drive: 'There is no access to Google Drive, where the key is. Allow access in the Google window, or go on without it: the key opens nothing once the data is gone.',
+      driveOff: 'Google Drive, where the key is, is not responding to the app right now. Try again a little later, or go on without it: the key opens nothing once the data is gone.',
+    },
+    resume: 'Continue deleting',
+    allowDrive: 'Allow access to Drive',
+    withoutDrive: 'Delete the rest without Drive',
+    stop: 'Don’t delete the rest',
+    done: 'Your account and all data are deleted.',
+    doneKeyLeft: 'Your account and all data are deleted. The key may still be on Google Drive. To remove it: Drive on a computer → Settings → Manage apps → TutorWeek → delete hidden app data.',
+  },
+
+  privacy: {
+    link: 'Privacy policy',
+    title: 'Privacy policy',
+    subtitle: 'What TutorWeek knows about you and your students',
+    draft: '**Draft.** A lawyer still has to review this text.',
+    updated: 'Updated 30 December 2026',
+    open: 'Open the app',
+    sections: [
+      {
+        title: 'In short',
+        text: [
+          'Your students’ data is encrypted on your device. **Only you can read it**, the owner of the app cannot.',
+          'The app has no ads and no analytics. Data is not sold to anyone.',
+          'You can delete everything yourself in the settings.',
+        ],
+      },
+      {
+        title: 'What is stored',
+        text: [
+          '**Your account.** When you sign in with Google, we receive your email, name and profile photo. The dates of signing up and of the last sign-in are stored too.',
+          '**Your records.** Everything you add yourself: students, their contacts and birthdays, parents’ contacts, schedule, lessons, payments, breaks and notes.',
+          '**Settings on the device.** Language, theme, the date of the last backup and the like. They stay in your browser only.',
+        ],
+      },
+      {
+        title: 'Where it is and how it is protected',
+        text: [
+          'Records are encrypted on your device and only then go to the cloud, to a Google Firebase database. A copy on the device lets you work offline.',
+          'The key that opens the records is in the app’s hidden folder on your Google Drive and on the devices where you are signed in. If you saved a spare key, it is also wherever you put it. The owner of the app does not have the key.',
+          'When you sign out, the key is erased from the device. An encrypted copy of the records may stay in the browser, but it cannot be read without the key.',
+          'If the key is gone from Google Drive and all your devices and there is no spare one, nobody can recover the data.',
+        ],
+      },
+      {
+        title: 'What the owner of the app sees',
+        text: [
+          'Your email, name and photo from your Google account, the dates of signing up and of the last sign-in.',
+          'How many records you have, their size and when they change. Students’ names, contacts, amounts and notes are not part of this.',
+          'The app runs on Google’s servers. Like any website, they receive technical data such as the IP address and browser type.',
+        ],
+      },
+      {
+        title: 'Access to your Google account',
+        text: [
+          '**Google Drive.** Only TutorWeek’s own hidden folder, where the key is. The app does not see your files.',
+          '**Google Calendar.** Only if you turn on syncing yourself, and only the calendar TutorWeek created. Lesson times, subjects and students’ names go there (names can be hidden). This data is not encrypted in the calendar; Google keeps it in your account.',
+          'The access is used for nothing else and is not passed to anyone. You can withdraw it at any time in your Google account settings.',
+        ],
+      },
+      {
+        title: 'Files you save yourself',
+        text: ['Backups, tables and calendar files are **not encrypted**: anyone who has the file can read it. Keep them where only you have access.'],
+      },
+      {
+        title: 'Data of students and parents',
+        text: [
+          'You decide what to write down about your students. Add only what you really need for the lessons, and tell the parents that you keep such records.',
+          'If a student or parent asks to correct or delete their data, you can do it in the app. The owner of the app cannot see these records and so cannot do it for you.',
+        ],
+      },
+      {
+        title: 'How to delete everything',
+        text: [
+          'Open **Settings → Your data → Delete account and all data**. This removes the records in the cloud, the key on Google Drive, the account’s data on this device and the account itself. If your data does not open because there is no key, the same button is on the key screen.',
+          'Files you saved yourself and the “TutorWeek” calendar in Google Calendar are not deleted: they are yours to manage. On other devices where you signed in, sign out first.',
+          'Until you delete the data, it is kept, even if you don’t use the app.',
+        ],
+      },
+      {
+        title: 'Contacts',
+        text: [
+          'You can ask questions about the app on GitHub: {github}. You need a GitHub account for that.',
+          '**Everyone can see messages there**, so don’t include names, phone numbers or other details of students.',
+        ],
+      },
+    ],
   },
 
   login: {

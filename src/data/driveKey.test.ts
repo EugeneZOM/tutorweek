@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DriveError, findKeyOnDrive, saveKeyToDrive } from './driveKey'
+import { DriveError, deleteKeysFromDrive, findKeyOnDrive, saveKeyToDrive } from './driveKey'
 import { Vault, newCode } from './vault'
 
 /** Just enough of the Drive API: list, read, multipart upload. */
@@ -14,6 +14,12 @@ function fakeDrive({ broken = false } = {}) {
       return Response.json({ id: files[0].id })
     }
     const id = /files\/(.+)$/.exec(u.pathname)?.[1]
+    if (init.method === 'DELETE') {
+      const at = files.findIndex((f) => f.id === id)
+      if (at < 0) return new Response('', { status: 404 })
+      files.splice(at, 1)
+      return new Response(null, { status: 204 })
+    }
     if (id) return new Response(files.find((f) => f.id === id)!.body)
     expect(u.searchParams.get('spaces')).toBe('appDataFolder')
     const [, exact, text] = /^name (=|contains) '(.+)'$/.exec(u.searchParams.get('q')!)!
@@ -43,8 +49,42 @@ describe('the key on Google Drive', () => {
     await expect(saveKeyToDrive('t', await vault())).rejects.toThrow()
   })
 
+  it('is deleted together with older keys and nothing else, as many times as asked', async () => {
+    const files = fakeDrive()
+    await saveKeyToDrive('t', await vault())
+    await saveKeyToDrive('t', await vault())
+    files.push({ id: 'x', name: 'something-else.json', body: '{}' })
+    await deleteKeysFromDrive('t')
+    await deleteKeysFromDrive('t')
+    expect(files.map((f) => f.id)).toEqual(['x'])
+  })
+
+  it('counts as deleted when another device was first', async () => {
+    const calls: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      calls.push(url)
+      if (init.method === 'DELETE') return new Response('', { status: 404 })
+      return Response.json(url.includes('pageToken=p2') ? { files: [{ id: 'b' }] } : { files: [{ id: 'a' }], nextPageToken: 'p2' })
+    })
+    await deleteKeysFromDrive('t')
+    expect(calls.filter((c) => /files\/[ab]$/.test(c))).toHaveLength(2)
+  })
+
   it('tells a refused access from a missing key', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 403 }))
     await expect(findKeyOnDrive('t')).rejects.toBeInstanceOf(DriveError)
+  })
+
+  it('tells a refused access from Drive being out of reach', async () => {
+    const answer = async (status: number, error: object) => {
+      vi.stubGlobal('fetch', async () => Response.json({ error }, { status }))
+      return (await findKeyOnDrive('t').catch((e) => e)) as DriveError
+    }
+    expect((await answer(401, {})).noAccess).toBe(true)
+    expect((await answer(403, { errors: [{ reason: 'insufficientPermissions' }], details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] })).noAccess).toBe(true)
+    const off = await answer(403, { errors: [{ reason: 'accessNotConfigured' }], details: [{ reason: 'SERVICE_DISABLED' }] })
+    expect([off.noAccess, off.message]).toEqual([false, 'Google Drive: 403 SERVICE_DISABLED, accessNotConfigured'])
+    expect((await answer(403, { errors: [{ reason: 'userRateLimitExceeded' }] })).noAccess).toBe(false)
+    expect((await answer(500, {})).noAccess).toBe(false)
   })
 })

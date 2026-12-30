@@ -1,6 +1,7 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import {
   GoogleAuthProvider,
+  deleteUser,
   getAuth,
   onAuthStateChanged,
   reauthenticateWithPopup,
@@ -29,14 +30,16 @@ import {
   type Firestore,
 } from 'firebase/firestore'
 import { today } from '../domain/dates'
+import { deletionProblem, type AccountDeletion } from './accountDeletion'
+import { forgetBackupDate } from './backup'
 import { config } from './config'
 import { forgetDeviceKey } from './deviceKey'
-import { DRIVE_SCOPE, DriveError, findKeyOnDrive, saveKeyToDrive } from './driveKey'
+import { DRIVE_SCOPE, DriveError, deleteKeysFromDrive, findKeyOnDrive, saveKeyToDrive } from './driveKey'
 import { sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
 import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import type { KeyAccess } from './keyAccess'
-import { startSpareKeyReminder } from './spareKey'
+import { startSpareKeyReminder, stopSpareKeyReminder } from './spareKey'
 import { COLLECTIONS, clean, type Doc } from './store'
 import type { Vault } from './vault'
 
@@ -196,23 +199,25 @@ function keepDriveToken(uid: string, token?: string) {
 
 const driveToken = (uid: string) => (drive && drive.uid === uid && Date.now() < drive.until ? drive.token : undefined)
 
+/** Opens a Google window. Signs the user in anew as well, which deleting the account needs. */
+async function askForDrive(uid: string) {
+  const user = getAuth(getApp().app).currentUser!
+  const provider = new GoogleAuthProvider()
+  provider.addScope(DRIVE_SCOPE)
+  provider.setCustomParameters({ login_hint: user.email ?? '' })
+  const result = await reauthenticateWithPopup(user, provider)
+  keepDriveToken(uid, GoogleAuthProvider.credentialFromResult(result)?.accessToken)
+  return driveToken(uid)
+}
+
 async function withDrive<T>(uid: string, run: (token: string) => Promise<T>): Promise<T> {
-  let token = driveToken(uid)
-  if (!token) {
-    const user = getAuth(getApp().app).currentUser!
-    const provider = new GoogleAuthProvider()
-    provider.addScope(DRIVE_SCOPE)
-    provider.setCustomParameters({ login_hint: user.email ?? '' })
-    const result = await reauthenticateWithPopup(user, provider)
-    token = GoogleAuthProvider.credentialFromResult(result)?.accessToken
-    if (!token) throw new Error('No Drive access')
-    keepDriveToken(uid, token)
-  }
+  const token = driveToken(uid) ?? (await askForDrive(uid))
+  if (!token) throw new Error('No Drive access')
   try {
     return await run(token)
   } catch (e) {
     // expired, or the user left the Drive box unticked: ask again next time
-    if (e instanceof DriveError && (e.status === 401 || e.status === 403)) drive = null
+    if (e instanceof DriveError && e.noAccess) drive = null
     throw e
   }
 }
@@ -264,9 +269,12 @@ export async function sealOldRecords(uid: string, vault: Vault) {
 
 const PLAIN_COPY_KEY = 'tutorweek:plain-copy'
 
-function setPlainCopyLeft(left: boolean) {
+/** the account the copy belongs to is deleted: it can be cleared with nobody signed in */
+const DELETED = 'deleted'
+
+function setPlainCopyLeft(left: string | null) {
   try {
-    if (left) localStorage.setItem(PLAIN_COPY_KEY, '1')
+    if (left) localStorage.setItem(PLAIN_COPY_KEY, left)
     else localStorage.removeItem(PLAIN_COPY_KEY)
   } catch {
     // private mode: nothing outlives the tab anyway
@@ -287,19 +295,19 @@ async function pendingWritesSent() {
 }
 
 /**
- * Firestore's offline copy still holds the records as they were before encryption.
+ * Firestore's offline copy still holds the records as they were before encryption or before the account was deleted.
  * Call only with no listeners and no unsent changes. Clearing it under another open tab would silently
  * break saving there, so then it waits for the next start.
  */
-async function dropOfflineCopy() {
-  setPlainCopyLeft(true)
+async function dropOfflineCopy(left = '1') {
+  setPlainCopyLeft(left)
   try {
     if (!(await isOnlyTab())) return
     const old = getApp().db
     db = undefined
     await terminate(old)
     await clearIndexedDbPersistence(old)
-    setPlainCopyLeft(false)
+    setPlainCopyLeft(null)
   } catch (e) {
     console.warn(e)
   }
@@ -312,6 +320,16 @@ export function dropLeftOfflineCopy() {
   // once at a time: a second run would open Firestore while the first one clears it
   dropping ??= dropLeft().finally(() => (dropping = undefined))
   return dropping
+}
+
+/** The same after deleting an account, when nobody is signed in. Any other copy may hold changes that are not sent yet. */
+export async function dropDeletedCopy() {
+  try {
+    if (localStorage.getItem(PLAIN_COPY_KEY) !== DELETED) return
+  } catch {
+    return
+  }
+  await dropLeftOfflineCopy()
 }
 
 async function dropLeft() {
@@ -352,20 +370,114 @@ export function keyAccess(uid: string): KeyAccess {
       await sealOldRecords(uid, vault)
       await dropOfflineCopy()
     },
-    async startOver() {
-      const { db } = getApp()
-      const sealed = await getDocsFromServer(sealedCol(uid))
-      for (const docs of chunks(sealed.docs)) {
-        const batch = writeBatch(db)
-        for (const d of docs) batch.delete(d.ref)
-        await batch.commit()
-      }
-      // last: until then the account still knows that its data is sealed
+    // the key's id last: until then the account still knows that its data is sealed
+    startOver: async () => void (await deleteDocs(uid, ['records', 'meta'])),
+  }
+}
+
+/** Deletes these collections one after another; returns how many documents there were. */
+async function deleteDocs(uid: string, names: string[]) {
+  const { db } = getApp()
+  let count = 0
+  for (const name of names) {
+    const { docs } = await getDocsFromServer(collection(db, 'users', uid, name))
+    for (const some of chunks(docs)) {
       const batch = writeBatch(db)
-      batch.delete(doc(db, 'users', uid, 'meta', 'calendar'))
-      batch.delete(vaultRef(uid))
+      for (const d of some) batch.delete(d.ref)
       await batch.commit()
+    }
+    count += docs.length
+  }
+  return count
+}
+
+// ---------- deleting the account ----------
+
+const DELETING_KEY = 'tutorweek:deleting:'
+
+function markDeleting(uid: string, on: boolean) {
+  try {
+    if (on) localStorage.setItem(DELETING_KEY + uid, '1')
+    else localStorage.removeItem(DELETING_KEY + uid)
+  } catch {
+    // private mode: an interrupted deletion has to be started from the settings again
+  }
+}
+
+/** Firebase deletes an account only within 5 minutes of signing in. */
+const FRESH_MS = 4 * 60_000
+/** when the user last confirmed in Google's window; null once Firebase says it was too long ago */
+let confirmedAt: number | null = 0
+
+function isFreshlySignedIn(user: User) {
+  return confirmedAt !== null && Date.now() - Math.max(confirmedAt, Date.parse(user.metadata.lastSignInTime ?? '') || 0) < FRESH_MS
+}
+
+export function accountDeletion(uid: string): AccountDeletion {
+  return {
+    isStarted() {
+      try {
+        return localStorage.getItem(DELETING_KEY + uid) !== null
+      } catch {
+        return false
+      }
     },
+    async confirm(withDrive) {
+      const fresh = isFreshlySignedIn(getAuth(getApp().app).currentUser!)
+      if (fresh && (!withDrive || driveToken(uid))) return
+      try {
+        await askForDrive(uid)
+        confirmedAt = Date.now()
+      } catch (e) {
+        // no window in this browser, yet the sign-in is recent enough: only the key on Drive is out of reach
+        if (fresh && deletionProblem(e) === 'window') throw new DriveError(403)
+        throw e
+      }
+    },
+    async run(withDrive) {
+      // changes still on their way would land after the deletion
+      await pendingWritesSent()
+      markDeleting(uid, true)
+      // plain records first, the key's id last; again until nothing is found: another device may still be writing
+      for (let pass = 0; (await deleteDocs(uid, [...COLLECTIONS, 'records', 'meta'])) > 0; pass++) {
+        if (pass === 5) throw new Error('Records keep coming')
+      }
+      // only now: until the records are gone, the key must be there
+      if (withDrive) await deleteDriveKeys(uid)
+      await dropOfflineCopy(DELETED)
+      forgetDeviceKey(uid)
+      stopSpareKeyReminder(uid)
+      forgetToken()
+      forgetBackupDate()
+      await deleteAuthUser()
+      drive = null
+      markDeleting(uid, false)
+    },
+    cancel: () => markDeleting(uid, false),
+  }
+}
+
+async function deleteDriveKeys(uid: string) {
+  const token = driveToken(uid)
+  if (!token) throw new DriveError(401)
+  try {
+    await deleteKeysFromDrive(token)
+  } catch (e) {
+    if (e instanceof DriveError && e.noAccess) drive = null
+    throw e
+  }
+}
+
+async function deleteAuthUser() {
+  const auth = getAuth(getApp().app)
+  try {
+    await deleteUser(auth.currentUser!)
+  } catch (e) {
+    const { code } = e as { code?: string }
+    if (code === 'auth/requires-recent-login') confirmedAt = null
+    // deleted by an earlier try whose answer got lost
+    if (code !== 'auth/user-token-expired' && code !== 'auth/user-not-found') throw e
+    await signOut(auth)
   }
 }
 

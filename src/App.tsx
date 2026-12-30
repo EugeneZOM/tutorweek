@@ -20,6 +20,7 @@ import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
 import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
 import { NewStudentChoice } from './screens/NewStudentChoice'
+import { PrivacyPage } from './screens/PrivacyPage'
 import { TrialBanner } from './screens/TrialBanner'
 import { Splash } from './screens/Splash'
 import { UpdatePrompt } from './screens/UpdatePrompt'
@@ -177,6 +178,7 @@ export default function App() {
   // re-renders the whole app when the language is switched
   useLang()
   if (window.location.pathname.startsWith('/install')) return <InstallPage />
+  if (window.location.pathname.startsWith('/privacy')) return <PrivacyPage />
   return (
     <>
       {isFirebaseConfigured ? (

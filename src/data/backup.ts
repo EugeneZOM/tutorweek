@@ -165,3 +165,11 @@ export function markBackupDone() {
     // ignore
   }
 }
+/** The next account on this device has no backup yet. */
+export function forgetBackupDate() {
+  try {
+    localStorage.removeItem(LAST_KEY)
+  } catch {
+    // nothing was stored
+  }
+}

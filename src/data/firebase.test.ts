@@ -1,12 +1,35 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { dropLeftOfflineCopy, keyAccess, sealOldRecords } from './firebase'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { deletionProblem } from './accountDeletion'
+import { accountDeletion, dropDeletedCopy, dropLeftOfflineCopy, keyAccess, sealOldRecords } from './firebase'
 import { Vault, newCode } from './vault'
 
 /** Firestore in memory: path → fields. Transactions apply all their writes or none. */
 const fake = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknown>>(), failAt: Infinity, commits: 0, tabs: 1, cleared: 0 }))
 
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }))
-vi.mock('firebase/auth', () => ({}))
+/** Google's window and the signed-in user. */
+const google = vi.hoisted(() => ({ windows: 0, token: 'drive' as string | null, blocked: false, user: null as { metadata: { lastSignInTime: string } } | null, deleteFails: null as string | null }))
+vi.mock('firebase/auth', () => {
+  const error = (code: string) => Object.assign(new Error(code), { code })
+  class GoogleAuthProvider {
+    static credentialFromResult = () => ({ accessToken: google.token })
+    addScope() {}
+    setCustomParameters() {}
+  }
+  return {
+    GoogleAuthProvider,
+    getAuth: () => ({ currentUser: google.user }),
+    reauthenticateWithPopup: async () => {
+      if (google.blocked) throw error('auth/popup-blocked')
+      google.windows++
+    },
+    deleteUser: async () => {
+      if (google.deleteFails) throw error(google.deleteFails)
+      google.user = null
+    },
+    signOut: async () => void (google.user = null),
+  }
+})
 vi.mock('firebase/firestore', () => {
   type Ref = { path: string; id: string }
   const at = (...parts: string[]): Ref => ({ path: parts.join('/'), id: parts.at(-1)! })
@@ -140,5 +163,155 @@ describe('sealing records from before encryption', () => {
     await sealOldRecords('u1', vault)
     await keyAccess('u1').startOver()
     expect([...fake.docs.keys()]).toEqual(['users/other/students/x'])
+  })
+})
+
+describe('deleting the account', () => {
+  const OLD = 'Thu, 01 Jan 2026 00:00:00 GMT'
+  /** ids of the keys on Drive */
+  let keys: string[]
+  let driveStatus: number
+  let now = Date.parse('2026-12-30T12:00:00Z')
+
+  beforeEach(async () => {
+    // far from the previous test: its confirmation and access to Drive must not count
+    now += 24 * 3600_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    Object.assign(google, { windows: 0, token: 'drive', blocked: false, deleteFails: null, user: { metadata: { lastSignInTime: OLD } } })
+    keys = ['a', 'b']
+    driveStatus = 200
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
+      if (driveStatus !== 200) return new Response('', { status: driveStatus })
+      if (init.method === 'DELETE') {
+        keys = keys.filter((k) => !url.endsWith(`/${k}`))
+        return new Response(null, { status: 204 })
+      }
+      return Response.json({ files: keys.map((id) => ({ id })) })
+    })
+    const vault = await newVault()
+    await keyAccess('u1').claim(vault)
+    await sealOldRecords('u1', vault)
+    fake.docs.set('users/u1/notes/old', { text: 'written by an old version' })
+    fake.docs.set('users/u1/meta/calendar', { text: 'sealed' })
+    for (const k of ['key:u1', 'spare-key:u1', 'calendar-token', 'last-backup', 'theme', 'key:other']) items.set(`tutorweek:${k}`, 'x')
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const nothingLeft = () => {
+    expect([...fake.docs.keys()]).toEqual(['users/other/students/x'])
+    expect(keys).toEqual([])
+    expect([...items.keys()].sort()).toEqual(['tutorweek:key:other', 'tutorweek:theme'])
+    expect(google.user).toBeNull()
+  }
+
+  it('leaves nothing behind, with one Google window', async () => {
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(true)
+    await deletion.run(true)
+    nothingLeft()
+    expect(google.windows).toBe(1)
+    expect(fake.cleared).toBe(1)
+  })
+
+  it('can be interrupted at any write and finished later', async () => {
+    const deletion = accountDeletion('u1')
+    const before = new Map(fake.docs)
+    for (let step = 1; ; step++) {
+      fake.docs.clear()
+      for (const [k, v] of before) fake.docs.set(k, v)
+      fake.failAt = fake.commits + step
+      google.user ??= { metadata: { lastSignInTime: OLD } }
+      await deletion.confirm(true)
+      const done = await deletion.run(true).then(
+        () => true,
+        () => false,
+      )
+      if (done) {
+        expect(step).toBeGreaterThan(4)
+        break
+      }
+      // the key outlives the records, and the app knows what to continue
+      expect(keys).toEqual(['a', 'b'])
+      expect(items.has('tutorweek:key:u1')).toBe(true)
+      expect(google.user).not.toBeNull()
+      expect(accountDeletion('u1').isStarted()).toBe(true)
+    }
+    nothingLeft()
+  })
+
+  it('keeps the account until the key on Drive is dealt with', async () => {
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(true)
+    driveStatus = 403
+    expect(deletionProblem(await deletion.run(true).catch((e) => e))).toBe('drive')
+    expect(google.user).not.toBeNull()
+    // allowed on the second try: Google is asked again
+    driveStatus = 200
+    await deletion.confirm(true)
+    expect(google.windows).toBe(2)
+    await deletion.run(true)
+    nothingLeft()
+  })
+
+  it('goes on without Drive when the user says so', async () => {
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(false)
+    await deletion.run(false)
+    expect(keys).toEqual(['a', 'b'])
+    keys = []
+    nothingLeft()
+  })
+
+  it('never opens a window while deleting', async () => {
+    expect(deletionProblem(await accountDeletion('u1').run(true).catch((e) => e))).toBe('signIn')
+    expect(google.windows).toBe(0)
+  })
+
+  it('asks to sign in again when Firebase wants it', async () => {
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(true)
+    google.deleteFails = 'auth/requires-recent-login'
+    expect(deletionProblem(await deletion.run(true).catch((e) => e))).toBe('signIn')
+    expect(deletion.isStarted()).toBe(true)
+    google.deleteFails = null
+    await deletion.confirm(true)
+    expect(google.windows).toBe(2)
+    await deletion.run(true)
+    nothingLeft()
+  })
+
+  it('takes an account that is already gone for deleted', async () => {
+    google.deleteFails = 'auth/user-token-expired'
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(true)
+    await deletion.run(true)
+    nothingLeft()
+  })
+
+  it('works right after signing in where the browser opens no windows', async () => {
+    google.blocked = true
+    const deletion = accountDeletion('u1')
+    expect(deletionProblem(await deletion.confirm(true).catch((e) => e))).toBe('window')
+    google.user = { metadata: { lastSignInTime: new Date(now).toUTCString() } }
+    expect(deletionProblem(await deletion.confirm(true).catch((e) => e))).toBe('drive')
+    await deletion.confirm(false)
+    await deletion.run(false)
+    expect(google.user).toBeNull()
+  })
+
+  it('clears the offline copy later if another tab was open, but only after a deletion', async () => {
+    fake.tabs = 2
+    const deletion = accountDeletion('u1')
+    await deletion.confirm(true)
+    await deletion.run(true)
+    expect(fake.cleared).toBe(0)
+    fake.tabs = 1
+    await dropDeletedCopy()
+    expect(fake.cleared).toBe(1)
+    // left from sealing: may hold unsent changes of someone who signed out
+    items.set('tutorweek:plain-copy', '1')
+    await dropDeletedCopy()
+    expect(fake.cleared).toBe(1)
   })
 })

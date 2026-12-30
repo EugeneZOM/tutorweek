@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import type { KeyAccess } from '../data/keyAccess'
 import { Vault, newCode } from '../data/vault'
+import { DriveError } from '../data/driveKey'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { Button, Card, Field, Input, Warning } from '../ui/kit'
+import { DeleteAccountSheet, type DeleteAccount } from './DeleteAccountSheet'
 import { RecoveryCode } from './RecoveryCode'
 import { Splash } from './Splash'
+import { Waiting } from './Waiting'
 
 type Phase =
   | { name: 'loading' }
@@ -32,7 +35,18 @@ async function lookUp(access: KeyAccess): Promise<Phase | Vault> {
 }
 
 /** Stands before the app until the device has the account's key. */
-export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOpen: (vault: Vault) => void; onSignOut: () => void }) {
+export function KeyGate({
+  access,
+  onOpen,
+  onSignOut,
+  deleteAccount,
+}: {
+  access: KeyAccess
+  onOpen: (vault: Vault) => void
+  onSignOut: () => void
+  deleteAccount: DeleteAccount
+}) {
+  const [deleting, setDeleting] = useState(false)
   const [phase, setPhase] = useState<Phase>({ name: 'loading' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -74,7 +88,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
       const code = (e as { code?: string }).code
       if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         console.error(e)
-        setError(failure)
+        setError(e instanceof DriveError && !e.noAccess ? t.key.driveOff : failure)
       }
     } finally {
       setBusy(false)
@@ -94,26 +108,32 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
     setError(t.key.otherDevice)
   }
 
+  const problem = error && (
+    <p role="alert" className="text-center text-sm text-pretty text-rose-700 dark:text-rose-400">
+      {error}
+    </p>
+  )
+
   const page = (title: string, text: string, children: ReactNode) => (
-    <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-5 px-5 py-8">
+    <div className="mx-auto flex min-h-dvh max-w-sm flex-col gap-5 px-5 pt-[max(2rem,20dvh)] pb-8">
       <div className="space-y-2 text-center">
         <h1 className="text-balance text-2xl font-bold tracking-tight">{title}</h1>
-        <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="text-[15px] leading-relaxed text-pretty text-slate-600 dark:text-slate-300">
           <Rich text={text} />
         </p>
       </div>
       {children}
-      {error && (
-        <p role="alert" className="text-center text-sm text-rose-700 dark:text-rose-400">
-          {error}
-        </p>
-      )}
-      {/* not halfway through sealing: finishing it would leave the key on a signed-out device */}
-      {!(phase.name === 'sealing' && !phase.failed) && (
+      {/* while setting up it stands by the button it is about */}
+      {phase.name !== 'setup' && problem}
+      <div className="flex flex-col gap-1">
         <Button variant="ghost" size="sm" disabled={busy} onClick={onSignOut}>
           {t.settings.signOut}
         </Button>
-      )}
+        <button className="min-h-9 text-xs text-muted underline underline-offset-2" disabled={busy} onClick={() => setDeleting(true)}>
+          {t.deletion.open}
+        </button>
+      </div>
+      {deleting && <DeleteAccountSheet account={deleteAccount} onClose={() => setDeleting(false)} />}
     </div>
   )
 
@@ -157,6 +177,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
           >
             {busy ? t.key.wait : t.key.create}
           </Button>
+          {problem}
           {error && (
             <Button
               disabled={busy}
@@ -214,14 +235,14 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
       )
 
     case 'sealing':
+      // no way to sign out from here: finishing would leave the key on a signed-out device
+      if (!phase.failed) return <Waiting title={t.key.sealingTitle} text={t.key.sealingText} />
       return page(
-        phase.failed ? t.failure.title : t.key.sealingTitle,
-        phase.failed ? t.key.sealingFailed : t.key.sealingText,
-        phase.failed && (
-          <Button variant="primary" size="lg" onClick={() => void seal(phase.vault)}>
-            {t.key.retry}
-          </Button>
-        ),
+        t.failure.title,
+        t.key.sealingFailed,
+        <Button variant="primary" size="lg" onClick={() => void seal(phase.vault)}>
+          {t.key.retry}
+        </Button>,
       )
   }
 }

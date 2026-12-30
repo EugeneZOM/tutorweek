@@ -4,6 +4,7 @@ import type { Plugin } from 'vite'
 const PAGES = [
   ['/', '1.0'],
   ['/install', '0.8'],
+  ['/privacy', '0.3'],
 ]
 
 /**

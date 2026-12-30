@@ -16,6 +16,7 @@ import { COLOR_ORDER, SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
 import { CalendarSection } from './CalendarSection'
+import { DeleteAccountSheet, type DeleteAccount } from './DeleteAccountSheet'
 import { EncryptionSection, type Encryption } from './EncryptionSection'
 import type { CalendarSync } from './useCalendarSync'
 import { isStandalone } from '../ui/install'
@@ -28,6 +29,7 @@ export interface Account {
   onSignOut: () => void
   calendar: CalendarAccess
   encryption: Encryption
+  deleteAccount: DeleteAccount
 }
 
 export function SettingsView({
@@ -47,6 +49,7 @@ export function SettingsView({
   const [vacation, setVacation] = useState<Break | 'new' | null>(null)
   const [theme, setTheme] = useState<ThemePref>(getThemePref)
   const [checking, setChecking] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const empty = isEmpty(data)
   const demo = demoCount(data)
   const subjects = [...data.subjects].sort((a, b) => a.name.localeCompare(b.name, t.locale))
@@ -213,6 +216,18 @@ export function SettingsView({
             </Hint>
           )}
         </Card>
+        {cloud && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-sm">
+            <a href="/privacy" className="py-1.5 font-semibold text-indigo-600 dark:text-indigo-400">
+              {t.privacy.link}
+            </a>
+            {account && (
+              <button className="py-1.5 font-semibold text-rose-700 dark:text-rose-400" onClick={() => setDeleting(true)}>
+                {t.deletion.open}
+              </button>
+            )}
+          </div>
+        )}
       </Section>
 
       <div className="space-y-2 pb-2 text-center">
@@ -234,6 +249,7 @@ export function SettingsView({
       </div>
 
       {vacation && <BreakSheet existing={vacation === 'new' ? undefined : vacation} onClose={() => setVacation(null)} />}
+      {deleting && account && <DeleteAccountSheet account={account.deleteAccount} data={data} onClose={() => setDeleting(false)} />}
       {editing && <SubjectSheet subject={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   )
