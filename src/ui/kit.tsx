@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
+import { useSheetDrag } from './sheetDrag'
 import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
@@ -21,12 +22,22 @@ import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 /** Counts open sheets so nested sheets / dialogs never leave the page locked. */
 let openSheets = 0
 function lockScroll() {
-  openSheets++
+  if (openSheets++ > 0) return
+  const root = document.documentElement
+  // not clientWidth: on a short page it counts the place kept for the scrollbar
+  const width = root.getBoundingClientRect().width
   document.body.style.overflow = 'hidden'
+  // the backdrop covers the scrollbar's place too, the page keeps its width (see --scrollbar-gap in index.css)
+  root.style.scrollbarGutter = 'auto'
+  root.style.setProperty('--scrollbar-gap', `${root.getBoundingClientRect().width - width}px`)
 }
 function unlockScroll() {
   openSheets = Math.max(0, openSheets - 1)
-  if (openSheets === 0) document.body.style.overflow = ''
+  if (openSheets > 0) return
+  const root = document.documentElement
+  document.body.style.overflow = ''
+  root.style.scrollbarGutter = ''
+  root.style.removeProperty('--scrollbar-gap')
 }
 
 /** What had the focus when each open dialog appeared. */
@@ -114,6 +125,7 @@ export function Sheet({
   }, [close, layerId, openers])
 
   const dialog = variant === 'dialog'
+  const { dragged, handlers } = useSheetDrag(panelRef, close)
   return createPortal(
     <div
       className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')}
@@ -136,31 +148,38 @@ export function Sheet({
         ref={panelRef}
         tabIndex={-1}
         className={cx(
-          'relative w-full overflow-y-auto outline-none bg-white shadow-2xl dark:bg-slate-900',
+          'relative w-full overflow-y-auto overscroll-none outline-none bg-white shadow-2xl dark:bg-slate-900',
           stacked && 'dark:ring-1 dark:ring-slate-600',
           dialog
             ? cx('max-w-sm rounded-3xl p-6', closing ? 'animate-dialog-out' : 'animate-dialog-in')
             : cx(
                 'max-h-[92dvh] max-w-lg rounded-t-[28px] px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[28px]',
-                closing ? 'animate-sheet-out' : 'animate-sheet-in',
+                closing ? 'animate-sheet-out' : !dragged && 'animate-sheet-in',
               ),
         )}
       >
-        {!dialog && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />}
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-xl font-bold tracking-tight">{title}</h2>
-            {subtitle && <div id={subtitleId} className="mt-0.5 text-sm text-muted">{subtitle}</div>}
-          </div>
+        {/* the grab area: reaches the edges of the sheet */}
+        <div {...(dialog ? undefined : handlers)} className={cx('mb-5', !dialog && '-mx-5 -mt-2 touch-none px-5')}>
           {!dialog && (
-            <button
-              onClick={close}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-muted transition active:scale-90 dark:bg-slate-800"
-              aria-label={t.common.close}
-            >
-              <IconX className="h-4.5 w-4.5" />
-            </button>
+            <div data-grab className="-mx-5 cursor-grab pt-2 pb-3 active:cursor-grabbing">
+              <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />
+            </div>
           )}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id={titleId} className="text-xl font-bold tracking-tight">{title}</h2>
+              {subtitle && <div id={subtitleId} className="mt-0.5 text-sm text-muted">{subtitle}</div>}
+            </div>
+            {!dialog && (
+              <button
+                onClick={close}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-muted transition active:scale-90 dark:bg-slate-800"
+                aria-label={t.common.close}
+              >
+                <IconX className="h-4.5 w-4.5" />
+              </button>
+            )}
+          </div>
         </div>
         {typeof children === 'function' ? children(close) : children}
       </div>
@@ -545,7 +564,7 @@ export function ToastHost() {
     <div className="sr-only" role="alert" aria-atomic="false">
       {spoken(true)}
     </div>
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <div aria-hidden="true" className="pointer-events-none fixed left-0 right-(--scrollbar-gap) top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
       {items.map((t) => (
         <div
           key={t.id}
