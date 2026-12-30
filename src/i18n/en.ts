@@ -193,7 +193,7 @@ export const en: Messages = {
       {
         title: 'In short',
         text: [
-          'Your students’ data is encrypted on your device. **Only you can read it**, the owner of the app cannot.',
+          'Your students’ data is encrypted on your device. **The owner of the app cannot read it**: only you have the key, on your Google Drive and your devices.',
           'The app has no ads and no analytics. Data is not sold to anyone.',
           'You can delete everything yourself in the settings.',
         ],
@@ -211,6 +211,7 @@ export const en: Messages = {
         text: [
           'Records are encrypted on your device and only then go to the cloud, to a Google Firebase database. A copy on the device lets you work offline.',
           'The key that opens the records is in the app’s hidden folder on your Google Drive and on the devices where you are signed in. If you saved a spare key, it is also wherever you put it. The owner of the app does not have the key.',
+          'Google stores both the encrypted records and the key on your Drive. So encryption protects the data from the owner of the app and from a database leak, but **not from Google itself**.',
           'When you sign out, the key is erased from the device. An encrypted copy of the records may stay in the browser, but it cannot be read without the key.',
           'If the key is gone from Google Drive and all your devices and there is no spare one, nobody can recover the data.',
         ],

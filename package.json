@@ -9,7 +9,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run",
+    "test": "vitest run --exclude '.claude/**'",
     "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-tutorweek \"vitest run --config vitest.emulator.config.ts\""
   },
   "dependencies": {
