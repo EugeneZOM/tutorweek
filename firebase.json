@@ -7,6 +7,17 @@
     "ignore": ["firebase.json", "**/.*"],
     "rewrites": [{ "source": "**", "destination": "/index.html" }],
     "headers": [
+      {
+        "regex": "^/($|[^_].*|_$|_[^_].*)",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "default-src 'none'; script-src 'self' https://apis.google.com/js/api.js https://apis.google.com/_/scs/; style-src 'self'; img-src 'self' https://www.google.com/images/cleardot.gif; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com/calendar/v3/ https://www.googleapis.com/drive/v3/ https://www.googleapis.com/upload/drive/v3/; frame-src https:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+          },
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+        ]
+      },
       { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
     ]
   }

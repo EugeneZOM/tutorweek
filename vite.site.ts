@@ -8,6 +8,20 @@ const PAGES = [
 ]
 
 /**
+ * Narrows the Content-Security-Policy from firebase.json (`frame-src https:`) to the one page the app may embed:
+ * the Firebase sign-in helper. Its domain differs between installations, so it is known only at build time.
+ */
+export function framePolicyPlugin(authDomain = ''): Plugin {
+  const content = `frame-src ${authDomain ? `https://${authDomain}` : "'none'"}`
+  return {
+    name: 'frame-policy',
+    transformIndexHtml: () => [
+      { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content }, injectTo: 'head-prepend' },
+    ],
+  }
+}
+
+/**
  * Puts the site's public address (VITE_SITE_URL) into index.html and generates robots.txt and sitemap.xml.
  * Without it the links stay relative and there is no sitemap.
  */
