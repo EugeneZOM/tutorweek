@@ -2,13 +2,8 @@
 <html lang="uk">
   <head>
     <meta charset="UTF-8" />
-    <script>
-      // apply the saved theme before first paint (no light/dark flash)
-      try {
-        var t = localStorage.getItem('tutorweek:theme') || localStorage.getItem('teacher-space:theme')
-        if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.classList.add('dark')
-      } catch (e) {}
-    </script>
+    <!-- not a module and not deferred: must run before first paint -->
+    <script src="/theme.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <title>TutorWeek — розклад і оплати репетитора</title>

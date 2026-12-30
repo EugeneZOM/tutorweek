@@ -25,6 +25,15 @@ Neither file with your values goes into git. The Firebase CLI is installed in th
 - If `VITE_FIREBASE_AUTH_DOMAIN` is not the standard `*.firebaseapp.com`, add the domain in Authentication → Authorized domains, and `https://<domain>/__/auth/handler` to the OAuth client's authorized redirect URIs.
 - The access rules are in `firestore.rules`: each user sees only `users/{their uid}/…`.
 
+## Security headers
+
+`firebase.json` sends a Content-Security-Policy and other security headers with every page. There is nothing to fill in: the build takes the sign-in domain from `VITE_FIREBASE_AUTH_DOMAIN` and allows only it in an iframe, so rebuild after changing that value.
+
+- Inline scripts are blocked. The app talks only to its own site, Firebase Authentication, Firestore, Google Calendar and Google Drive. If you add another service, add its address to the policy in `firebase.json`.
+- The headers skip `/__/…`: these are the Firebase sign-in pages, and the app opens one of them in an iframe.
+- On another hosting, set the same headers there: `firebase.json` works only on Firebase Hosting.
+- `npm run dev` and `npm run preview` don't send these headers. To check a build with them, run `npm run build && npx firebase emulators:start --only hosting` and look for "Content Security Policy" errors in the browser console.
+
 ## Deploying with GitHub Actions
 
 - **Checks** — lint, tests and build on every pull request and push to `main`.

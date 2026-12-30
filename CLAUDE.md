@@ -14,7 +14,8 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 - `src/data/` — stores: Firestore or localStorage, behind the `Store` interface; backups.
 - `src/screens/`, `src/ui/` — screens and shared components.
 - `src/i18n/` — translations and the current language.
-- `vite.site.ts` — puts `VITE_SITE_URL` into `index.html`, generates `robots.txt` and `sitemap.xml`.
+- `vite.site.ts` — puts `VITE_SITE_URL` into `index.html`, generates `robots.txt` and `sitemap.xml`, limits iframes to the Firebase auth domain.
+- `firebase.json` — hosting and security headers. The Content-Security-Policy allows no inline scripts; a new external host must be added there.
 
 ## Rules
 

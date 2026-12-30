@@ -1,7 +1,7 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv } from 'vite'
-import { sitePlugin } from './vite.site.ts'
+import { framePolicyPlugin, sitePlugin } from './vite.site.ts'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const BUILD_TIME = new Date().toISOString()
@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     sitePlugin(loadEnv(mode, process.cwd()).VITE_SITE_URL),
+    framePolicyPlugin(loadEnv(mode, process.cwd()).VITE_FIREBASE_AUTH_DOMAIN),
     react(),
     tailwindcss(),
     VitePWA({
