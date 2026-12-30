@@ -292,7 +292,7 @@ function GapCard({ f }: { f: FinanceSummary }) {
               ))}
             </div>
           )}
-          {f.received > 0 && (
+          {(f.received > 0 || g.refunded > 0) && (
             <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div className="text-[13px] font-semibold">{t.finance.gap.receivedOf(fmtMoney(f.received))}</div>
               <div className="flex items-center justify-between gap-2 text-sm">
@@ -303,6 +303,12 @@ function GapCard({ f }: { f: FinanceSummary }) {
                 <div className="flex items-center justify-between gap-2 text-sm">
                   <span>{t.finance.gap.forOther}</span>
                   <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{fmtMoney(other)}</span>
+                </div>
+              )}
+              {g.refunded > 0 && (
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span>{t.finance.gap.refunded}</span>
+                  <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">−{fmtMoney(g.refunded)}</span>
                 </div>
               )}
             </div>

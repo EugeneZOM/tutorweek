@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { Button } from '../ui/kit'
 
 /** The recovery code with ways to keep it. Messages are in place: the app's toasts may not be on screen. */
-export function RecoveryCode({ code }: { code: string }) {
+export function RecoveryCode({ code, onKept }: { code: string; onKept?: () => void }) {
   const [done, setDone] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -13,6 +13,7 @@ export function RecoveryCode({ code }: { code: string }) {
     try {
       await action()
       setDone(message)
+      onKept?.()
     } catch (e) {
       if ((e as Error).name !== 'AbortError') setFailed(true)
     }
@@ -31,7 +32,7 @@ export function RecoveryCode({ code }: { code: string }) {
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button onClick={() => void run(() => navigator.clipboard.writeText(code), t.key.copied)}>{t.key.copy}</Button>
-        <Button onClick={() => void run(() => saveFile('tutorweek-recovery-code.txt', t.key.file(code), 'text/plain'), t.key.fileSaved)}>{t.key.toFile}</Button>
+        <Button onClick={() => void run(() => saveFile('tutorweek-spare-key.txt', t.key.file(code), 'text/plain'), t.key.fileSaved)}>{t.key.toFile}</Button>
       </div>
       <p role="status" className="text-center text-sm text-emerald-700 empty:hidden dark:text-emerald-400">
         {!failed && done}

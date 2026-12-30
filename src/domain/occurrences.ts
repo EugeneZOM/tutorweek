@@ -18,6 +18,8 @@ export interface Occurrence {
   /** Billed and counted as earned: given lessons and paid misses. */
   charged: boolean
   price: number
+  /** made free by hand, although the student has a price */
+  free?: boolean
   note?: string
   subjectId?: string
   /** true if there is a Lesson document behind it */
@@ -102,6 +104,7 @@ function fromLesson(l: Lesson, student: Student | undefined, now: DateTimeStr, s
     charged: effective(l.status, l.start, end, now) === 'done' || (l.status === 'missed' && !!l.chargeMissed && l.start <= now),
     // an unusable stored price (once possible from a half-typed field) counts as not set
     price: Number.isFinite(l.price) ? l.price! : priceAt(student, datePart(l.start)),
+    ...(l.price === 0 && priceAt(student, datePart(l.start)) > 0 && { free: true }),
     note: l.note,
     subjectId: l.subjectId === NO_SUBJECT ? undefined : (l.subjectId ?? scheduleSubject),
     stored: true,
@@ -137,7 +140,9 @@ export function getOccurrences(
   for (const s of data.schedules) {
     const student = students.get(s.studentId)
     if (!student) continue
-    let d = s.from > from ? s.from : from
+    // saved by an early version without a start: the student's own first record, not anyone's
+    const start = s.from || (firstRecord(data, s.studentId) ?? from)
+    let d = start > from ? start : from
     // studies ended (or archived by an older version without a date): no lessons after that day
     const studentEnd = student.endedAt ?? (student.archived ? (legacyEnd.get(student.id) ?? datePart(now)) : undefined)
     let last = s.to && s.to < to ? s.to : to
@@ -205,6 +210,12 @@ function legacyArchiveEnds(data: AppData): Map<string, DateStr> {
 export function settleEnd(data: AppData, student: Student, today: DateStr): Student {
   if (!student.archived || student.endedAt) return student
   return { ...student, endedAt: legacyArchiveEnds(data).get(student.id) ?? today }
+}
+
+function firstRecord(data: AppData, studentId: string): DateStr | undefined {
+  const own = <T extends { studentId?: string }>(list: T[]) => list.filter((x) => x.studentId === studentId)
+  const dates = [...own(data.schedules).map((s) => s.from), ...own(data.lessons).map((l) => datePart(l.start)), ...own(data.payments).map((p) => p.date)]
+  return dates.filter(Boolean).sort()[0]
 }
 
 /** Earliest date anything could have happened — the start of the billing timeline. */

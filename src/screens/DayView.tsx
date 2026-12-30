@@ -96,7 +96,8 @@ export function DayView({
   const active = dayLessons.filter(isActive)
   const vacation = data.breaks.find((b) => !b.studentId && b.from <= date && date <= b.to)
   const breaksById = new Map(data.breaks.map((b) => [b.id, b]))
-  const dayTotal = active.reduce((s, o) => s + o.price, 0)
+  // what the day earns, as in the finances: a package lesson has its own price, a charged no-show counts
+  const dayTotal = dayLessons.filter((o) => isActive(o) || o.charged).reduce((s, o) => s + (ledger.byStudent.get(o.studentId)?.forecast.get(o.id)?.earned ?? o.price), 0)
   const selectedIdx = (parseDate(date).getDay() + 6) % 7
   const rel = relativeDay(date, todayDate)
 
@@ -172,9 +173,9 @@ export function DayView({
             <h2 className="text-xl font-bold tracking-tight">{rel ?? formatDayLong(date).replace(/^./, (c) => c.toUpperCase())}</h2>
             {rel && <div className="text-sm text-muted first-letter:uppercase dark:text-slate-400">{formatDayLong(date)}</div>}
           </div>
-          {active.length > 0 && (
+          {(active.length > 0 || dayTotal > 0) && (
             <div className="text-right text-sm">
-              <div className="font-semibold">{lessonsWord(active.length)}</div>
+              {active.length > 0 && <div className="font-semibold">{lessonsWord(active.length)}</div>}
               <div className="text-muted">{t.day.total(fmtMoney(dayTotal))}</div>
             </div>
           )}
@@ -232,7 +233,8 @@ export function DayView({
                       <div className={cx('text-lg leading-tight font-bold tabular-nums', off && 'line-through')}>{timePart(o.start)}</div>
                       <div className="text-xs text-muted">{formatDuration(o.duration)}</div>
                     </div>
-                    {student && <Avatar name={student.name} size={38} />}
+                    {/* on the narrowest phones the room goes to the name and the badges */}
+                    {student && <span className="shrink-0 max-[350px]:hidden"><Avatar name={student.name} size={38} /></span>}
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{student?.name ?? '—'} <TrialTag studentId={o.studentId} /></div>
                       <div className="mt-1 flex flex-wrap gap-1">

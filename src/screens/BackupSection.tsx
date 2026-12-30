@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/useData'
+import { chargedByRestore, planRestore } from '../domain/restore'
+import { COLLECTIONS } from '../data/store'
+import type { AppData } from '../domain/types'
 import { listLabels } from '../domain/validate'
+import { chargeNote } from './confirmCharge'
 import { backupJson, backupName, lastBackupDate, lessonsCsv, markBackupDone, parseBackup, paymentsCsv, restoreBackup, saveFile } from '../data/backup'
 import { demoCount, removeDemoData } from '../data/demo'
 import { daysUntil } from '../domain/people'
@@ -11,7 +15,7 @@ import { confirmAction, toast } from '../ui/format'
 import { Button, Card, Section, Warning } from '../ui/kit'
 
 export function BackupSection() {
-  const { data, ledger, rawStore } = useData()
+  const { data, ledger, now, rawStore } = useData()
   const [last, setLast] = useState(lastBackupDate)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,12 +42,16 @@ export function BackupSection() {
     try {
       const parsed = parseBackup(await file.text(), new Set(data.students.map((s) => s.id)))
       const c = parsed.counts
+      // the demo data goes before anything is restored
+      const real = Object.fromEntries(COLLECTIONS.map((k) => [k, (data[k] as { demo?: boolean }[]).filter((r) => !r.demo)])) as unknown as AppData
+      const plan = planRestore(real, parsed.data, today())
       const ok = await confirmAction({
         title: t.backup.restoreTitle,
         message: [
           parsed.exportedAt && t.backup.copyFrom(`${formatDayShort(parsed.exportedAt.slice(0, 10))} ${parsed.exportedAt.slice(0, 4)}`),
-          t.backup.summary(c.students, c.payments, c.lessons, c.notes),
+          t.backup.summary(c.students, c.payments, c.notes),
           t.backup.merge,
+          chargeNote(chargedByRestore(real, plan, now)),
           parsed.skipped.length > 0 && t.backup.skipped(parsed.skipped.length, listLabels(parsed.skipped)),
           parsed.orphaned > 0 && t.backup.orphaned(parsed.orphaned),
           demoCount(data) > 0 && t.backup.demoRemoved,
@@ -55,7 +63,7 @@ export function BackupSection() {
       if (!ok) return
       setBusy(true)
       if (demoCount(data) > 0) await removeDemoData(rawStore, data)
-      await restoreBackup(rawStore, parsed.data)
+      await restoreBackup(rawStore, plan)
       toast(t.backup.restored)
     } catch (e) {
       setError((e as Error).message)

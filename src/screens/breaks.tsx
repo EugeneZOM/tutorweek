@@ -77,10 +77,10 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
           })}
         </Card>
       ) : (
-        <Empty>{t.breaks.none}</Empty>
+        <Empty>{studentId ? t.breaks.none : t.breaks.noneMine}</Empty>
       )}
       {past.length > 0 && !showPast && (
-        <button className="w-full py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowPast(true)}>
+        <button className="min-h-11 w-full text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowPast(true)}>
           {t.breaks.showPast(past.length)}
         </button>
       )}
@@ -214,11 +214,11 @@ export function BreakSheet({
               save(pause)
               for (const id of saved.drop) void store.remove('lessons', id)
               for (const l of saved.cancel) void store.put('lessons', { ...l, pausedBy: pause.id })
-              toast(existing ? t.common.saved : t.breaks.added(formatRange(from, to)))
+              toast(existing ? t.common.saved : (forStudent ? t.breaks.added : t.breaks.vacationAdded)(formatRange(from, to)))
               close()
             }}
           >
-            {existing ? t.common.save : t.breaks.add}
+            {existing ? t.common.save : forStudent ? t.breaks.add : t.common.add}
           </Button>
 
           {existing && (
@@ -249,7 +249,7 @@ export function BreakSheet({
                 onClick={async () => {
                   const note = chargeNote(chargedBy(data, withBreakChange(data, existing, undefined), now))
                   const ok = await confirmAction({
-                    title: t.breaks.deleteTitle,
+                    title: forStudent ? t.breaks.deleteTitle : t.breaks.deleteVacationTitle,
                     message: [t.breaks.deleteText(formatRange(existing.from, existing.to)), note].filter(Boolean).join(' '),
                     confirmLabel: t.common.delete,
                     danger: true,
@@ -258,11 +258,11 @@ export function BreakSheet({
                   changed.current = true
                   void store.remove('breaks', existing.id)
                   release()
-                  toast(t.breaks.deleted)
+                  toast(forStudent ? t.breaks.deleted : t.breaks.vacationDeleted)
                   close()
                 }}
               >
-                <IconTrash className="h-4 w-4" /> {t.breaks.delete}
+                <IconTrash className="h-4 w-4" /> {forStudent ? t.breaks.delete : t.breaks.deleteVacation}
               </Button>
             </div>
           )}

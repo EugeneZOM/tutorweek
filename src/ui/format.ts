@@ -108,7 +108,7 @@ let confirmListener: ((r: ConfirmRequest | null) => void) | null = null
 
 export function confirmAction(opts: Omit<ConfirmRequest, 'resolve'>): Promise<boolean> {
   return new Promise((resolve) => {
-    if (!confirmListener) return resolve(window.confirm(opts.title))
+    if (!confirmListener) return resolve(window.confirm([opts.title, opts.message].filter(Boolean).join('\n\n')))
     confirmListener({ ...opts, resolve })
   })
 }

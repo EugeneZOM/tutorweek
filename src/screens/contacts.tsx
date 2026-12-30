@@ -7,7 +7,7 @@ import { migrateContacts, ageOn, contactsOf, yearsWord } from '../domain/people'
 import type { Contact, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
-import { IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
+import { IconChevronRight, IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
 import { Button, Card, Empty, Field, Input, Section, Sheet } from '../ui/kit'
 
 const ROLES = ['Мама', 'Тато', 'Бабуся', 'Дідусь']
@@ -105,18 +105,20 @@ export function ContactsSection({ student }: { student: Student }) {
       ) : (
         <div className="space-y-2.5">
           {contacts.map((c) => (
-            <Card key={c.id} onClick={() => setEditing(c)} className="space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+            <Card key={c.id} className="space-y-2.5">
+              {/* a button of its own: links must not sit inside one */}
+              <button className="-m-4 flex w-[calc(100%+2rem)] items-start justify-between gap-2 p-4 text-left" onClick={() => setEditing(c)}>
+                <span className="block min-w-0">
                   <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{roleLabel(c.role)}</span>
-                  {c.name && <div className="mt-1 truncate font-semibold">{c.name}</div>}
-                  <div className="text-xs text-muted">
+                  {c.name && <span className="mt-1 block truncate font-semibold">{c.name}</span>}
+                  <span className="block text-xs text-muted">
                     {[c.phone, c.telegram && `@${c.telegram}`, c.email].filter(Boolean).join(' · ')}
-                  </div>
-                  {c.birthday && <div className="mt-0.5 text-xs text-muted">{birthdayLine(c.birthday)}</div>}
-                  {c.note && <div className="mt-0.5 text-xs text-muted">{c.note}</div>}
-                </div>
-              </div>
+                  </span>
+                  {c.birthday && <span className="mt-0.5 block text-xs text-muted">{birthdayLine(c.birthday)}</span>}
+                  {c.note && <span className="mt-0.5 block text-xs text-muted">{c.note}</span>}
+                </span>
+                <IconChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300" />
+              </button>
               <ContactActions phone={c.phone} telegram={c.telegram} email={c.email} />
             </Card>
           ))}

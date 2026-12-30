@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
-import { isSealingUnfinished, saveDeviceKey } from './data/deviceKey'
+import { setBackupOwner } from './data/backup'
+import { deviceKey, isSealingUnfinished, saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
 import { accountDeletion, calendarAccess, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
 import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
@@ -12,6 +13,7 @@ import type { DeleteAccount } from './screens/DeleteAccountSheet'
 import { DeletionScreen, type DeletionStart } from './screens/DeletionScreen'
 import { KeyGate } from './screens/KeyGate'
 import type { Account } from './screens/SettingsView'
+import { SignOutSheet } from './screens/SignOutSheet'
 import { Splash } from './screens/Splash'
 import { isStandalone } from './ui/install'
 import { Button } from './ui/kit'
@@ -35,6 +37,7 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
       }
       void clearing.then(() => {
         if (turn !== latest) return
+        if (u) setBackupOwner(u.uid)
         setUser(u)
         if (u) setDeleted(null)
       })
@@ -63,7 +66,7 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
         </Button>
         <p className="max-w-xs text-xs text-muted">{t.login.why}</p>
         {!isStandalone() && (
-          <a href="/install" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
+          <a href="/install" className="py-2 text-sm font-semibold text-indigo-600 dark:text-indigo-400">
             {t.login.howToInstall}
           </a>
         )}
@@ -88,20 +91,47 @@ async function leave() {
   await signOutUser()
 }
 
-const signOut = () => void leave()
-
 /** Shows the app, or the deletion of the account in its place. */
 function AccountGate({ user, renderApp, onDeleted }: { user: User; renderApp: (account: Account) => ReactNode; onDeleted: (message: string) => void }) {
   const deletion = useMemo(() => accountDeletion(user.uid), [user.uid])
   const [deleting, setDeleting] = useState<DeletionStart | null>(() => (deletion.isStarted() ? 'left' : null))
   const deleteAccount = useMemo<DeleteAccount>(() => ({ deletion, start: (problem) => setDeleting(problem ?? 'confirmed') }), [deletion])
   const done = useCallback((keyLeft: boolean) => onDeleted(keyLeft ? t.deletion.doneKeyLeft : t.deletion.done), [onDeleted])
-  if (deleting) return <DeletionScreen deletion={deletion} start={deleting} onDone={done} onStop={() => setDeleting(null)} onSignOut={signOut} />
-  return <SignedIn user={user} renderApp={renderApp} deleteAccount={deleteAccount} />
+  /** the key on this device, while signing out is being confirmed */
+  const [leaving, setLeaving] = useState<string | null>(null)
+  // every way out comes here, also from the screens for failures: the key goes with it
+  const signOut = useCallback(
+    (keyIsOld = false) => {
+      const code = keyIsOld ? null : deviceKey(user.uid)
+      if (code) setLeaving(code)
+      else void leave()
+    },
+    [user.uid],
+  )
+  return (
+    <>
+      {deleting ? (
+        <DeletionScreen deletion={deletion} start={deleting} onDone={done} onStop={() => setDeleting(null)} onSignOut={() => signOut()} />
+      ) : (
+        <SignedIn user={user} renderApp={renderApp} deleteAccount={deleteAccount} onSignOut={signOut} />
+      )}
+      {leaving && <SignOutSheet code={leaving} onSignOut={leave} onClose={() => setLeaving(null)} />}
+    </>
+  )
 }
 
 /** Opens the account's data once the device has its key. */
-function SignedIn({ user, renderApp, deleteAccount }: { user: User; renderApp: (account: Account) => ReactNode; deleteAccount: DeleteAccount }) {
+function SignedIn({
+  user,
+  renderApp,
+  deleteAccount,
+  onSignOut,
+}: {
+  user: User
+  renderApp: (account: Account) => ReactNode
+  deleteAccount: DeleteAccount
+  onSignOut: (keyIsOld?: boolean) => void
+}) {
   const { uid, email } = user
   /** undefined while the key saved on this device is being read */
   const [vault, setVault] = useState<Vault | null | undefined>(undefined)
@@ -156,8 +186,9 @@ function SignedIn({ user, renderApp, deleteAccount }: { user: User; renderApp: (
     [uid, vault, access],
   )
 
+  const signOut = () => onSignOut()
   if (vault === undefined) return <Splash />
-  if (!opened) return <KeyGate access={access} onOpen={open} onSignOut={signOut} deleteAccount={deleteAccount} />
+  if (!opened) return <KeyGate access={access} onOpen={open} onSignOut={onSignOut} deleteAccount={deleteAccount} />
   return (
     <DataProvider key={vault!.keyId} store={opened.store} onSignOut={signOut}>
       {renderApp({ email, onSignOut: signOut, calendar: opened.calendar, encryption: opened.encryption, deleteAccount })}

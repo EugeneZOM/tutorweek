@@ -62,9 +62,10 @@ vi.mock('firebase/firestore', () => {
       if (fake.unreachable) throw new Error('unavailable')
       return snap(ref)
     },
-    getDocsFromServer: async (col: Ref) => ({
-      docs: [...fake.docs.keys()].filter((p) => p.startsWith(`${col.path}/`)).map((p) => snap(at(...p.split('/')))),
-    }),
+    getDocsFromServer: async (col: Ref) => {
+      const docs = [...fake.docs.keys()].filter((p) => p.startsWith(`${col.path}/`)).map((p) => snap(at(...p.split('/'))))
+      return { docs, empty: docs.length === 0 }
+    },
     setDoc: async (ref: Ref, data: Record<string, unknown>) => void fake.docs.set(ref.path, data),
     runTransaction: async (_: unknown, run: (tx: unknown) => Promise<unknown>) => {
       const writes: (() => void)[] = []
@@ -262,7 +263,10 @@ describe('sealing records from before encryption', () => {
     const vault = await newVault()
     await keyAccess('u1').claim(vault)
     await sealOldRecords('u1', vault)
-    await keyAccess('u1').startOver()
+    // started over on another device a moment ago: its records stay
+    await expect(keyAccess('u1').startOver('old')).rejects.toThrow('key has changed')
+    expect(await opened(vault)).toHaveLength(251)
+    await keyAccess('u1').startOver(vault.keyId)
     expect([...fake.docs.keys()]).toEqual(['users/other/students/x'])
   })
 })
@@ -295,7 +299,7 @@ describe('deleting the account', () => {
     await sealOldRecords('u1', vault)
     fake.docs.set('users/u1/notes/old', { text: 'written by an old version' })
     fake.docs.set('users/u1/meta/calendar', { text: 'sealed' })
-    for (const k of ['key:u1', 'spare-key:u1', 'calendar-token', 'last-backup', 'theme', 'key:other']) items.set(`tutorweek:${k}`, 'x')
+    for (const k of ['key:u1', 'spare-key:u1', 'calendar-token', 'last-backup:u1', 'theme', 'key:other']) items.set(`tutorweek:${k}`, 'x')
   })
   afterEach(() => vi.restoreAllMocks())
 

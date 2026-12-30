@@ -44,20 +44,26 @@ type Credit = MoneyCredit | PackageCredit
 
 const EPS = 0.005
 
+const KIND_ORDER: Record<Payment['kind'], number> = { money: 0, package: 1, refund: 2 }
+
 /**
  * FIFO allocation of a single student's payments to their charged lessons.
  *
  * - Lessons are processed chronologically; each takes from the oldest credit that has something left,
  *   so a new payment first pays off the oldest debt.
+ * - Payments of one day: money goes before packages, so a debt settled together with buying a package
+ *   does not use the package up. Which was entered first is not known.
  * - Package: 1 unit per lesson regardless of duration; earned = amount / lessonsCount.
  * - Money: lesson takes its price, possibly from several money credits; shortfall stays as debt.
+ * - Money older than a package that is not enough for the whole lesson waits: the package pays.
+ * - A lesson made free for a student who has a price takes nothing, not even from a package.
  * - A refund is set aside before any lesson is paid, so money or units that were given back can't pay
  *   for a lesson later on (one held after the refund that day, or one recorded afterwards).
  *   Money comes from the newest payments made by the refund's date, then from later ones.
  * - Refund with packageId also closes the package's remainder from the refund date on.
  */
 export function allocate(payments: Payment[], charged: Occurrence[]): BillingResult {
-  const sortedPayments = [...payments].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))
+  const sortedPayments = [...payments].sort((a, b) => a.date.localeCompare(b.date) || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.id.localeCompare(b.id))
   const credits: Credit[] = []
   const packagesById = new Map<string, PackageState>()
   const refunds: Payment[] = []
@@ -124,16 +130,24 @@ export function allocate(payments: Payment[], charged: Occurrence[]): BillingRes
     }
 
     const lesson = ev.lesson!
-    const first = credits.find(hasLeft)
-    if (first?.kind === 'package') {
-      first.state.left -= 1
-      allocations.set(lesson.id, {
-        unpaid: 0,
-        packageId: first.state.paymentId,
-        earned: first.state.unitPrice,
-        paidBy: [{ paymentId: first.state.paymentId, amount: first.state.unitPrice }],
-      })
+    if (lesson.free) {
+      allocations.set(lesson.id, { unpaid: 0, earned: 0, paidBy: [] })
       continue
+    }
+    const nextPackage = credits.findIndex((c) => c.kind === 'package' && hasLeft(c))
+    if (nextPackage >= 0) {
+      const older = credits.slice(0, nextPackage).reduce((sum, c) => sum + (c.kind === 'money' ? c.left : 0), 0)
+      if (lesson.price <= EPS || older + EPS < lesson.price) {
+        const { state } = credits[nextPackage] as PackageCredit
+        state.left -= 1
+        allocations.set(lesson.id, {
+          unpaid: 0,
+          packageId: state.paymentId,
+          earned: state.unitPrice,
+          paidBy: [{ paymentId: state.paymentId, amount: state.unitPrice }],
+        })
+        continue
+      }
     }
     let need = lesson.price
     const paidBy: Allocation['paidBy'] = []

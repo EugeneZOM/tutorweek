@@ -1,7 +1,7 @@
 import { addDays, datePart, timePart, weekday } from './dates'
 import { buildLedger } from './ledger'
 import { getOccurrences, scheduleLessonId, type Occurrence } from './occurrences'
-import type { AppData, Break, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
+import type { AppData, Break, CollectionName, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
 export function previousSlots(data: AppData, student: Student, wanted: (s: Schedule) => boolean = () => true): Schedule[] {
@@ -53,6 +53,31 @@ export interface ResumePlan {
  * optionally the previous weekly slots start again on `resumeOn`.
  */
 export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
+  return withoutDoubles(data, student, resumePlan(data, student, resumeOn, restoreSlots))
+}
+
+/** Of two days left open at the same time only the later one goes on: both would bill every week twice. */
+function withoutDoubles(data: AppData, student: Student, plan: ResumePlan): ResumePlan {
+  const open = [...data.schedules.filter((s) => s.studentId === student.id && !plan.close.some((c) => c.id === s.id)), ...plan.close, ...plan.create]
+    .filter((s) => !s.to)
+    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''))
+  const close = [...plan.close]
+  let create = plan.create
+  open.forEach((s, i) => {
+    const next = open.slice(i + 1).find((n) => n.weekday === s.weekday && n.time === s.time)
+    if (!next) return
+    const closed = { ...s, to: addDays(next.from, -1) }
+    if (!('id' in s)) create = create.map((c) => (c === s ? closed : c))
+    else {
+      const at = close.findIndex((c) => c.id === s.id)
+      if (at >= 0) close[at] = closed as Schedule
+      else close.push(closed as Schedule)
+    }
+  })
+  return { ...plan, close, create }
+}
+
+function resumePlan(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
   const endDay = student.endedAt ?? addDays(resumeOn, -1)
   const resumed = { ...student, endedAt: undefined, archived: false }
   /** Inside the gap there was nothing, and a weekly day that does not go on takes its lessons with it. */
@@ -318,7 +343,8 @@ export function slotConflicts(data: AppData, slot: Omit<Schedule, 'id'>): { dupl
   const gone = new Set(data.students.filter((s) => s.archived && !s.endedAt).map((s) => s.id))
   const running = data.schedules.filter((s) => {
     if (gone.has(s.studentId)) return false
-    const last = s.to ?? ended.get(s.studentId)
+    // ending studies closes the student's own days, so one still open was added since and will go on
+    const last = s.to ?? (s.studentId === slot.studentId ? undefined : ended.get(s.studentId))
     return s.weekday === slot.weekday && (!last || (last >= slot.from && last >= s.from))
   })
   return {
@@ -410,4 +436,12 @@ export function chargedByResume(data: AppData, student: Student, resumeOn: DateS
     },
     now,
   )
+}
+
+/** Everything kept about a student, the student last: an interrupted removal must not leave records without one. */
+export function recordsOf(data: AppData, studentId: string): { collection: CollectionName; id: string }[] {
+  const own = (['notes', 'breaks', 'payments', 'lessons', 'schedules'] as const).flatMap((collection) =>
+    (data[collection] as { id: string; studentId?: string }[]).filter((r) => r.studentId === studentId).map(({ id }) => ({ collection, id })),
+  )
+  return [...own, { collection: 'students', id: studentId }]
 }

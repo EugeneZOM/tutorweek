@@ -189,7 +189,7 @@ export function SettingsView({
           </Button>
         </Card>
         <p className="px-1 text-xs text-muted">
-          {t.settings.share} <a className="font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
+          {t.settings.share} <a className="inline-block py-3 font-semibold text-indigo-600 dark:text-indigo-400" href="/install">{window.location.host}/install</a>
         </p>
       </Section>
 
@@ -207,10 +207,7 @@ export function SettingsView({
               {account && (
                 <Button
                   className="w-full"
-                  onClick={async () => {
-                    const ok = await confirmAction({ title: t.settings.signOutTitle, message: t.settings.signOutText, confirmLabel: t.settings.signOutConfirm })
-                    if (ok) account.onSignOut()
-                  }}
+                  onClick={account.onSignOut}
                 >
                   {t.settings.signOut}
                 </Button>
@@ -239,7 +236,7 @@ export function SettingsView({
       <div className="space-y-2 pb-2 text-center">
         <p className="text-xs text-muted">{t.settings.version('0.3', buildLabel())}</p>
         <button
-          className="text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
+          className="min-h-11 px-2 text-sm font-semibold text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
           disabled={checking}
           onClick={async () => {
             setChecking(true)
@@ -308,7 +305,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
                   type="button"
                   aria-pressed={color === c}
                   onClick={() => setColor(c)}
-                  aria-label={c}
+                  aria-label={t.settings.colors[c]}
                   className={cx(
                     'h-10 w-10 rounded-full transition-all duration-200 active:scale-90',
                     SUBJECT_COLORS[c].dot,

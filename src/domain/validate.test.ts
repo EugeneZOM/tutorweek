@@ -162,6 +162,11 @@ describe('restoring with a broken student', () => {
     expect(parseBackup(backupJson(data), new Set(['x'])).data.payments).toHaveLength(2)
   })
 
+  it('leaves out records of a student who is in neither place', () => {
+    const lost = { ...data, payments: [...data.payments, { id: 'z', studentId: 'nobody', date: '2026-01-01', kind: 'money' as const, amount: 1 }] }
+    expect(parseBackup(backupJson(lost)).orphaned).toBe(2)
+  })
+
   it('refuses a file with nothing left to restore', () => {
     const only = { ...data, students: data.students.slice(0, 1), payments: data.payments.slice(0, 1) }
     expect(() => parseBackup(backupJson(only))).toThrow()

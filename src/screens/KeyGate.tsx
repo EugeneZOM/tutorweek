@@ -6,6 +6,7 @@ import { DriveError } from '../data/driveKey'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { Button, Card, Field, Input, Warning } from '../ui/kit'
+import { confirmKept } from './confirmKept'
 import { DeleteAccountSheet, type DeleteAccount } from './DeleteAccountSheet'
 import { RecoveryCode } from './RecoveryCode'
 import { Splash } from './Splash'
@@ -43,13 +44,16 @@ export function KeyGate({
 }: {
   access: KeyAccess
   onOpen: (vault: Vault) => void
-  onSignOut: () => void
+  /** `keyIsOld`: the key on this device opens nothing any more, so there is no point in saving it */
+  onSignOut: (keyIsOld: boolean) => void
   deleteAccount: DeleteAccount
 }) {
   const [deleting, setDeleting] = useState(false)
   const [phase, setPhase] = useState<Phase>({ name: 'loading' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [round, setRound] = useState(0)
+  const lookAgain = useCallback(() => setRound((n) => n + 1), [])
 
   const seal = useCallback(
     async (vault: Vault) => {
@@ -59,13 +63,15 @@ export function KeyGate({
         onOpen(vault)
       } catch (e) {
         console.error(e)
+        // replaced on another device meanwhile: trying again with this key would never work
+        const keyId = await access.currentKeyId().catch(() => vault.keyId)
+        if (keyId !== vault.keyId) return lookAgain()
         setPhase({ name: 'sealing', vault, failed: true })
       }
     },
-    [access, onOpen],
+    [access, onOpen, lookAgain],
   )
 
-  const [round, setRound] = useState(0)
   useEffect(() => {
     let current = true
     void lookUp(access).then((found) => {
@@ -78,6 +84,10 @@ export function KeyGate({
     }
   }, [access, seal, round])
 
+  // started over on another device while this one asks for the key
+  const asked = phase.name === 'unlock' ? phase.keyId : null
+  useEffect(() => (asked ? access.watchKey(asked, lookAgain) : undefined), [access, asked, lookAgain])
+
   /** Runs a step; `failure` is the message for the user if it throws. */
   const attempt = async (failure: string, step: () => Promise<void>) => {
     setError(null)
@@ -89,7 +99,7 @@ export function KeyGate({
       if (code === 'auth/popup-closed-by-user') setError(t.key.windowClosed)
       else if (code !== 'auth/cancelled-popup-request') {
         console.error(e)
-        setError(e instanceof DriveError && !e.noAccess ? t.key.driveOff : deletionProblem(e) === 'window' ? t.key.windowBlocked : failure)
+        setError(e instanceof DriveError && !e.noAccess ? (e.full ? t.key.driveFull : t.key.driveOff) : deletionProblem(e) === 'window' ? t.key.windowBlocked : failure)
       }
     } finally {
       setBusy(false)
@@ -107,6 +117,14 @@ export function KeyGate({
     if (other) return void seal(other)
     setPhase({ name: 'unlock', keyId })
     setError(onDrive ? t.key.otherDevice : t.key.otherDeviceCode)
+  }
+
+  /** Tries once more if the account has got another key since this screen appeared. */
+  const onNewKey = async <T,>(step: (keyId: string) => Promise<T>) => {
+    const keyId = await access.currentKeyId()
+    if (!keyId || keyId === asked) return undefined
+    setPhase({ name: 'unlock', keyId })
+    return step(keyId)
   }
 
   const problem = error && (
@@ -127,7 +145,7 @@ export function KeyGate({
       {/* while setting up it stands by the button it is about */}
       {phase.name !== 'setup' && problem}
       <div className="flex flex-col gap-1">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={onSignOut}>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => onSignOut(phase.name === 'unlock')}>
           {t.settings.signOut}
         </Button>
         <button className="min-h-9 text-xs text-muted underline underline-offset-2" disabled={busy} onClick={() => setDeleting(true)}>
@@ -151,7 +169,7 @@ export function KeyGate({
           size="lg"
           onClick={() => {
             setPhase({ name: 'loading' })
-            setRound(round + 1)
+            lookAgain()
           }}
         >
           {t.key.retry}
@@ -212,7 +230,7 @@ export function KeyGate({
           busy={busy}
           onDrive={() =>
             void attempt(t.key.driveFailed, async () => {
-              const vault = await access.findOnDrive(phase.keyId)
+              const vault = (await access.findOnDrive(phase.keyId)) ?? (await onNewKey((keyId) => access.findOnDrive(keyId)))
               if (vault) void seal(vault)
               else setError(t.key.notOnDrive)
             })
@@ -220,15 +238,19 @@ export function KeyGate({
           onCode={(code) =>
             void attempt(t.key.failed, async () => {
               const vault = await Vault.open(code)
-              if (!vault) setError(t.key.badCode)
-              else if (vault.keyId !== phase.keyId) setError(t.key.wrongCode)
-              else void seal(vault)
+              if (!vault) return setError(t.key.badCode)
+              if (vault.keyId !== phase.keyId && !(await onNewKey(async (keyId) => keyId === vault.keyId))) return setError(t.key.wrongCode)
+              // the key was not found on Drive, or this code would not be needed: put it back for the next device
+              if (access.hasDrive()) access.saveToDrive(vault).catch((e) => console.warn(e))
+              void seal(vault)
             })
           }
           onStartOver={() =>
             void attempt(t.key.failed, async () => {
-              await access.startOver()
-              setPhase({ name: 'setup' })
+              await access.startOver(phase.keyId).catch(async (e) => {
+                if (!(await onNewKey(async () => true))) throw e
+              })
+              lookAgain()
             })
           }
         />,
@@ -248,13 +270,14 @@ export function KeyGate({
 }
 
 function CodeSaved({ code, busy, onDone }: { code: string; busy: boolean; onDone: () => void }) {
+  const [kept, setKept] = useState(false)
   return (
     <>
       <Card>
-        <RecoveryCode code={code} />
+        <RecoveryCode code={code} onKept={() => setKept(true)} />
       </Card>
       <Warning>{t.key.codeWarning}</Warning>
-      <Button variant="primary" size="lg" disabled={busy} onClick={onDone}>
+      <Button variant="primary" size="lg" disabled={busy} onClick={async () => (await confirmKept(kept)) && onDone()}>
         {busy ? t.key.wait : t.key.codeSaved}
       </Button>
     </>
@@ -263,7 +286,7 @@ function CodeSaved({ code, busy, onDone }: { code: string; busy: boolean; onDone
 
 function Unlock({ busy, onDrive, onCode, onStartOver }: { busy: boolean; onDrive: () => void; onCode: (code: string) => void; onStartOver: () => void }) {
   const [code, setCode] = useState('')
-  // starting over takes two more taps; the app's confirm dialog is not on screen here
+  // starting over takes two more taps
   const [lost, setLost] = useState(false)
   const [sure, setSure] = useState(false)
   return (

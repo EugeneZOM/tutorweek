@@ -44,6 +44,14 @@ describe('the key on Google Drive', () => {
     expect((await findKeyOnDrive('t'))?.keyId).toBe(b.keyId)
   })
 
+  it('is found although another file is damaged', async () => {
+    const files = fakeDrive()
+    const a = await vault()
+    await saveKeyToDrive('t', a)
+    files.unshift({ id: 'bad', name: `tutorweek-key-${a.keyId}.json`, body: '{"code":' })
+    expect((await findKeyOnDrive('t', a.keyId))?.code).toBe(a.code)
+  })
+
   it('is not taken for saved when it cannot be read back', async () => {
     fakeDrive({ broken: true })
     await expect(saveKeyToDrive('t', await vault())).rejects.toThrow()
@@ -86,5 +94,8 @@ describe('the key on Google Drive', () => {
     expect([off.noAccess, off.message]).toEqual([false, 'Google Drive: 403 SERVICE_DISABLED, accessNotConfigured'])
     expect((await answer(403, { errors: [{ reason: 'userRateLimitExceeded' }] })).noAccess).toBe(false)
     expect((await answer(500, {})).noAccess).toBe(false)
+    const full = await answer(403, { errors: [{ reason: 'storageQuotaExceeded' }] })
+    expect([full.noAccess, full.full]).toEqual([false, true])
+    expect((await answer(403, { errors: [{ reason: 'domainPolicy' }] })).noAccess).toBe(false)
   })
 })

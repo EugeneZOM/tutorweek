@@ -3,8 +3,9 @@ import { allocate, isPriced, refundable, studentBalance } from './billing'
 import { buildLedger, financeSummary } from './ledger'
 import { getOccurrences, NO_SUBJECT, priceToSave, scheduleLessonId, settleEnd, withPrice } from './occurrences'
 import { clean, emptyData } from '../data/store'
+import { chargedByRestore, planRestore } from './restore'
 import { isValidRecord } from './validate'
-import { chargedBy, repricedBy, chargedByResume, withBreakChange, withLesson, planEnd, planSlotRemoval, slotConflicts, lessonsReleased, lessonsKeptUnderBreak, lessonsUnderBreak, planResume, previousSlots, restorableSlots } from './studies'
+import { chargedBy, repricedBy, chargedByResume, withBreakChange, withLesson, planEnd, planSlotRemoval, slotConflicts, lessonsReleased, lessonsKeptUnderBreak, lessonsUnderBreak, planResume, previousSlots, recordsOf, restorableSlots } from './studies'
 import type { AppData, Lesson, Payment } from './types'
 
 const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01', amount: 500 }], archived: false }
@@ -111,6 +112,32 @@ describe('billing', () => {
     // lessons on 2 and 9 Nov from the package; 16 and 23 Nov are debt
     expect(r.debtCount).toBe(2)
     expect(r.debtAmount).toBe(1000)
+  })
+
+  it('a debt paid the day a package is bought does not use the package up, whatever the ids', () => {
+    for (const [m, p] of [['a', 'b'], ['b', 'a']]) {
+      const r = allocate([pkg(p, '2026-12-01', 3600, 8), money(m, '2026-12-01', 1500)], lessons(3))
+      expect(r.packages[0].left).toBe(8)
+      expect(r.moneyLeft).toBe(0)
+    }
+  })
+
+  it('money that is not enough for a lesson does not keep a package from paying', () => {
+    const r = allocate([money('m', '2026-10-01', 550), pkg('pk', '2026-10-02', 3200, 8)], lessons(3))
+    expect(r.debtAmount).toBe(0)
+    expect(r.packages[0].left).toBe(6)
+    expect(r.moneyLeft).toBe(50)
+  })
+
+  it('a free lesson takes nothing from a package; without any price the package still counts', () => {
+    const trial: Lesson = { id: scheduleLessonId('sch1', '2026-11-02'), studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-02T16:00', start: '2026-11-02T16:00', duration: 60, status: 'planned', price: 0 }
+    const held = (d: AppData) => getOccurrences(d, '2026-11-01', '2026-11-10', '2026-11-20T00:00')
+    const free = allocate([pkg('pk', '2026-11-05', 4000, 8)], held(data({ lessons: [trial] })))
+    expect(free.packages[0].left).toBe(7)
+    expect(free.allocations.get(trial.id)).toMatchObject({ earned: 0, unpaid: 0 })
+    expect(free.allocations.get(trial.id)!.packageId).toBeUndefined()
+    const unpriced = allocate([pkg('pk', '2026-11-05', 4000, 8)], held(data({ students: [{ ...student, prices: [] }] })))
+    expect(unpriced.packages[0].left).toBe(6)
   })
 
   it('cancelled and missed lessons are not charged', () => {
@@ -280,8 +307,24 @@ describe('received vs earned', () => {
     const ledger = buildLedger(d, '2026-12-31T00:00', '2026-12-31')
     const f = financeSummary(d, ledger, '2026-11-01', '2026-11-30')
     expect(f.earned).toBe(2500)
-    expect(f.gap).toEqual({ paidBefore: 1000, paidWithin: 1000, paidAfter: 500, unpaid: 0, receivedForOther: 0 })
+    expect(f.gap).toEqual({ paidBefore: 1000, paidWithin: 1000, paidAfter: 500, unpaid: 0, receivedForOther: 0, refunded: 0 })
     expect(f.received).toBe(1000)
+  })
+
+  it('shows money given back apart, so that the parts add up to what was received', () => {
+    const other = { ...student, id: 's2' }
+    const d = data({
+      students: [student, other],
+      payments: [
+        { ...money('a', '2026-10-20', 4000), studentId: 's2' },
+        money('b', '2026-11-10', 2500),
+        { id: 'r', studentId: 's2', date: '2026-11-12', kind: 'refund', amount: 1500 },
+      ],
+    })
+    const f = financeSummary(d, buildLedger(d, '2026-12-31T00:00', '2026-12-31'), '2026-11-01', '2026-11-30')
+    expect(f.received).toBe(1000)
+    expect(f.gap.paidWithin + f.gap.receivedForOther - f.gap.refunded).toBe(f.received)
+    expect(f.gap).toMatchObject({ paidWithin: 2500, receivedForOther: 0, refunded: 1500 })
   })
 })
 
@@ -788,5 +831,88 @@ describe('money a change adds without new lessons showing', () => {
     const plan = planEnd(d, student, '2026-11-20', false)
     expect(plan.remove).toEqual([])
     expect(plan.cancel).toMatchObject([{ id: moved.id, status: 'cancelled' }])
+  })
+})
+
+describe('nothing runs twice', () => {
+  const ended = { ...student, endedAt: '2026-11-30' }
+  const closed = { ...schedule, to: '2026-11-30' }
+
+  it('refuses the same day added twice to a student who has finished', () => {
+    const next = { ...schedule, id: 'n1', from: '2026-12-07' }
+    const d = data({ students: [ended], schedules: [closed, next] })
+    expect(slotConflicts(d, { ...next, from: '2026-12-07' }).duplicate).toBe(true)
+    expect(slotConflicts(data({ students: [ended], schedules: [closed] }), next).duplicate).toBe(false)
+  })
+
+  it('keeps one of two such days when the student returns', () => {
+    const now = '2026-12-31T00:00'
+    for (const from of ['2026-12-07', '2026-12-14']) {
+      const d = data({ students: [ended], schedules: [closed, { ...schedule, id: 'n1', from: '2026-12-07' }, { ...schedule, id: 'n2', from }] })
+      expect(chargedByResume(d, ended, '2026-12-07', false, now).count).toBe(4)
+    }
+    // back without a gap
+    const d = data({ students: [{ ...student, endedAt: '2026-12-06' }], schedules: [{ ...schedule, id: 'n1', from: '2026-11-23' }, { ...schedule, id: 'n2', from: '2026-12-07' }] })
+    expect(chargedByResume(d, d.students[0], '2026-12-07', true, now).count).toBe(4)
+  })
+
+  it('a weekly day without a start begins with the own records of the student', () => {
+    const other = { ...student, id: 's2' }
+    const bare = { ...schedule, from: undefined as never }
+    const d = data({ students: [student, other], schedules: [bare], payments: [money('m', '2026-11-02', 500), { ...money('o', '2025-01-01', 500), studentId: 's2' }] })
+    expect(buildLedger(d, '2026-11-17T00:00').byStudent.get('s1')!.balance.debtCount).toBe(2)
+  })
+})
+
+describe('restoring a backup', () => {
+  const now = '2026-12-31T00:00'
+  const debt = (d: AppData) => buildLedger(d, now).byStudent.get('s1')!.balance.debtCount
+  const restore = (d: AppData, copy: AppData) => {
+    const plan = planRestore(d, copy, '2026-12-31')
+    const over = <T extends { id: string }>(a: T[], b: T[]) => [...a.filter((x) => !b.some((y) => y.id === x.id)), ...b]
+    const after = { ...d, students: over(d.students, plan.students), schedules: over(d.schedules, plan.schedules), payments: over(d.payments, plan.payments) }
+    return { after, charged: chargedByRestore(d, plan, now) }
+  }
+
+  it('does not run a day beside the one that replaced it', () => {
+    const d = data({ schedules: [{ ...schedule, to: '2026-11-30', removed: true }, { ...schedule, id: 'n', time: '17:00', from: '2026-12-01' }] })
+    const { after, charged } = restore(d, data())
+    expect(debt(after)).toBe(debt(d))
+    expect(charged.count).toBe(0)
+    // the old day was deleted altogether, and the new one has its time
+    const gone = data({ schedules: [{ ...schedule, id: 'n' }] })
+    expect(debt(restore(gone, data()).after)).toBe(debt(gone))
+  })
+
+  it('says what a student who had finished will be billed', () => {
+    const d = data({ students: [{ ...student, endedAt: '2026-11-30' }], schedules: [{ ...schedule, to: '2026-11-30' }] })
+    const { after, charged } = restore(d, data())
+    expect(charged).toMatchObject({ count: 4, amount: 2000, debt: 4500 })
+    expect(debt(after)).toBe(9)
+  })
+
+  it('does not move the end of studies of an early archive', () => {
+    const early = data({ students: [{ ...student, archived: true }], payments: [money('a', '2026-11-09', 1000)] })
+    const d = { ...early, students: [{ ...student, archived: true, endedAt: '2026-11-09' }], payments: [...early.payments, money('b', '2026-12-28', 500)] }
+    expect(debt(restore(d, early).after)).toBe(0)
+    expect(debt(restore({ ...d, students: [student] }, early).after)).toBe(0)
+  })
+
+  it('restores into an empty app exactly as it was, without a warning', () => {
+    const copy = data()
+    expect(planRestore(data({ students: [], schedules: [] }), copy, '2026-12-31')).toEqual(copy)
+    expect(chargedByRestore(data({ students: [], schedules: [] }), copy, now).count).toBe(0)
+  })
+})
+
+describe('deleting a student for good', () => {
+  it('takes all their records and nobody else’s', () => {
+    const d = data({
+      students: [student, { ...student, id: 's2' }],
+      payments: [money('a', '2026-11-03', 1), { ...money('b', '2026-11-03', 1), studentId: 's2' }],
+      breaks: [{ id: 'mine', from: '2026-11-03', to: '2026-11-04' }, { id: 'own', studentId: 's1', from: '2026-11-03', to: '2026-11-04' }],
+      notes: [{ id: 'n', studentId: 's1', date: '2026-11-03', text: 'x' }, { id: 'general', date: '2026-11-03', text: 'y' }],
+    })
+    expect(recordsOf(d, 's1').map((r) => r.id)).toEqual(['n', 'own', 'a', 'sch1', 's1'])
   })
 })

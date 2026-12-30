@@ -7,15 +7,18 @@ export class DriveError extends Error {
   readonly status: number
   /** the user has to allow access; otherwise Drive itself is out of reach and asking again won't help */
   readonly noAccess: boolean
+  /** no room left on the user's Drive */
+  readonly full: boolean
   constructor(status: number, reason = '') {
     super(`Google Drive: ${status} ${reason}`.trim())
     this.status = status
+    this.full = /storageQuotaExceeded/i.test(reason)
     this.noAccess = status === 401 || (status === 403 && !NOT_ABOUT_ACCESS.test(reason))
   }
 }
 
-/** Google answers 403 also when the Drive API is off in the project or there are too many requests. */
-const NOT_ABOUT_ACCESS = /SERVICE_DISABLED|accessNotConfigured|LimitExceeded|RATE_LIMIT/i
+/** Google answers 403 also when the Drive API is off in the project, there is no room or there are too many requests. */
+const NOT_ABOUT_ACCESS = /SERVICE_DISABLED|accessNotConfigured|LimitExceeded|RATE_LIMIT|storageQuota|domainPolicy/i
 
 /** Google's own words for what went wrong. */
 async function reasonOf(res: Response) {
@@ -51,7 +54,11 @@ export async function findKeyOnDrive(token: string, keyId?: string): Promise<Vau
   })
   const { files = [] } = (await request(token, `drive/v3/files?${query}`)) as { files?: { id: string; name: string }[] }
   for (const file of files) {
-    const saved = (await request(token, `drive/v3/files/${file.id}?alt=media`)) as { code?: unknown } | null
+    const saved = (await request(token, `drive/v3/files/${file.id}?alt=media`).catch((e) => {
+      // damaged, or deleted a moment ago: another file may still have the key
+      if (e instanceof SyntaxError || (e instanceof DriveError && e.status === 404)) return null
+      throw e
+    })) as { code?: unknown } | null
     const vault = typeof saved?.code === 'string' ? await Vault.open(saved.code) : null
     // the name must match too: a damaged file is no key
     if (vault && fileName(vault.keyId) === file.name) return vault

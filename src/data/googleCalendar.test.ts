@@ -37,6 +37,19 @@ describe('google calendar sync', () => {
     ])
   })
 
+  it('keeps what only ends inside the window: it is history', async () => {
+    const calls = fakeGoogle((method) =>
+      method === 'GET'
+        ? { body: { items: [
+            { id: 'past', start: { dateTime: '2020-01-01T10:00:00Z' } },
+            { id: 'pastday', start: { date: '2020-01-01' }, end: { date: '2020-01-02' } },
+            { id: 'gone', start: { dateTime: new Date().toISOString() } },
+          ] } }
+        : {})
+    await syncCalendar('t', 'cal', [])
+    expect(calls).toEqual(['GET calendars/cal/events', 'DELETE calendars/cal/events/gone'])
+  })
+
   it('creates a new calendar if the user deleted the old one, and revives a taken event id', async () => {
     const calls = fakeGoogle((method, path) => {
       if (method === 'GET') return { status: 404 }

@@ -21,12 +21,17 @@ export function releaseSpeed(path: Point[], now: number) {
 }
 
 /**
- * Pulling a sheet down by its top closes it. Spread `handlers` on the grab area, which needs `touch-action: none`.
+ * Pulling a sheet down by its top closes it, unless `close` answers false. Spread `handlers` on the grab area, which needs `touch-action: none`.
  * `dragged` turns true for good: the entrance animation must go then, as it overrides the transform set here.
  */
-export function useSheetDrag(panelRef: RefObject<HTMLElement | null>, close: () => void) {
+export function useSheetDrag(panelRef: RefObject<HTMLElement | null>, close: () => Promise<boolean>) {
   const [dragged, setDragged] = useState(false)
   const drag = useRef<{ id: number; path: Point[] } | null>(null)
+
+  const back = (panel: HTMLElement) => {
+    panel.style.transition = 'transform 0.25s var(--ease-out-soft)'
+    panel.style.transform = ''
+  }
 
   const release = (e: PointerEvent, cancelled: boolean) => {
     const d = drag.current
@@ -35,9 +40,12 @@ export function useSheetDrag(panelRef: RefObject<HTMLElement | null>, close: () 
     drag.current = null
     const dy = d.path.at(-1)!.y - d.path[0].y
     // the exit animation goes on from the current transform
-    if (!cancelled && dragCloses(dy, releaseSpeed(d.path, e.timeStamp), panel.offsetHeight)) return close()
-    panel.style.transition = 'transform 0.25s var(--ease-out-soft)'
-    panel.style.transform = ''
+    if (!cancelled && dragCloses(dy, releaseSpeed(d.path, e.timeStamp), panel.offsetHeight)) {
+      // asked about unsaved input and stayed: the sheet goes back up
+      void close().then((closed) => closed || back(panel))
+      return
+    }
+    back(panel)
   }
 
   const handlers = {

@@ -8,23 +8,23 @@ import { Button, Card, Segmented } from '../ui/kit'
 import { canPromptInstall, detectBrowser, detectPlatform, isStandalone, onInstallAvailabilityChange, promptInstall, type Platform } from '../ui/install'
 
 /** Inline icons that look like the buttons the user has to find on screen. */
-const ShareIcon = () => (
-  <span className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-300">
+const ShareIcon = ({ label }: { label: string }) => (
+  <span role="img" aria-label={label} className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-sky-100 text-sky-600 dark:bg-sky-950 dark:text-sky-300">
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" />
     </svg>
   </span>
 )
-const AddSquareIcon = () => (
-  <span className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+const AddSquareIcon = ({ label }: { label: string }) => (
+  <span role="img" aria-label={label} className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
       <rect x="4" y="4" width="16" height="16" rx="4" />
       <path d="M12 8v8M8 12h8" />
     </svg>
   </span>
 )
-const DotsIcon = ({ vertical = true }: { vertical?: boolean }) => (
-  <span className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+const DotsIcon = ({ vertical = true, label }: { vertical?: boolean; label: string }) => (
+  <span role="img" aria-label={label} className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
     <svg viewBox="0 0 24 24" className={cx('h-4 w-4', !vertical && 'rotate-90')} fill="currentColor">
       <circle cx="12" cy="5" r="2" />
       <circle cx="12" cy="12" r="2" />
@@ -32,21 +32,21 @@ const DotsIcon = ({ vertical = true }: { vertical?: boolean }) => (
     </svg>
   </span>
 )
-const InstallIcon = () => (
-  <span className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+const InstallIcon = ({ label }: { label: string }) => (
+  <span role="img" aria-label={label} className="mx-0.5 inline-flex h-6 w-6 translate-y-1.5 items-center justify-center rounded-md bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
     <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
       <rect x="3" y="4" width="18" height="14" rx="2" />
       <path d="M12 8v6M9 11l3 3 3-3M8 21h8" />
     </svg>
   </span>
 )
-const STEP_ICONS = {
-  share: <ShareIcon />,
-  addSquare: <AddSquareIcon />,
-  dots: <DotsIcon />,
-  dotsRow: <DotsIcon vertical={false} />,
-  install: <InstallIcon />,
-}
+const stepIcons = () => ({
+  share: <ShareIcon label={t.install.icons.share} />,
+  addSquare: <AddSquareIcon label={t.install.icons.addSquare} />,
+  dots: <DotsIcon label={t.install.icons.dots} />,
+  dotsRow: <DotsIcon vertical={false} label={t.install.icons.dots} />,
+  install: <InstallIcon label={t.install.icons.install} />,
+})
 
 const PLATFORM_OPTIONS: { value: Platform; label: string }[] = [
   { value: 'ios', label: 'iPhone' },
@@ -119,7 +119,7 @@ export function InstallGuide() {
                 <li key={i} className="flex gap-3 text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
                   <span className="flex h-6 w-6 shrink-0 translate-y-0.5 items-center justify-center rounded-full bg-indigo-600 text-xs font-bold text-white">{i + 1}</span>
                   <span>
-                    <Rich text={s} parts={STEP_ICONS} bold="font-semibold text-slate-900 dark:text-white" />
+                    <Rich text={s} parts={stepIcons()} bold="font-semibold text-slate-900 dark:text-white" />
                   </span>
                 </li>
               ))}

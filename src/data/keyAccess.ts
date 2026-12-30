@@ -17,8 +17,10 @@ export interface KeyAccess {
   remindOfCode(): void
   /** seals records left from before encryption or written by an old version of the app */
   sealOldRecords(vault: Vault): Promise<void>
-  /** deletes everything that is sealed, together with the key's id */
-  startOver(): Promise<void>
+  /** deletes everything sealed with this key, together with its id; fails if the account has another key by now */
+  startOver(keyId: string): Promise<void>
+  /** calls back when the account's key is no longer this one; returns how to stop */
+  watchKey(keyId: string, onChange: () => void): () => void
 }
 
 /** The account's key if it is at hand without another tap; otherwise the id of the key to ask for, null if there is none yet. */

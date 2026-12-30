@@ -157,6 +157,8 @@ export function calendarAccess(uid: string, vault: Vault): CalendarAccess {
     saving = saving
       .then(async () => {
         const text = await vault.seal(CALENDAR_NAME, clean(s))
+        // a sync that ends during the deletion must not leave settings behind
+        if (isDeleting(uid)) return
         void setDoc(ref(), { text }).catch((e) => reportDataError('save', e))
       })
       .catch((e) => reportDataError('save', e))
@@ -289,6 +291,8 @@ export async function sealOldRecords(uid: string, vault: Vault) {
   if (meta?.keyId !== vault.keyId) throw new Error('Not the key of this account')
   for (const name of COLLECTIONS) {
     const found = await getDocsFromServer(collection(db, 'users', uid, name))
+    // they are in the offline copy from now on: it has to go when that is possible
+    if (!found.empty) setPlainCopyLeft(true)
     for (const refs of chunks<DocumentReference>(found.docs.map((d) => d.ref))) {
       await runTransaction(db, async (tx) => {
         const now = (await tx.get(vaultRef(uid))).data() as VaultMeta | undefined
@@ -446,7 +450,19 @@ export function keyAccess(uid: string): KeyAccess {
       await dropOfflineCopy()
     },
     // the key's id last: until then the account still knows that its data is sealed
-    startOver: async () => void (await deleteDocs(uid, ['records', 'meta'])),
+    async startOver(keyId) {
+      const { db } = getApp()
+      const deleteAll = (refs: DocumentReference[]) =>
+        runTransaction(db, async (tx) => {
+          // another device may have started over meanwhile, and these would be its new records
+          if (((await tx.get(vaultRef(uid))).data() as VaultMeta | undefined)?.keyId !== keyId) throw new Error('The key has changed')
+          for (const ref of refs) tx.delete(ref)
+        })
+      const { docs } = await getDocsFromServer(sealedCol(uid))
+      for (const some of chunks(docs)) await deleteAll(some.map((d) => d.ref))
+      await deleteAll([doc(db, 'users', uid, 'meta', 'calendar'), vaultRef(uid)])
+    },
+    watchKey: (keyId, onChange) => watchKeyChange(uid, keyId, onChange),
   }
 }
 
@@ -470,7 +486,20 @@ async function deleteDocs(uid: string, names: string[]) {
 
 const DELETING_KEY = 'tutorweek:deleting:'
 
+/** for private mode, where nothing is stored */
+const deletingNow = new Set<string>()
+
+function isDeleting(uid: string) {
+  try {
+    return deletingNow.has(uid) || localStorage.getItem(DELETING_KEY + uid) !== null
+  } catch {
+    return deletingNow.has(uid)
+  }
+}
+
 function markDeleting(uid: string, on: boolean) {
+  if (on) deletingNow.add(uid)
+  else deletingNow.delete(uid)
   try {
     if (on) localStorage.setItem(DELETING_KEY + uid, '1')
     else localStorage.removeItem(DELETING_KEY + uid)
@@ -490,13 +519,7 @@ function isFreshlySignedIn(user: User) {
 
 export function accountDeletion(uid: string): AccountDeletion {
   return {
-    isStarted() {
-      try {
-        return localStorage.getItem(DELETING_KEY + uid) !== null
-      } catch {
-        return false
-      }
-    },
+    isStarted: () => isDeleting(uid),
     async confirm(withDrive) {
       const fresh = isFreshlySignedIn(getAuth(getApp().app).currentUser!)
       if (fresh && (!withDrive || driveToken(uid))) return
@@ -513,22 +536,28 @@ export function accountDeletion(uid: string): AccountDeletion {
       // changes still on their way would land after the deletion
       await pendingWritesSent()
       markDeleting(uid, true)
-      // plain records first, the key's id last; again until nothing is found: another device may still be writing
-      for (let pass = 0; (await deleteDocs(uid, [...COLLECTIONS, 'records', 'meta'])) > 0; pass++) {
-        if (pass === 5) throw new Error('Records keep coming')
-      }
+      await deleteRecords(uid)
       // only now: until the records are gone, the key must be there
       if (withDrive) await deleteDriveKeys(uid)
+      // whatever another device has written meanwhile: after the account nobody could delete it
+      await deleteRecords(uid)
       await dropOfflineCopy()
       forgetDeviceKey(uid)
       stopSpareKeyReminder(uid)
       forgetToken()
-      forgetBackupDate()
+      forgetBackupDate(uid)
       await deleteAuthUser()
       drive = null
       markDeleting(uid, false)
     },
     cancel: () => markDeleting(uid, false),
+  }
+}
+
+/** Plain records first, the key's id last; again until nothing is found: another device may still be writing. */
+async function deleteRecords(uid: string) {
+  for (let pass = 0; (await deleteDocs(uid, [...COLLECTIONS, 'records', 'meta'])) > 0; pass++) {
+    if (pass === 5) throw new Error('Records keep coming')
   }
 }
 

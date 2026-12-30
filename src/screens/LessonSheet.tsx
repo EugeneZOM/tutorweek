@@ -103,6 +103,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
   }
   const isFutureMove = newStart > now
   // status buttons save what the fields say, so those must hold a whole lesson
+  const timePassed = !!date && !!time && addMinutes(newStart, duration) <= now
   const incomplete = !date || date < EARLIEST_START || !time || duration <= 0
 
   return (
@@ -120,7 +121,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
           <div className="space-y-2">
             <div className="text-[15px] text-slate-600 dark:text-slate-300">
               {cap(formatDayLong(datePart(o.start)))}, {timePart(o.start)}–{timePart(o.end)}
-              {o.moved && o.plannedStart && <span className="text-muted"> · {t.lesson.wasPlanned(timePart(o.plannedStart))}</span>}
+              {o.moved && o.plannedStart && <span className="text-muted"> · {t.lesson.wasPlanned(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : `${formatDayMedium(datePart(o.plannedStart))}, ${timePart(o.plannedStart)}`)}</span>}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <SubjectBadge subjectId={o.subjectId} />
@@ -148,12 +149,15 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                   <button
                     key={tile.status}
                     aria-pressed={on}
-                    disabled={!on && (tooEarly || incomplete)}
-                    onClick={async () => {
+                    disabled={!on && (tooEarly || incomplete || (tile.status === 'planned' && timePassed))}
+                    onClick={() => {
                       if (on) return
-                      const lesson = build({ status: tile.status, chargeMissed: undefined })
-                      // "planned" on a time already past means held, which the button does not say
-                      if (tile.status === 'planned' && !(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                      const lesson = build({
+                        status: tile.status,
+                        chargeMissed: undefined,
+                        // called off where it was: a time tried out in the fields was not agreed on
+                        ...(tile.status === 'cancelled' && { start: o.start, duration: o.duration }),
+                      })
                       void store.put('lessons', lesson)
                       toast(t.lesson.statusToast[tile.status])
                       close()
@@ -163,7 +167,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                       on ? cx('shadow-lg', tile.on) : 'bg-slate-100 dark:bg-slate-800',
                     )}
                   >
-                    <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', on ? 'bg-white/20' : 'bg-white text-muted dark:bg-slate-700 dark:text-slate-300')}>
+                    <span className={cx('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl max-[350px]:hidden', on ? 'bg-white/20' : 'bg-white text-muted dark:bg-slate-700 dark:text-slate-300')}>
                       {tile.icon}
                     </span>
                     <span className="min-w-0">
@@ -199,6 +203,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             ) : (
               <p className="px-1 text-xs text-muted">{t.lesson.freeHint}</p>
             )}
+            {timePassed && o.effectiveStatus !== 'planned' && <p className="px-1 text-xs text-muted">{t.lesson.plannedHint}</p>}
             {isFutureMove && <p className="px-1 text-xs text-muted">{t.lesson.futureHint}</p>}
           </section>
 
