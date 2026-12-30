@@ -6,6 +6,7 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 
 - `npm run dev:local` — dev server in local mode (data only in the browser). Use this for development.
 - `npm run dev` — dev server with the Firebase from `.env.local`: this is **real data**.
+- `npm run test:emulator` — access rules and sealing of old records on the Firestore emulator (needs Java). Run it after changing `firestore.rules` or `src/data/firebase.ts`.
 - `npm run lint && npm test && npm run build` — must all pass, with no lint warnings, before a commit.
 
 ## Layout
