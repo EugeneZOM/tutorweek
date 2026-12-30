@@ -138,6 +138,20 @@ describe('sealing on a real Firestore', () => {
     stop()
   })
 
+  it('seals the calendar settings together with the records', async () => {
+    const vault = await newVault()
+    const plain = { enabled: true, syncedKey: 'Петрик' }
+    await setDoc(doc(admin, 'users/me/meta/calendar'), plain)
+    await access.claim(vault)
+    await sealOldRecords('me', vault)
+    const { text, ...rest } = (await getDoc(doc(admin, 'users/me/meta/calendar'))).data()!
+    expect(rest).toEqual({})
+    expect(await vault.unseal('calendar', text)).toEqual(plain)
+    // sealed once: another run leaves it as it is
+    await sealOldRecords('me', vault)
+    expect((await getDoc(doc(admin, 'users/me/meta/calendar'))).data()).toEqual({ text })
+  })
+
   it('seals the calendar settings', async () => {
     const vault = await newVault()
     const plain = { enabled: true, syncedKey: 'Петрик' }

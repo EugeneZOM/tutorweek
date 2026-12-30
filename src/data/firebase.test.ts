@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deletionProblem } from './accountDeletion'
 import { accountDeletion, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, watchUser } from './firebase'
+import { isSealingUnfinished, saveDeviceKey } from './deviceKey'
 import { Vault, newCode } from './vault'
 
 /** Firestore in memory: path → fields. Transactions apply all their writes or none. */
-const fake = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknown>>(), failAt: Infinity, commits: 0, tabs: 1, cleared: 0, copy: 'sent', pending: false, later: new Set<string>() }))
+const fake = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknown>>(), failAt: Infinity, commits: 0, tabs: 1, cleared: 0, copy: 'sent', pending: false, later: new Set<string>(), unreachable: false }))
 
 vi.mock('./config', () => ({ config: { projectId: 'p' } }))
 vi.mock('./offlineCopy', () => ({ offlineCopy: async () => fake.copy }))
@@ -57,7 +58,10 @@ vi.mock('firebase/firestore', () => {
     clearIndexedDbPersistence: async () => void fake.cleared++,
     collection: (_: unknown, ...parts: string[]) => at(...parts),
     doc: (base: Partial<Ref>, ...parts: string[]) => (base.path ? at(base.path, ...parts) : at(...parts)),
-    getDocFromServer: async (ref: Ref) => snap(ref),
+    getDocFromServer: async (ref: Ref) => {
+      if (fake.unreachable) throw new Error('unavailable')
+      return snap(ref)
+    },
     getDocsFromServer: async (col: Ref) => ({
       docs: [...fake.docs.keys()].filter((p) => p.startsWith(`${col.path}/`)).map((p) => snap(at(...p.split('/')))),
     }),
@@ -93,7 +97,7 @@ const items = new Map<string, string>()
 beforeEach(() => {
   items.clear()
   fake.tabs = 1
-  Object.assign(fake, { cleared: 0, copy: 'sent', pending: false, later: new Set() })
+  Object.assign(fake, { cleared: 0, copy: 'sent', pending: false, later: new Set(), unreachable: false })
   google.user = { metadata: { lastSignInTime: '' } }
   vi.stubGlobal('localStorage', { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => items.set(k, v), removeItem: (k: string) => items.delete(k) })
   vi.stubGlobal('navigator', {
@@ -184,12 +188,36 @@ describe('sealing records from before encryption', () => {
     await keyAccess('u1').claim(vault)
     fake.tabs = 2
     await keyAccess('u1').sealOldRecords(vault)
-    await dropLeftOfflineCopy()
+    await dropLeftOfflineCopy('u1')
     expect(fake.cleared).toBe(0)
     fake.tabs = 1
-    await dropLeftOfflineCopy()
-    await dropLeftOfflineCopy()
+    await dropLeftOfflineCopy('u1')
+    await dropLeftOfflineCopy('u1')
     expect(fake.cleared).toBe(1)
+  })
+
+  it('keeps the offline copy until the server answers', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    items.set('tutorweek:plain-copy', '1')
+    fake.unreachable = true
+    await dropLeftOfflineCopy('u1')
+    expect(fake.cleared).toBe(0)
+    fake.unreachable = false
+    await dropLeftOfflineCopy('u1')
+    expect(fake.cleared).toBe(1)
+  })
+
+  it('keeps the key on the device when sealing is interrupted, and knows that it is not finished', async () => {
+    const vault = await newVault()
+    await keyAccess('u1').claim(vault)
+    fake.failAt = fake.commits + 2
+    await expect(keyAccess('u1').sealOldRecords(vault)).rejects.toThrow('offline')
+    expect((await keyAccess('u1').findOnDevice())?.keyId).toBe(vault.keyId)
+    expect(isSealingUnfinished('u1')).toBe(true)
+    fake.failAt = Infinity
+    await keyAccess('u1').sealOldRecords(vault)
+    saveDeviceKey('u1', vault.code)
+    expect(isSealingUnfinished('u1')).toBe(false)
   })
 
   it('keeps the offline copy while someone’s changes wait in it', async () => {
@@ -200,7 +228,7 @@ describe('sealing records from before encryption', () => {
     await dropSignedOutCopy()
     expect(fake.cleared).toBe(0)
     fake.copy = 'sent'
-    await dropLeftOfflineCopy()
+    await dropLeftOfflineCopy('u1')
     expect(fake.cleared).toBe(1)
   })
 

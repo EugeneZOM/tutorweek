@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
-import { saveDeviceKey } from './data/deviceKey'
+import { isSealingUnfinished, saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
 import { accountDeletion, calendarAccess, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
 import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
@@ -110,19 +110,20 @@ function SignedIn({ user, renderApp, deleteAccount }: { user: User; renderApp: (
   useEffect(() => {
     let current = true
     const read = async () => {
-      const saved = await access.findOnDevice()
-      if (saved) await dropLeftOfflineCopy()
+      // an interrupted sealing goes on in KeyGate, which finds the key on the device
+      const saved = isSealingUnfinished(uid) ? null : await access.findOnDevice()
+      if (saved) await dropLeftOfflineCopy(uid)
       if (current) setVault(saved)
     }
     void read()
     return () => {
       current = false
     }
-  }, [access])
+  }, [access, uid])
 
   const open = useCallback(
     (v: Vault) => {
-      // only now: a device with a key opens at once, so its old records must be sealed already
+      // from now on the app opens at once: the old records are sealed
       saveDeviceKey(uid, v.code)
       setVault(v)
     },

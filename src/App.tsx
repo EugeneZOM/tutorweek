@@ -157,7 +157,6 @@ function Shell({ account }: { account?: Account }) {
         </Sheet>
       )}
       <ToastHost />
-      <ConfirmHost />
     </div>
   )
 }
@@ -189,6 +188,8 @@ export default function App() {
         <LocalApp />
       )}
       <UpdatePrompt />
+      {/* here, not in the shell: signing out is confirmed on the key screen too */}
+      <ConfirmHost />
     </>
   )
 }

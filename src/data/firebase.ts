@@ -37,7 +37,7 @@ import type { CollectionName } from '../domain/types'
 import { deletionProblem, type AccountDeletion } from './accountDeletion'
 import { forgetBackupDate } from './backup'
 import { config } from './config'
-import { deviceKey, forgetDeviceKey } from './deviceKey'
+import { deviceKey, forgetDeviceKey, keepKeyForSealing } from './deviceKey'
 import { DRIVE_SCOPE, DriveError, deleteKeysFromDrive, findKeyOnDrive, saveKeyToDrive } from './driveKey'
 import { sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
@@ -296,7 +296,19 @@ export async function sealOldRecords(uid: string, vault: Vault) {
       })
     }
   }
+  await sealCalendarSettings(uid, vault)
   if (!meta.moved) await setDoc(vaultRef(uid), { keyId: vault.keyId, moved: true } satisfies VaultMeta)
+}
+
+/** The key of the last sync lists the events with the students' names. */
+async function sealCalendarSettings(uid: string, vault: Vault) {
+  await runTransaction(getApp().db, async (tx) => {
+    const now = (await tx.get(vaultRef(uid))).data() as VaultMeta | undefined
+    if (now?.keyId !== vault.keyId) throw new Error('The key has changed')
+    const ref = doc(getApp().db, 'users', uid, 'meta', 'calendar')
+    const stored = (await tx.get(ref)).data()
+    if (stored && !('text' in stored)) tx.set(ref, { text: await vault.seal(CALENDAR_NAME, clean(stored)) })
+  })
 }
 
 /**
@@ -328,13 +340,16 @@ function setPlainCopyLeft(left: boolean) {
 }
 
 /** Changes made offline must reach the server before anything relies on what is there. */
-async function pendingWritesSent(ms = 20_000) {
+const pendingWritesSent = (ms = 20_000) => within(ms, waitForPendingWrites(getApp().db))
+
+/** Fails if it takes longer: without a connection Firestore just keeps waiting. */
+async function within<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Offline changes were not sent')), ms)
+    timer = setTimeout(() => reject(new Error('Firestore does not answer')), ms)
   })
   try {
-    await Promise.race([waitForPendingWrites(getApp().db), timeout])
+    return await Promise.race([work, timeout])
   } finally {
     clearTimeout(timer)
   }
@@ -363,9 +378,9 @@ async function dropOfflineCopy() {
 let dropping: Promise<void> | undefined
 
 /** Finishes what `dropOfflineCopy` had to put off. Call before anything listens to Firestore. */
-export function dropLeftOfflineCopy() {
+export function dropLeftOfflineCopy(uid: string) {
   // once at a time: a second run would open Firestore while the first one clears it
-  dropping ??= dropLeft().finally(() => (dropping = undefined))
+  dropping ??= dropLeft(uid).finally(() => (dropping = undefined))
   return dropping
 }
 
@@ -378,11 +393,13 @@ export async function dropSignedOutCopy() {
   }
 }
 
-async function dropLeft() {
+async function dropLeft(uid: string) {
   try {
     if (!localStorage.getItem(PLAIN_COPY_KEY) || !navigator.onLine || !(await isOnlyTab())) return
-    // reaching the server first: a poor connection must not hold up opening the app
-    await pendingWritesSent(3000)
+    // the records come back only from the server, and being online does not mean that it answers;
+    // a poor connection must not hold up opening the app
+    const ready = waitForPendingWrites(getApp().db).then(() => getDocFromServer(vaultRef(uid)))
+    await within(3000, ready)
     await dropOfflineCopy()
   } catch (e) {
     console.warn(e)
@@ -410,6 +427,7 @@ export function keyAccess(uid: string): KeyAccess {
       }),
     remindOfCode: () => startSpareKeyReminder(uid, today()),
     async sealOldRecords(vault) {
+      keepKeyForSealing(uid, vault.code)
       // changes made offline before the update would be missed otherwise
       await pendingWritesSent()
       await sealOldRecords(uid, vault)
@@ -541,12 +559,34 @@ export function watchKeyChange(uid: string, keyId: string, onChange: () => void)
 /** users/{uid}/records/{name} */
 export function sealedRecords(uid: string, keyId: string): SealedRecords {
   return {
-    watch: (cb) =>
-      onSnapshot(
+    watch(cb) {
+      let shown = false
+      let waiting: ReturnType<typeof setTimeout> | undefined
+      const stop = onSnapshot(
         sealedCol(uid),
-        (snap) => cb(snap.docs.map((d) => ({ name: d.id, text: (d.data() as { text: string }).text }))),
-        (e) => reportDataError('load', e),
-      ),
+        // with these the server's word that there really are no records comes as well
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (shown && snap.docChanges().length === 0) return
+          // nothing on this device and no answer from the server: an empty app would look as if the data was lost
+          if (!shown && snap.empty && snap.metadata.fromCache) {
+            waiting ??= setTimeout(() => reportDataError('load', new Error('No records on this device, no connection')), 4000)
+            return
+          }
+          shown = true
+          clearTimeout(waiting)
+          cb(snap.docs.map((d) => ({ name: d.id, text: (d.data() as { text: string }).text })))
+        },
+        (e) => {
+          clearTimeout(waiting)
+          reportDataError('load', e)
+        },
+      )
+      return () => {
+        clearTimeout(waiting)
+        stop()
+      }
+    },
     // not awaited on purpose: offline writes resolve only after reaching the server
     set: ({ name, text }) => void setDoc(doc(sealedCol(uid), name), { text }).catch((e) => reportDataError('save', e)),
     remove: (name) => void deleteDoc(doc(sealedCol(uid), name)).catch((e) => reportDataError('save', e)),
