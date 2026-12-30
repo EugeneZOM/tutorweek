@@ -590,7 +590,7 @@ export const en: Messages = {
     allPaid: 'All paid ✓',
     nextPrice: (money) => `Next lesson: ${money}`,
     noPrice: 'No price set',
-    noPriceText: 'So debts and earnings are not counted. To add a price, tap the pencil at the top.',
+    noPriceText: 'Without a price, debts and earnings are not counted. To add a price, tap the pencil at the top.',
     record: 'Record payment',
     recordOrRefund: 'Record payment or refund',
     kinds: {
@@ -900,7 +900,7 @@ export const en: Messages = {
     paymentsTable: '💳 Payments',
     restoring: 'Restoring…',
     restoreFrom: '↩ Restore from backup…',
-    notJson: 'This is not a TutorWeek backup. Choose the file you saved in this section.',
+    notJson: 'This is not a TutorWeek backup. Choose the file you saved with “Save a backup of all data”.',
     foreign: 'This file does not look like a TutorWeek backup.',
     skipped: (n, list) => `Broken records will not be restored (${n}): ${list}.`,
     orphaned: (n) => `Records of the left-out students will not be restored either: ${n}.`,

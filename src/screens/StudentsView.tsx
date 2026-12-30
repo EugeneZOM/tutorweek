@@ -5,7 +5,7 @@ import { chargedBy, slotConflicts } from '../domain/studies'
 import { confirmCharge } from './confirmCharge'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import type { StudentBalance } from '../domain/billing'
+import { isPriced, type StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayShort, today, weekdayShort, EARLIEST_START } from '../domain/dates'
 import { currentPrice, lessonSpan } from '../domain/occurrences'
 import type { Contact, Schedule, Student } from '../domain/types'
@@ -27,7 +27,7 @@ export function BalanceLine({ b, price }: { b: StudentBalance | undefined; price
   if (b.prepaidLessons > 0) return <Badge tone="green">{t.students.prepaid(lessonsWord(b.prepaidLessons))}</Badge>
   if (b.allocations.size === 0) return null // no lessons yet — nothing to pay for
   // nothing is counted without a price, so "all paid" would mislead
-  return <Badge>{price > 0 ? t.students.allPaid : t.students.noPrice}</Badge>
+  return <Badge>{isPriced(b, price) ? t.students.allPaid : t.students.noPrice}</Badge>
 }
 
 /** "New" for the first two weeks, "starts on …" before the first lesson, "finished" after the end. */

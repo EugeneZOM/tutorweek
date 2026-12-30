@@ -175,6 +175,11 @@ export interface StudentBalance extends BillingResult {
   prepaidLessons: number
 }
 
+/** False when nothing can be counted: neither the student nor any lesson held has a price. */
+export function isPriced(balance: StudentBalance, price: number): boolean {
+  return price > 0 || [...balance.allocations.values()].some((a) => a.earned > 0)
+}
+
 export function studentBalance(
   payments: Payment[],
   occurrences: Occurrence[],

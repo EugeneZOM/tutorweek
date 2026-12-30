@@ -4,7 +4,7 @@ import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import { refundable, round, type StudentBalance } from '../domain/billing'
+import { isPriced, refundable, round, type StudentBalance } from '../domain/billing'
 import { EARLIEST_START, addDays, datePart, formatDayDated, formatDayShort, formatDayShortDated, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, priceAt, settleEnd, withPrice, type Occurrence } from '../domain/occurrences'
 import { chargedBy, defaultSlotStart, hasLessonOn, planSlotRemoval, repricedBy, slotConflicts } from '../domain/studies'
@@ -363,14 +363,15 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
   } else if (b.prepaidLessons > 0 || b.moneyLeft > 0) {
     tone = 'from-emerald-700 to-teal-800 shadow-emerald-500/30'
     label = t.student.prepaidTitle
-    value = t.student.more(lessonsWord(b.prepaidLessons))
-    sub = [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
+    // money that is not enough for a lesson, or for a student without a price
+    value = b.prepaidLessons > 0 ? t.student.more(lessonsWord(b.prepaidLessons)) : fmtMoney(b.moneyLeft)
+    sub = !isPriced(b, price) ? t.student.noPriceText : b.prepaidLessons === 0 ? (price ? t.student.nextPrice(fmtMoney(price)) : undefined) : [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
   } else {
     tone = 'from-indigo-600 to-violet-700 shadow-indigo-500/30'
     label = t.student.balance
     // nothing is counted without a price, so "all paid" would mislead
-    value = price ? t.student.allPaid : t.student.noPrice
-    sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noPriceText
+    value = isPriced(b, price) ? t.student.allPaid : t.student.noPrice
+    sub = price ? t.student.nextPrice(fmtMoney(price)) : isPriced(b, price) ? undefined : t.student.noPriceText
   }
   return (
     <div className={cx('animate-fade-up rounded-[28px] bg-linear-to-br p-5 text-white shadow-xl [animation-delay:60ms]', tone)}>

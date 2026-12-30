@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, refundable } from './billing'
+import { allocate, isPriced, refundable, studentBalance } from './billing'
 import { buildLedger, financeSummary } from './ledger'
 import { getOccurrences, NO_SUBJECT, priceToSave, scheduleLessonId, settleEnd, withPrice } from './occurrences'
 import { clean, emptyData } from '../data/store'
@@ -63,6 +63,14 @@ describe('occurrences', () => {
 })
 
 describe('billing', () => {
+  it('tells "all paid" from "no price"', () => {
+    const held = (price: number) => studentBalance([{ id: 'p', studentId: 's', date: '2026-01-01', kind: 'money', amount: price }], [{ id: 'l', studentId: 's', start: '2026-01-02T10:00', price, charged: true } as never], 0, '2026-02-01T00:00')
+    expect(isPriced(held(0), 0)).toBe(false)
+    expect(isPriced(held(0), 500)).toBe(true)
+    // only this lesson has a price of its own
+    expect(isPriced(held(300), 0)).toBe(true)
+  })
+
   const lessons = (n: number, now = '2026-12-31T00:00') =>
     getOccurrences(data(), '2026-11-01', '2026-12-31', now).slice(0, n)
 
