@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   deleteUser,
   getAuth,
+  getRedirectResult,
   onAuthStateChanged,
   reauthenticateWithPopup,
   signInWithPopup,
@@ -27,9 +28,12 @@ import {
   waitForPendingWrites,
   writeBatch,
   type DocumentReference,
+  type DocumentSnapshot,
   type Firestore,
+  type Transaction,
 } from 'firebase/firestore'
 import { today } from '../domain/dates'
+import type { CollectionName } from '../domain/types'
 import { deletionProblem, type AccountDeletion } from './accountDeletion'
 import { forgetBackupDate } from './backup'
 import { config } from './config'
@@ -39,8 +43,10 @@ import { sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
 import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import type { KeyAccess } from './keyAccess'
+import { offlineCopy } from './offlineCopy'
 import { startSpareKeyReminder, stopSpareKeyReminder } from './spareKey'
 import { COLLECTIONS, clean, type Doc } from './store'
+import { updateTimes } from './updateTimes'
 import { Vault } from './vault'
 
 let app: FirebaseApp | undefined
@@ -76,7 +82,22 @@ async function isOnlyTab() {
 }
 
 export function watchUser(cb: (user: User | null) => void) {
-  return onAuthStateChanged(getAuth(getApp().app), cb)
+  const auth = getAuth(getApp().app)
+  let stop: (() => void) | undefined
+  let stopped = false
+  // back from Google's page: it brings access to Drive, which the key screen looks for at once
+  void getRedirectResult(auth)
+    .then(
+      (result) => result && keepDriveToken(result.user.uid, GoogleAuthProvider.credentialFromResult(result)?.accessToken),
+      (e) => console.warn(e),
+    )
+    .then(() => {
+      if (!stopped) stop = onAuthStateChanged(auth, cb)
+    })
+  return () => {
+    stopped = true
+    stop?.()
+  }
 }
 
 export async function signIn() {
@@ -95,6 +116,16 @@ export async function signIn() {
     } else {
       throw e
     }
+  }
+}
+
+/** Whether changes made offline are still on their way; gives them a moment to get through. */
+export async function hasUnsentChanges() {
+  try {
+    await pendingWritesSent(navigator.onLine ? 5000 : 500)
+    return false
+  } catch {
+    return true
   }
 }
 
@@ -237,8 +268,8 @@ const chunks = <T>(list: T[]) => Array.from({ length: Math.ceil(list.length / CH
 
 /**
  * Moves plain records of users/{uid}/{collection} into sealed ones. Each record is sealed and its plain copy deleted
- * in one transaction, so stopping halfway loses nothing and a plain record found later is always a newer change
- * made by an old version of the app.
+ * in one transaction, so stopping halfway loses nothing. A plain record found after the move was written by an old
+ * version of the app; if the same record has been changed here too, the later change stays.
  */
 export async function sealOldRecords(uid: string, vault: Vault) {
   const { db } = getApp()
@@ -251,10 +282,11 @@ export async function sealOldRecords(uid: string, vault: Vault) {
         const now = (await tx.get(vaultRef(uid))).data() as VaultMeta | undefined
         if (now?.keyId !== vault.keyId) throw new Error('The key has changed')
         const plain = (await Promise.all(refs.map((ref) => tx.get(ref)))).filter((d) => d.exists())
+        const outdated = meta.moved ? await outdatedOf(uid, vault, name, plain, tx) : new Set<string>()
         for (const d of plain) {
           const record = { ...d.data(), id: d.id } as Doc & { demo?: boolean }
           // an old version sees an empty app and may offer demo data: it must not mix with real students
-          if (!(meta.moved && record.demo)) {
+          if (!(meta.moved && record.demo) && !outdated.has(d.id)) {
             const sealed = await sealRecord(vault, name, record)
             await vault.unseal(sealed.name, sealed.text) // throws rather than lose the plain copy
             tx.set(doc(sealedCol(uid), sealed.name), { text: sealed.text })
@@ -267,14 +299,28 @@ export async function sealOldRecords(uid: string, vault: Vault) {
   if (!meta.moved) await setDoc(vaultRef(uid), { keyId: vault.keyId, moved: true } satisfies VaultMeta)
 }
 
+/**
+ * Ids of the plain records whose sealed copy was written later. The transaction has read both,
+ * so it starts anew if either changes before it ends.
+ */
+async function outdatedOf(uid: string, vault: Vault, name: CollectionName, plain: DocumentSnapshot[], tx: Transaction) {
+  const pairs = await Promise.all(
+    plain.map(async (d) => ({ id: d.id, plain: d.ref.path, sealed: await tx.get(doc(sealedCol(uid), await vault.nameOf(name, d.id))) })),
+  )
+  const both = pairs.filter((p) => p.sealed.exists())
+  if (both.length === 0) return new Set<string>()
+  const { app, db } = getApp()
+  const { host, ssl } = (db.toJSON() as { settings: { host: string; ssl: boolean } }).settings
+  const token = await getAuth(app).currentUser!.getIdToken()
+  const times = await updateTimes({ host, ssl, projectId: config.projectId!, token }, both.flatMap((p) => [p.plain, p.sealed.ref.path]))
+  return new Set(both.filter((p) => times.get(p.sealed.ref.path)! > times.get(p.plain)!).map((p) => p.id))
+}
+
 const PLAIN_COPY_KEY = 'tutorweek:plain-copy'
 
-/** the account the copy belongs to is deleted: it can be cleared with nobody signed in */
-const DELETED = 'deleted'
-
-function setPlainCopyLeft(left: string | null) {
+function setPlainCopyLeft(left: boolean) {
   try {
-    if (left) localStorage.setItem(PLAIN_COPY_KEY, left)
+    if (left) localStorage.setItem(PLAIN_COPY_KEY, '1')
     else localStorage.removeItem(PLAIN_COPY_KEY)
   } catch {
     // private mode: nothing outlives the tab anyway
@@ -282,10 +328,10 @@ function setPlainCopyLeft(left: string | null) {
 }
 
 /** Changes made offline must reach the server before anything relies on what is there. */
-async function pendingWritesSent() {
+async function pendingWritesSent(ms = 20_000) {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Offline changes were not sent')), 20_000)
+    timer = setTimeout(() => reject(new Error('Offline changes were not sent')), ms)
   })
   try {
     await Promise.race([waitForPendingWrites(getApp().db), timeout])
@@ -295,19 +341,20 @@ async function pendingWritesSent() {
 }
 
 /**
- * Firestore's offline copy still holds the records as they were before encryption or before the account was deleted.
- * Call only with no listeners and no unsent changes. Clearing it under another open tab would silently
- * break saving there, so then it waits for the next start.
+ * Firestore's offline copy still holds the records as they were before encryption or before signing out.
+ * Call only with no listeners. Clearing it under another open tab would silently break saving there, and changes
+ * that are not sent yet, also of another user of this device, would be lost: then it waits for the next start.
  */
-async function dropOfflineCopy(left = '1') {
-  setPlainCopyLeft(left)
+async function dropOfflineCopy() {
+  setPlainCopyLeft(true)
   try {
     if (!(await isOnlyTab())) return
     const old = getApp().db
     db = undefined
     await terminate(old)
+    if ((await offlineCopy(config.projectId!)) !== 'sent') return
     await clearIndexedDbPersistence(old)
-    setPlainCopyLeft(null)
+    setPlainCopyLeft(false)
   } catch (e) {
     console.warn(e)
   }
@@ -322,27 +369,21 @@ export function dropLeftOfflineCopy() {
   return dropping
 }
 
-/** The same after deleting an account, when nobody is signed in. Any other copy may hold changes that are not sent yet. */
-export async function dropDeletedCopy() {
+/** With nobody signed in no copy is needed, whoever left it: also one from a version without encryption. */
+export async function dropSignedOutCopy() {
   try {
-    if (localStorage.getItem(PLAIN_COPY_KEY) !== DELETED) return
-  } catch {
-    return
+    if ((await offlineCopy(config.projectId!)) === 'sent') await dropOfflineCopy()
+  } catch (e) {
+    console.warn(e)
   }
-  await dropLeftOfflineCopy()
 }
 
 async function dropLeft() {
   try {
     if (!localStorage.getItem(PLAIN_COPY_KEY) || !navigator.onLine || !(await isOnlyTab())) return
     // reaching the server first: a poor connection must not hold up opening the app
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const sent = await Promise.race([
-      waitForPendingWrites(getApp().db).then(() => true),
-      new Promise<false>((resolve) => (timer = setTimeout(() => resolve(false), 3000))),
-    ])
-    clearTimeout(timer)
-    if (sent) await dropOfflineCopy()
+    await pendingWritesSent(3000)
+    await dropOfflineCopy()
   } catch (e) {
     console.warn(e)
   }
@@ -448,7 +489,7 @@ export function accountDeletion(uid: string): AccountDeletion {
       }
       // only now: until the records are gone, the key must be there
       if (withDrive) await deleteDriveKeys(uid)
-      await dropOfflineCopy(DELETED)
+      await dropOfflineCopy()
       forgetDeviceKey(uid)
       stopSpareKeyReminder(uid)
       forgetToken()
@@ -498,7 +539,7 @@ export function watchKeyChange(uid: string, keyId: string, onChange: () => void)
 }
 
 /** users/{uid}/records/{name} */
-export function sealedRecords(uid: string): SealedRecords {
+export function sealedRecords(uid: string, keyId: string): SealedRecords {
   return {
     watch: (cb) =>
       onSnapshot(
@@ -509,5 +550,14 @@ export function sealedRecords(uid: string): SealedRecords {
     // not awaited on purpose: offline writes resolve only after reaching the server
     set: ({ name, text }) => void setDoc(doc(sealedCol(uid), name), { text }).catch((e) => reportDataError('save', e)),
     remove: (name) => void deleteDoc(doc(sealedCol(uid), name)).catch((e) => reportDataError('save', e)),
+    async discard(names) {
+      for (const some of chunks(names)) {
+        await runTransaction(getApp().db, async (tx) => {
+          // to a device that still has a replaced key, all the account's records look unreadable
+          if (((await tx.get(vaultRef(uid))).data() as VaultMeta | undefined)?.keyId !== keyId) throw new Error('The key has changed')
+          for (const name of some) tx.delete(doc(sealedCol(uid), name))
+        })
+      }
+    },
   }
 }

@@ -13,6 +13,8 @@ export interface SealedRecords {
   watch(cb: (records: SealedRecord[]) => void): () => void
   set(record: SealedRecord): void
   remove(name: string): void
+  /** deletes records for good, only while the account's key is still this one */
+  discard(names: string[]): Promise<void>
 }
 
 /** The collection is inside the sealed text too: from outside all records look the same. */
@@ -31,6 +33,8 @@ export class EncryptedStore implements Store {
   private readonly vault: Vault
   /** changes go out in the order they were made, however long each takes to encrypt */
   private queue: Promise<void> = Promise.resolve()
+  /** names of the records this key does not open */
+  private closed: string[] = []
 
   constructor(records: SealedRecords, vault: Vault) {
     this.records = records
@@ -61,6 +65,7 @@ export class EncryptedStore implements Store {
         if (turn !== latest) return
         const present = new Set(records.map((r) => r.name))
         for (const name of opened.keys()) if (!present.has(name)) opened.delete(name)
+        this.closed = records.filter((_, i) => !contents[i]).map((r) => r.name)
         const data = emptyData()
         for (const content of contents) {
           if (content && COLLECTIONS.includes(content.collection)) (data[content.collection] as Doc[]).push(content.doc)
@@ -82,6 +87,14 @@ export class EncryptedStore implements Store {
 
   remove(collection: CollectionName, id: string) {
     return this.enqueue(async () => this.records.remove(await this.vault.nameOf(collection, id)))
+  }
+
+  undecryptable() {
+    return this.closed.length
+  }
+
+  discardUndecryptable() {
+    return this.records.discard(this.closed)
   }
 
   private enqueue(change: () => Promise<void>) {

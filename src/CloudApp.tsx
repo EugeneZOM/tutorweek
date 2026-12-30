@@ -3,7 +3,7 @@ import type { User } from 'firebase/auth'
 import { DataProvider } from './data/DataContext'
 import { saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
-import { accountDeletion, calendarAccess, dropDeletedCopy, dropLeftOfflineCopy, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
+import { accountDeletion, calendarAccess, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
 import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
 import type { Vault } from './data/vault'
 import { today } from './domain/dates'
@@ -15,6 +15,7 @@ import type { Account } from './screens/SettingsView'
 import { Splash } from './screens/Splash'
 import { isStandalone } from './ui/install'
 import { Button } from './ui/kit'
+import { confirmAction } from './ui/format'
 import { LanguagePicker } from './ui/LanguagePicker'
 
 export default function CloudApp({ renderApp }: { renderApp: (account: Account) => ReactNode }) {
@@ -24,13 +25,19 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   const [deleted, setDeleted] = useState<string | null>(null)
   useEffect(() => {
     let latest = 0
+    // one after another: clearing the offline copy must not run under a session, neither the old one nor a new one
+    let clearing = Promise.resolve()
     const stop = watchUser((u) => {
       const turn = ++latest
-      if (u) {
+      if (!u) {
+        setUser(undefined)
+        clearing = clearing.then(dropSignedOutCopy)
+      }
+      void clearing.then(() => {
+        if (turn !== latest) return
         setUser(u)
-        setDeleted(null)
-        // before the button to sign in: clearing must not run under a new session
-      } else void dropDeletedCopy().then(() => turn === latest && setUser(null))
+        if (u) setDeleted(null)
+      })
     })
     return () => {
       latest = Infinity
@@ -73,7 +80,15 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   return <AccountGate key={user.uid} user={user} renderApp={renderApp} onDeleted={setDeleted} />
 }
 
-const signOut = () => void signOutUser()
+async function leave() {
+  if (await hasUnsentChanges()) {
+    const ok = await confirmAction({ title: t.settings.unsentTitle, message: t.settings.unsentText, confirmLabel: t.settings.signOutConfirm })
+    if (!ok) return
+  }
+  await signOutUser()
+}
+
+const signOut = () => void leave()
 
 /** Shows the app, or the deletion of the account in its place. */
 function AccountGate({ user, renderApp, onDeleted }: { user: User; renderApp: (account: Account) => ReactNode; onDeleted: (message: string) => void }) {
@@ -125,7 +140,7 @@ function SignedIn({ user, renderApp, deleteAccount }: { user: User; renderApp: (
   const opened = useMemo(
     () =>
       vault && {
-        store: new EncryptedStore(sealedRecords(uid), vault),
+        store: new EncryptedStore(sealedRecords(uid, vault.keyId), vault),
         calendar: calendarAccess(uid, vault),
         encryption: {
           code: vault.code,

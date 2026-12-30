@@ -20,6 +20,10 @@ class Memory implements SealedRecords {
     this.docs.delete(name)
     this.emit()
   }
+  async discard(names: string[]) {
+    for (const name of names) this.docs.delete(name)
+    this.emit()
+  }
   emit() {
     for (const l of this.listeners) l(this.all())
   }
@@ -66,8 +70,14 @@ describe('EncryptedStore', () => {
     await store.put('students', student)
     memory.set({ name: 'foreign', text: btoa('not sealed with this key, long enough') })
     await vi.waitFor(() => expect(errors).toEqual(['decrypt']))
-    expect(data()?.students).toHaveLength(1)
+    await vi.waitFor(() => expect(data()?.students).toHaveLength(1))
     off()
+    // only the record that does not open goes
+    expect(store.undecryptable()).toBe(1)
+    await store.discardUndecryptable()
+    await vi.waitFor(() => expect(store.undecryptable()).toBe(0))
+    expect([...memory.docs.keys()]).not.toContain('foreign')
+    expect(memory.docs.size).toBe(1)
   })
 
   it('opens each record once in a burst of changes', async () => {

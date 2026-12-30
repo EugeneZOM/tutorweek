@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, setDoc, writeBatch, type Firestore } from 'firebase/firestore'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { EncryptedStore } from '../../src/data/encryptedStore'
+import { EncryptedStore, sealRecord } from '../../src/data/encryptedStore'
 import { calendarAccess, keyAccess, sealOldRecords, sealedRecords, watchKeyChange } from '../../src/data/firebase'
 import { Vault, newCode } from '../../src/data/vault'
 import type { AppData } from '../../src/domain/types'
@@ -8,6 +8,10 @@ import { closeAll, dbOf, wipe } from './emulator'
 
 // the app's own code, connected to the emulator as the user "me"; Node has no IndexedDB for the offline copy
 vi.mock('../../src/data/config', () => ({ config: { projectId: 'demo-tutorweek', apiKey: 'fake' } }))
+vi.mock('firebase/auth', async (original) => ({
+  ...(await original<typeof import('firebase/auth')>()),
+  getAuth: () => ({ currentUser: { getIdToken: async () => 'owner' } }),
+}))
 vi.mock('firebase/firestore', async (original) => {
   const real = await original<typeof import('firebase/firestore')>()
   const { toEmulator } = await import('./emulator')
@@ -83,6 +87,25 @@ describe('sealing on a real Firestore', () => {
     expect(await plainLeft()).toBe(251)
   })
 
+  it('keeps the later change when both versions edited the same record', async () => {
+    const vault = await newVault()
+    await access.claim(vault)
+    await sealOldRecords('me', vault)
+    const here = async (id: string) => {
+      const { name, text } = await sealRecord(vault, 'lessons', { id, price: 'here' } as { id: string })
+      await setDoc(doc(admin, `users/me/records/${name}`), { text })
+    }
+    const old = (id: string) => setDoc(doc(admin, `users/me/lessons/${id}`), { price: 'old version' })
+    await old('l1')
+    await here('l1')
+    await here('l2')
+    await old('l2')
+    await sealOldRecords('me', vault)
+    expect(await plainLeft()).toBe(0)
+    const price = Object.fromEntries((await opened(vault)).map((r) => [r.doc.id, r.doc.price]))
+    expect([price.l1, price.l2, price.l3]).toEqual(['here', 'old version', 3])
+  })
+
   it('takes over what an old version writes later, but not its demo data', async () => {
     const vault = await newVault()
     await access.claim(vault)
@@ -100,7 +123,7 @@ describe('sealing on a real Firestore', () => {
     const vault = await newVault()
     await access.claim(vault)
     await sealOldRecords('me', vault)
-    const store = new EncryptedStore(sealedRecords('me'), vault)
+    const store = new EncryptedStore(sealedRecords('me', vault.keyId), vault)
     let data: AppData | undefined
     const stop = store.subscribe((d) => (data = d))
     await vi.waitFor(() => expect(data?.lessons).toHaveLength(250), 10_000)

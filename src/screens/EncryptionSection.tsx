@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { deletionProblem } from '../data/accountDeletion'
 import { t } from '../i18n'
 import { toast } from '../ui/format'
 import { Button, Card, Section } from '../ui/kit'
@@ -23,7 +24,9 @@ export function EncryptionSection({ encryption }: { encryption: Encryption }) {
       toast(t.key.driveSaved)
     } catch (e) {
       const code = (e as { code?: string }).code
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') toast(t.key.driveSaveFailed, 'error')
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        toast(deletionProblem(e) === 'window' ? t.key.windowBlocked : t.key.driveSaveFailed, 'error')
+      }
     } finally {
       setBusy(false)
     }

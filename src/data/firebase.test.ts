@@ -1,14 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { deletionProblem } from './accountDeletion'
-import { accountDeletion, dropDeletedCopy, dropLeftOfflineCopy, keyAccess, sealOldRecords } from './firebase'
+import { accountDeletion, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, watchUser } from './firebase'
 import { Vault, newCode } from './vault'
 
 /** Firestore in memory: path → fields. Transactions apply all their writes or none. */
-const fake = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknown>>(), failAt: Infinity, commits: 0, tabs: 1, cleared: 0 }))
+const fake = vi.hoisted(() => ({ docs: new Map<string, Record<string, unknown>>(), failAt: Infinity, commits: 0, tabs: 1, cleared: 0, copy: 'sent', pending: false, later: new Set<string>() }))
+
+vi.mock('./config', () => ({ config: { projectId: 'p' } }))
+vi.mock('./offlineCopy', () => ({ offlineCopy: async () => fake.copy }))
+vi.mock('./updateTimes', () => ({ updateTimes: async (_: unknown, paths: string[]) => new Map(paths.map((p) => [p, fake.later.has(p) ? '2' : '1'])) }))
 
 vi.mock('firebase/app', () => ({ initializeApp: () => ({}) }))
 /** Google's window and the signed-in user. */
-const google = vi.hoisted(() => ({ windows: 0, token: 'drive' as string | null, blocked: false, user: null as { metadata: { lastSignInTime: string } } | null, deleteFails: null as string | null }))
+const google = vi.hoisted(() => ({ windows: 0, token: 'drive' as string | null, blocked: false, user: null as { metadata: { lastSignInTime: string } } | null, redirected: false, deleteFails: null as string | null }))
 vi.mock('firebase/auth', () => {
   const error = (code: string) => Object.assign(new Error(code), { code })
   class GoogleAuthProvider {
@@ -18,7 +22,12 @@ vi.mock('firebase/auth', () => {
   }
   return {
     GoogleAuthProvider,
-    getAuth: () => ({ currentUser: google.user }),
+    getAuth: () => ({ currentUser: google.user && { ...google.user, getIdToken: async () => 'id' } }),
+    getRedirectResult: async () => (google.redirected ? { user: { uid: 'u9' } } : null),
+    onAuthStateChanged: (_: unknown, cb: (u: unknown) => void) => {
+      cb({ uid: 'u9' })
+      return () => {}
+    },
     reauthenticateWithPopup: async () => {
       if (google.blocked) throw error('auth/popup-blocked')
       google.windows++
@@ -40,10 +49,10 @@ vi.mock('firebase/firestore', () => {
     for (const w of writes) w()
   }
   return {
-    initializeFirestore: () => ({}),
+    initializeFirestore: () => ({ toJSON: () => ({ settings: {} }) }),
     persistentLocalCache: () => ({}),
     persistentMultipleTabManager: () => ({}),
-    waitForPendingWrites: async () => {},
+    waitForPendingWrites: () => (fake.pending ? new Promise(() => {}) : Promise.resolve()),
     terminate: async () => {},
     clearIndexedDbPersistence: async () => void fake.cleared++,
     collection: (_: unknown, ...parts: string[]) => at(...parts),
@@ -84,7 +93,8 @@ const items = new Map<string, string>()
 beforeEach(() => {
   items.clear()
   fake.tabs = 1
-  fake.cleared = 0
+  Object.assign(fake, { cleared: 0, copy: 'sent', pending: false, later: new Set() })
+  google.user = { metadata: { lastSignInTime: '' } }
   vi.stubGlobal('localStorage', { getItem: (k: string) => items.get(k) ?? null, setItem: (k: string, v: string) => items.set(k, v), removeItem: (k: string) => items.delete(k) })
   vi.stubGlobal('navigator', {
     onLine: true,
@@ -136,6 +146,31 @@ describe('sealing records from before encryption', () => {
     expect(plainPaths()).toEqual(['users/other/students/x'])
   })
 
+  it('keeps a change made here after the one of an old version', async () => {
+    const vault = await newVault()
+    await keyAccess('u1').claim(vault)
+    await sealOldRecords('u1', vault)
+    fake.docs.set('users/u1/lessons/l1', { studentId: 'st1', price: 999 })
+    fake.docs.set('users/u1/lessons/l2', { studentId: 'st1', price: 999 })
+    fake.later.add(`users/u1/records/${await vault.nameOf('lessons', 'l1')}`)
+    fake.later.add('users/u1/lessons/l2')
+    await sealOldRecords('u1', vault)
+    const price = (id: string, all: Awaited<ReturnType<typeof opened>>) => all.find((r) => r.doc.id === id)?.doc.price
+    const all = await opened(vault)
+    expect([price('l1', all), price('l2', all)]).toEqual([1, 999])
+    expect(plainPaths()).toEqual(['users/other/students/x'])
+  })
+
+  it('discards records only while the key is still the account’s', async () => {
+    const [vault, old] = [await newVault(), await newVault()]
+    await keyAccess('u1').claim(vault)
+    fake.docs.set('users/u1/records/foreign', { text: 'x' })
+    await expect(sealedRecords('u1', old.keyId).discard(['foreign'])).rejects.toThrow('key has changed')
+    expect(fake.docs.has('users/u1/records/foreign')).toBe(true)
+    await sealedRecords('u1', vault.keyId).discard(['foreign'])
+    expect(fake.docs.has('users/u1/records/foreign')).toBe(false)
+  })
+
   it('touches nothing with a key that is not the account’s', async () => {
     const [first, second] = [await newVault(), await newVault()]
     await keyAccess('u1').claim(first)
@@ -155,6 +190,44 @@ describe('sealing records from before encryption', () => {
     await dropLeftOfflineCopy()
     await dropLeftOfflineCopy()
     expect(fake.cleared).toBe(1)
+  })
+
+  it('keeps the offline copy while someone’s changes wait in it', async () => {
+    const vault = await newVault()
+    await keyAccess('u1').claim(vault)
+    fake.copy = 'unsent'
+    await keyAccess('u1').sealOldRecords(vault)
+    await dropSignedOutCopy()
+    expect(fake.cleared).toBe(0)
+    fake.copy = 'sent'
+    await dropLeftOfflineCopy()
+    expect(fake.cleared).toBe(1)
+  })
+
+  it('clears any copy when nobody is signed in, but not under another tab', async () => {
+    fake.tabs = 2
+    await dropSignedOutCopy()
+    expect(fake.cleared).toBe(0)
+    fake.tabs = 1
+    await dropSignedOutCopy()
+    expect(fake.cleared).toBe(1)
+    fake.copy = 'none'
+    await dropSignedOutCopy()
+    expect(fake.cleared).toBe(1)
+  })
+
+  it('notices changes that are not sent', async () => {
+    expect(await hasUnsentChanges()).toBe(false)
+    fake.pending = true
+    vi.stubGlobal('navigator', { ...navigator, onLine: false })
+    expect(await hasUnsentChanges()).toBe(true)
+  })
+
+  it('has access to Drive after signing in through a redirect', async () => {
+    expect(keyAccess('u9').hasDrive()).toBe(false)
+    google.redirected = true
+    await new Promise<void>((resolve) => watchUser(() => resolve()))
+    expect(keyAccess('u9').hasDrive()).toBe(true)
   })
 
   it('starts over with nothing left of the sealed data', async () => {
@@ -300,18 +373,14 @@ describe('deleting the account', () => {
     expect(google.user).toBeNull()
   })
 
-  it('clears the offline copy later if another tab was open, but only after a deletion', async () => {
+  it('clears the offline copy later if another tab was open', async () => {
     fake.tabs = 2
     const deletion = accountDeletion('u1')
     await deletion.confirm(true)
     await deletion.run(true)
     expect(fake.cleared).toBe(0)
     fake.tabs = 1
-    await dropDeletedCopy()
-    expect(fake.cleared).toBe(1)
-    // left from sealing: may hold unsent changes of someone who signed out
-    items.set('tutorweek:plain-copy', '1')
-    await dropDeletedCopy()
+    await dropSignedOutCopy()
     expect(fake.cleared).toBe(1)
   })
 })

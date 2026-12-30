@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { keyForSetup, lookUpKey, type KeyAccess } from '../data/keyAccess'
 import { Vault } from '../data/vault'
+import { deletionProblem } from '../data/accountDeletion'
 import { DriveError } from '../data/driveKey'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -87,7 +88,7 @@ export function KeyGate({
       const code = (e as { code?: string }).code
       if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
         console.error(e)
-        setError(e instanceof DriveError && !e.noAccess ? t.key.driveOff : failure)
+        setError(e instanceof DriveError && !e.noAccess ? t.key.driveOff : deletionProblem(e) === 'window' ? t.key.windowBlocked : failure)
       }
     } finally {
       setBusy(false)
