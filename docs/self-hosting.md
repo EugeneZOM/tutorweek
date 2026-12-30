@@ -20,7 +20,7 @@ To publish your own copy of the app, run these from the project folder after `np
 
 Neither file with your values goes into git. The Firebase CLI is installed in the project, so run it through `npx`.
 
-- For the encryption key, enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and add the `https://www.googleapis.com/auth/drive.appdata` scope in Google Auth Platform → Data Access. Without it the app works with a recovery code only.
+- For the encryption key, enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and add the `https://www.googleapis.com/auth/drive.appdata` scope in Google Auth Platform → Data Access. Without it the app works with a spare key only.
 - For Google Calendar sync, enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and add the `https://www.googleapis.com/auth/calendar.app.created` scope in Google Auth Platform → Data Access.
 - The site ID is the same as the project ID by default.
 - If `VITE_FIREBASE_AUTH_DOMAIN` is not the standard `*.firebaseapp.com`, add the domain in Authentication → Authorized domains, and `https://<domain>/__/auth/handler` to the OAuth client's authorized redirect URIs.

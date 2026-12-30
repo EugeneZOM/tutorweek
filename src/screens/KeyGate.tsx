@@ -12,7 +12,8 @@ type Phase =
   | { name: 'offline' }
   /** the account has no key yet */
   | { name: 'setup' }
-  | { name: 'code'; vault: Vault; onDrive: boolean }
+  /** without Drive the code is the only spare key, so it must be saved right away */
+  | { name: 'code'; vault: Vault }
   /** the data is sealed with a key this device doesn't have */
   | { name: 'unlock'; keyId: string }
   | { name: 'sealing'; vault: Vault; failed: boolean }
@@ -80,10 +81,23 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
     }
   }
 
+  /** Makes this the account's key, unless another device has just been first. */
+  const claim = async (vault: Vault, onDrive: boolean) => {
+    const keyId = await access.claim(vault)
+    if (keyId === vault.keyId) {
+      if (onDrive) access.remindOfCode()
+      return void seal(vault)
+    }
+    const other = onDrive ? await access.findOnDrive(keyId).catch(() => null) : null
+    if (other) return void seal(other)
+    setPhase({ name: 'unlock', keyId })
+    setError(t.key.otherDevice)
+  }
+
   const page = (title: string, text: string, children: ReactNode) => (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-5 px-5 py-8">
       <div className="space-y-2 text-center">
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-balance text-2xl font-bold tracking-tight">{title}</h1>
         <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">
           <Rich text={text} />
         </p>
@@ -137,7 +151,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
                 // a key from an earlier attempt that was not finished
                 const vault = (await access.findOnDrive()) ?? (await Vault.open(await newCode()))!
                 await access.saveToDrive(vault)
-                setPhase({ name: 'code', vault, onDrive: true })
+                await claim(vault, true)
               })
             }
           >
@@ -148,7 +162,7 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
               disabled={busy}
               onClick={() =>
                 void attempt(t.key.failed, async () => {
-                  setPhase({ name: 'code', vault: (await Vault.open(await newCode()))!, onDrive: false })
+                  setPhase({ name: 'code', vault: (await Vault.open(await newCode()))! })
                 })
               }
             >
@@ -161,19 +175,11 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
     case 'code':
       return page(
         t.key.codeTitle,
-        phase.onDrive ? t.key.codeText : t.key.codeOnlyText,
+        t.key.codeOnlyText,
         <CodeSaved
           code={phase.vault.code}
           busy={busy}
-          onDone={() =>
-            void attempt(t.key.failed, async () => {
-              const { vault } = phase
-              const keyId = await access.claim(vault)
-              if (keyId === vault.keyId) return void seal(vault)
-              setPhase({ name: 'unlock', keyId })
-              setError(t.key.otherDevice)
-            })
-          }
+          onDone={() => void attempt(t.key.failed, () => claim(phase.vault, false))}
         />,
       )
 
@@ -221,19 +227,14 @@ export function KeyGate({ access, onOpen, onSignOut }: { access: KeyAccess; onOp
 }
 
 function CodeSaved({ code, busy, onDone }: { code: string; busy: boolean; onDone: () => void }) {
-  const [saved, setSaved] = useState(false)
   return (
     <>
       <Card>
         <RecoveryCode code={code} />
       </Card>
       <Warning>{t.key.codeWarning}</Warning>
-      <label className="flex min-h-11 items-center gap-3 text-[15px] font-medium">
-        <input type="checkbox" className="h-5 w-5 shrink-0 accent-indigo-600" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-        {t.key.codeSaved}
-      </label>
-      <Button variant="primary" size="lg" disabled={!saved || busy} onClick={onDone}>
-        {busy ? t.key.wait : t.key.continue}
+      <Button variant="primary" size="lg" disabled={busy} onClick={onDone}>
+        {busy ? t.key.wait : t.key.codeSaved}
       </Button>
     </>
   )

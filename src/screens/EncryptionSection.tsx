@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { t } from '../i18n'
 import { toast } from '../ui/format'
-import { Button, Card, Section, Sheet, Warning } from '../ui/kit'
-import { RecoveryCode } from './RecoveryCode'
+import { Button, Card, Section } from '../ui/kit'
+import { SpareKeySheet } from './SpareKeySheet'
 
 export interface Encryption {
   code: string
   /** opens a Google window: call it straight from a tap */
   saveToDrive: () => Promise<void>
+  /** about saving the spare key */
+  reminder: { isDue: () => boolean; later: () => void; stop: () => void }
 }
 
 export function EncryptionSection({ encryption }: { encryption: Encryption }) {
@@ -31,21 +33,22 @@ export function EncryptionSection({ encryption }: { encryption: Encryption }) {
     <Section title={`🔒 ${t.key.section}`}>
       <Card className="space-y-3">
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t.key.sectionText}</p>
+        <dl className="space-y-2.5 text-sm leading-relaxed">
+          {t.key.help.map(({ q, a }) => (
+            <div key={q}>
+              <dt className="font-semibold">{q}</dt>
+              <dd className="text-muted">{a}</dd>
+            </div>
+          ))}
+        </dl>
         <Button className="w-full" onClick={() => setShown(true)}>
           {t.key.showCode}
         </Button>
-        <Button className="w-full" disabled={busy} onClick={() => void save()}>
+        <Button variant="ghost" size="sm" className="w-full" disabled={busy} onClick={() => void save()}>
           {t.key.saveToDrive}
         </Button>
       </Card>
-      {shown && (
-        <Sheet title={t.key.codeTitle} onClose={() => setShown(false)}>
-          <div className="space-y-4">
-            <RecoveryCode code={encryption.code} />
-            <Warning>{t.key.codeWarning}</Warning>
-          </div>
-        </Sheet>
-      )}
+      {shown && <SpareKeySheet encryption={encryption} onClose={() => setShown(false)} />}
     </Section>
   )
 }

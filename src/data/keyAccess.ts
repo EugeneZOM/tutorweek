@@ -11,6 +11,8 @@ export interface KeyAccess {
   saveToDrive(vault: Vault): Promise<void>
   /** makes this the account's key; returns the id of the key that is in force, another one if a different device was first */
   claim(vault: Vault): Promise<string>
+  /** the key was created without showing the code: suggest saving it later */
+  remindOfCode(): void
   /** seals records left from before encryption or written by an old version of the app */
   sealOldRecords(vault: Vault): Promise<void>
   /** deletes everything that is sealed, together with the key's id */

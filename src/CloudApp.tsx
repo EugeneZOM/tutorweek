@@ -4,7 +4,9 @@ import { DataProvider } from './data/DataContext'
 import { deviceKey, forgetDeviceKey, saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
 import { calendarAccess, dropLeftOfflineCopy, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
+import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
 import { Vault } from './data/vault'
+import { today } from './domain/dates'
 import { t } from './i18n'
 import { KeyGate } from './screens/KeyGate'
 import type { Account } from './screens/SettingsView'
@@ -88,7 +90,20 @@ function SignedIn({ user, renderApp }: { user: User; renderApp: (account: Accoun
   }, [uid, vault])
 
   const opened = useMemo(
-    () => vault && { store: new EncryptedStore(sealedRecords(uid), vault), calendar: calendarAccess(uid, vault), encryption: { code: vault.code, saveToDrive: () => access.saveToDrive(vault) } },
+    () =>
+      vault && {
+        store: new EncryptedStore(sealedRecords(uid), vault),
+        calendar: calendarAccess(uid, vault),
+        encryption: {
+          code: vault.code,
+          saveToDrive: () => access.saveToDrive(vault),
+          reminder: {
+            isDue: () => isSpareKeyReminderDue(uid, today()),
+            later: () => postponeSpareKeyReminder(uid, today()),
+            stop: () => stopSpareKeyReminder(uid),
+          },
+        },
+      },
     [uid, vault, access],
   )
 

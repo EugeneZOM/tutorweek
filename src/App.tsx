@@ -9,6 +9,7 @@ import { useLang } from './i18n/useLang'
 import { CalendarReminder } from './screens/CalendarReminder'
 import { useCalendarSync } from './screens/useCalendarSync'
 import { CalendarOffer } from './screens/CalendarOffer'
+import { SpareKeyReminder } from './screens/SpareKeyReminder'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
 import { SettingsView, type Account } from './screens/SettingsView'
@@ -72,6 +73,11 @@ function Shell({ account }: { account?: Account }) {
         {tab === 'day' && account && (
           <div className="mb-4 empty:hidden">
             <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
+          </div>
+        )}
+        {tab === 'day' && account && (
+          <div className="mb-4 empty:hidden">
+            <SpareKeyReminder encryption={account.encryption} />
           </div>
         )}
         {tab === 'day' && <CalendarReminder calendar={calendar} />}

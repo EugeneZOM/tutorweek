@@ -28,6 +28,7 @@ import {
   type DocumentReference,
   type Firestore,
 } from 'firebase/firestore'
+import { today } from '../domain/dates'
 import { config } from './config'
 import { forgetDeviceKey } from './deviceKey'
 import { DRIVE_SCOPE, DriveError, findKeyOnDrive, saveKeyToDrive } from './driveKey'
@@ -35,6 +36,7 @@ import { sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
 import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import type { KeyAccess } from './keyAccess'
+import { startSpareKeyReminder } from './spareKey'
 import { COLLECTIONS, clean, type Doc } from './store'
 import type { Vault } from './vault'
 
@@ -343,6 +345,7 @@ export function keyAccess(uid: string): KeyAccess {
         tx.set(vaultRef(uid), { keyId: vault.keyId } satisfies VaultMeta)
         return vault.keyId
       }),
+    remindOfCode: () => startSpareKeyReminder(uid, today()),
     async sealOldRecords(vault) {
       // changes made offline before the update would be missed otherwise
       await pendingWritesSent()
