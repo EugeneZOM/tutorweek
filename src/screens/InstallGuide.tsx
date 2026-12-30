@@ -76,7 +76,7 @@ export function InstallGuide() {
         </span>
         <div>
           <div className="font-semibold">{t.install.installedTitle}</div>
-          <div className="text-sm text-slate-500">{t.install.installedText}</div>
+          <div className="text-sm text-muted">{t.install.installedText}</div>
         </div>
       </Card>
     )
@@ -86,7 +86,7 @@ export function InstallGuide() {
   return (
     <div className="space-y-4">
       {canPrompt && (
-        <Card className="space-y-3 bg-linear-to-br from-indigo-500 to-violet-600 text-white ring-0!">
+        <Card className="space-y-3 bg-linear-to-br from-indigo-600 to-violet-700 text-white ring-0!">
           <div className="font-semibold">{t.install.oneTap}</div>
           <button
             onClick={async () => {
@@ -112,7 +112,7 @@ export function InstallGuide() {
           <Card key={g.title} delay={gi} className="space-y-3">
             <div className="flex items-baseline justify-between gap-2">
               <h3 className="font-bold">{g.title}</h3>
-              {g.browser && <span className="text-xs text-slate-500">{g.browser}</span>}
+              {g.browser && <span className="text-xs text-muted">{g.browser}</span>}
             </div>
             <ol className="space-y-3">
               {g.steps.map((s, i) => (
@@ -148,7 +148,7 @@ export function InstallPage() {
         <img src="/icon-192.png" alt="" className="h-16 w-16 rounded-[18px] shadow-lg shadow-indigo-500/30" />
         <div>
           <h1 className="text-2xl leading-tight font-bold tracking-tight">{t.install.pageTitle}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t.install.pageSubtitle}</p>
+          <p className="text-sm text-muted">{t.install.pageSubtitle}</p>
         </div>
       </header>
       <div className="mb-4">
@@ -157,7 +157,7 @@ export function InstallPage() {
       <InstallGuide />
       <a
         href="/"
-        className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-linear-to-b from-indigo-500 to-indigo-600 text-base font-semibold text-white shadow-md shadow-indigo-500/25 transition active:scale-[0.97]"
+        className="mt-6 flex min-h-14 w-full items-center justify-center rounded-2xl bg-linear-to-b from-indigo-600 to-indigo-700 text-base font-semibold text-white shadow-md shadow-indigo-500/25 transition active:scale-[0.97]"
       >
         {t.install.open}
       </a>
@@ -172,12 +172,12 @@ export function InstallBanner({ onOpen, onDismiss }: { onOpen: () => void; onDis
       <img src="/icon-192.png" alt="" className="h-10 w-10 rounded-xl" />
       <div className="min-w-0 flex-1">
         <div className="text-sm font-semibold">{t.install.bannerTitle}</div>
-        <div className="text-xs text-slate-500">{t.install.bannerText}</div>
+        <div className="text-xs text-muted">{t.install.bannerText}</div>
       </div>
       <Button variant="primary" size="sm" onClick={onOpen}>
         {t.install.bannerHow}
       </Button>
-      <button onClick={onDismiss} className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition active:scale-90" aria-label={t.install.bannerHide}>
+      <button onClick={onDismiss} className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.install.bannerHide}>
         ✕
       </button>
     </div>

@@ -52,14 +52,14 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
               {e.isStudent ? <Avatar name={e.name} size={36} /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-pink-50 text-lg dark:bg-pink-950">🎁</div>}
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></div>
-                <div className="truncate text-xs text-slate-500">
+                <div className="truncate text-xs text-muted">
                   {t.birthdays.turns(yearsWord(e.age))}
                   {who.sub && ` · ${who.sub}`}
                 </div>
               </div>
               <div className="shrink-0 text-right">
-                <div className={cx('text-sm font-semibold', e.date === today ? 'text-pink-600 dark:text-pink-400' : '')}>{whenBirthday(today, e.date)}</div>
-                {e.date !== today && <div className="text-xs text-slate-400">{shortDate(e.date)}</div>}
+                <div className={cx('text-sm font-semibold', e.date === today ? 'text-pink-700 dark:text-pink-400' : '')}>{whenBirthday(today, e.date)}</div>
+                {e.date !== today && <div className="text-xs text-muted">{shortDate(e.date)}</div>}
               </div>
               <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
             </button>
@@ -81,15 +81,15 @@ export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[
           <button
             key={e.key}
             onClick={() => onOpenStudent(e.studentId)}
-            className="flex w-full animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-r from-pink-500 to-orange-400 px-4 py-3 text-left text-white shadow-lg shadow-pink-500/20 transition active:scale-[0.98]"
+            className="flex w-full animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-r from-pink-700 to-orange-700 px-4 py-3 text-left text-white shadow-lg shadow-pink-500/20 transition active:scale-[0.98]"
           >
             <span className="text-2xl">🎂</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-semibold tracking-wide text-white/85 uppercase">{t.birthdays.dayLabel(yearsWord(e.age))}</span>
+              <span className="block text-[11px] font-semibold tracking-wide text-white uppercase">{t.birthdays.dayLabel(yearsWord(e.age))}</span>
               <span className="block truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></span>
-              {who.sub && <span className="block truncate text-xs text-white/85">{who.sub}</span>}
+              {who.sub && <span className="block truncate text-xs text-white">{who.sub}</span>}
             </span>
-            <IconChevronRight className="h-4 w-4 shrink-0 text-white/70" />
+            <IconChevronRight className="h-4 w-4 shrink-0 text-white" />
           </button>
         )
       })}

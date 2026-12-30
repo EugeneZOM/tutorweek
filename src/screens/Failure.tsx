@@ -29,16 +29,16 @@ export function Failure({ text, data, broken = [], onRepair, onSignOut }: Props)
   return (
     <div role="alert" className="mx-auto flex min-h-dvh max-w-xs flex-col items-center justify-center gap-4 px-4 text-center">
       <h1 className="text-2xl font-bold tracking-tight">{t.failure.title}</h1>
-      <p className="text-sm leading-relaxed text-slate-500 dark:text-slate-400">{text}</p>
+      <p className="text-sm leading-relaxed text-muted">{text}</p>
       {data && (
         <Button variant="primary" className="w-full" onClick={() => exportData(data)}>
           {t.failure.exportData}
         </Button>
       )}
-      {exportFailed && <p className="text-sm text-rose-600">{t.failure.exportFailed}</p>}
+      {exportFailed && <p className="text-sm text-rose-700 dark:text-rose-400">{t.failure.exportFailed}</p>}
       {broken.length > 0 && (
         <>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{t.failure.broken(listLabels(broken))}</p>
+          <p className="text-sm text-muted">{t.failure.broken(listLabels(broken))}</p>
           <Button variant="danger" className="w-full" onClick={() => (sure ? onRepair?.() : setSure(true))}>
             {sure ? t.failure.repairSure : t.failure.repair(broken.length)}
           </Button>

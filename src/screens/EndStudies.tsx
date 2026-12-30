@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
-import { addDays, datePart, formatDayShort, today, weekdayEvery } from '../domain/dates'
-import { planResume, previousSlots } from '../domain/studies'
+import { EARLIEST_START, addDays, datePart, formatDayShort, formatDayShortDated, today, weekdayEvery } from '../domain/dates'
+import { chargedByResume, planEnd, planResume, previousSlots, restorableSlots } from '../domain/studies'
 import { newId } from '../data/store'
-import { lessonSpan } from '../domain/occurrences'
+import { buildLedger } from '../domain/ledger'
+import { lessonSpan, settleEnd } from '../domain/occurrences'
 import type { Student } from '../domain/types'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
-import { cx, fmtMoney, lessonsWord, toast } from '../ui/format'
+import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { Button, Field, Hint, Input, Sheet, Warning } from '../ui/kit'
 
 /**
@@ -17,7 +18,6 @@ import { Button, Field, Hint, Input, Sheet, Warning } from '../ui/kit'
 export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { student: Student; onClose: () => void; onRefund: () => void; onArchived: () => void }) {
   const { data, ledger, store, now } = useData()
   const sl = ledger.byStudent.get(student.id)
-  const b = sl?.balance
   const todayDate = today()
   const lastPast = useMemo(() => {
     const past = (sl?.occurrences ?? []).filter((o) => o.start <= now)
@@ -27,33 +27,72 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
   const [archive, setArchive] = useState(true)
 
   const futureLessons = (sl?.occurrences ?? []).filter((o) => datePart(o.start) > end && (o.effectiveStatus === 'planned' || o.effectiveStatus === 'paused')).length
-  const prepaid = b ? b.moneyLeft > 0 || b.packageLeft > 0 : false
 
-  const finish = () => {
-    for (const s of data.schedules) {
-      if (s.studentId !== student.id || (s.to && s.to <= end)) continue
-      if (s.from > end) void store.remove('schedules', s.id)
-      else void store.put('schedules', { ...s, to: end })
+  // what the chosen day does to the bill, worked out before anything is written
+  const after = useMemo(() => {
+    if (!end || end < EARLIEST_START) return sl
+    const plan = planEnd(data, student, end, false)
+    const changed = new Map(plan.schedules.map((s) => [s.id, s]))
+    const removed = new Set(plan.remove)
+    const cancelled = new Map(plan.cancel.map((l) => [l.id, l]))
+    return buildLedger(
+      {
+        ...data,
+        students: data.students.map((s) => (s.id === student.id ? plan.student : s)),
+        schedules: data.schedules.map((s) => changed.get(s.id) ?? s),
+        lessons: data.lessons.filter((l) => !removed.has(l.id)).map((l) => cancelled.get(l.id) ?? l),
+      },
+      now,
+    ).byStudent.get(student.id)
+  }, [data, student, end, now, sl])
+  const b = after?.balance
+  const prepaid = b ? b.moneyLeft > 0 || b.packageLeft > 0 : false
+  // lessons already counted as given that the chosen day would take out of the history
+  const lost = [...(sl?.balance.allocations.keys() ?? [])].filter((id) => !b?.allocations.has(id)).length
+
+  // a lesson still ahead keeps the student in the list until it has been held
+  const canArchive = end < todayDate || (end === todayDate && !(sl?.occurrences ?? []).some((o) => datePart(o.start) === end && o.end > now && o.effectiveStatus === 'planned'))
+  const archived = archive && canArchive
+
+  const finish = async (close: () => void, refund = false) => {
+    if (lost > 0) {
+      const ok = await confirmAction({
+        title: t.endStudies.lostTitle,
+        message: t.endStudies.lost(lessonsWord(lost), formatDayShortDated(end)),
+        confirmLabel: t.endStudies.lostConfirm,
+        danger: true,
+      })
+      if (!ok) return
     }
-    for (const l of data.lessons) {
-      if (l.studentId === student.id && datePart(l.start) > end && l.status === 'planned') void store.remove('lessons', l.id)
-    }
-    void store.put('students', { ...student, endedAt: end, archived: archive })
-    toast(archive ? t.endStudies.doneArchived : t.endStudies.done)
+    const plan = planEnd(data, student, end, archived)
+    for (const s of plan.schedules) void store.put('schedules', s)
+    for (const id of plan.remove) void store.remove('lessons', id)
+    for (const l of plan.cancel) void store.put('lessons', l)
+    void store.put('students', plan.student)
+    toast(archived ? t.endStudies.doneArchived : t.endStudies.done)
+    close()
+    // the refund form works from the balance as it now is, so it comes after the ending
+    if (refund) setTimeout(onRefund, 230)
+    else if (archived) setTimeout(onArchived, 230)
   }
 
   return (
     <Sheet title={t.endStudies.title} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
-          <Field label={t.endStudies.last} hint={lastPast ? t.endStudies.lastHint(formatDayShort(datePart(lastPast.start))) : undefined}>
-            <Input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+          <Field label={t.endStudies.last} hint={lastPast ? t.endStudies.lastHint(formatDayShortDated(datePart(lastPast.start))) : undefined}>
+            <Input type="date" min={EARLIEST_START} value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
 
           <Hint>
             {futureLessons > 0 ? t.endStudies.removesFuture : t.endStudies.noFuture}
           </Hint>
 
+          {lost > 0 && (
+            <Warning>
+              <Rich text={t.endStudies.lost(lessonsWord(lost), formatDayShortDated(end))} />
+            </Warning>
+          )}
           {b && b.debtAmount > 0 && (
             <Warning>
               <Rich text={t.endStudies.debt(fmtMoney(b.debtAmount), lessonsWord(b.debtCount))} />
@@ -68,30 +107,28 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
                   )}
                 />
               </div>
-              <Button
-                size="sm"
-                className="bg-white! dark:bg-emerald-900!"
-                onClick={() => {
-                  close()
-                  setTimeout(onRefund, 230)
-                }}
-              >
-                {t.endStudies.refund}
-              </Button>
+              {/* with lessons still ahead, part of the prepayment is theirs: nothing to give back yet */}
+              {canArchive && (
+                <Button size="sm" className="bg-white! dark:bg-emerald-900!" disabled={!end || end < EARLIEST_START} onClick={() => void finish(close, true)}>
+                  {t.endStudies.refund}
+                </Button>
+              )}
             </div>
           )}
 
           <button
             type="button"
+            aria-pressed={archived}
+            disabled={!canArchive}
             onClick={() => setArchive(!archive)}
-            className="flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] dark:bg-slate-800/60"
+            className="flex w-full items-center gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] disabled:opacity-60 dark:bg-slate-800/60"
           >
-            <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition', archive ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 dark:border-slate-600')}>
-              {archive && '✓'}
+            <span className={cx('flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition', archived ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 dark:border-slate-600')}>
+              {archived && '✓'}
             </span>
             <span>
               <span className="block text-sm font-semibold">{t.endStudies.archive}</span>
-              <span className="block text-xs text-slate-500">{t.endStudies.archiveText}</span>
+              <span className="block text-xs text-muted">{canArchive ? t.endStudies.archiveText : t.endStudies.archiveLater}</span>
             </span>
           </button>
 
@@ -99,12 +136,8 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!end}
-            onClick={() => {
-              finish()
-              close()
-              if (archive) setTimeout(onArchived, 230)
-            }}
+            disabled={!end || end < EARLIEST_START}
+            onClick={() => void finish(close)}
           >
             {t.endStudies.button}
           </Button>
@@ -115,18 +148,29 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
 }
 
 /** "The student is back": choose the return date and optionally restore the previous weekly slots. */
-export function ResumeSheet({ student, onClose }: { student: Student; onClose: () => void }) {
-  const { data, store } = useData()
-  const slots = previousSlots(data, student)
+export function ResumeSheet({ student: saved, onClose }: { student: Student; onClose: () => void }) {
+  const { data, store, now } = useData()
+  const student = settleEnd(data, saved, today())
   const [date, setDate] = useState(today())
-  const [restore, setRestore] = useState(slots.length > 0)
+  const slots = date ? restorableSlots(data, student, date) : previousSlots(data, student)
+  const [restore, setRestore] = useState(true)
+  const valid = !!date && date >= EARLIEST_START
+  // a date in the past bills the lessons since: worked out before anything is written
+  const billed = valid ? chargedByResume(data, student, date, restore, now) : { count: 0, amount: 0, debt: 0 }
+  const billedText = () =>
+    t.endStudies.billed(lessonsWord(billed.count), fmtMoney(billed.amount), formatDayShortDated(date)) + (billed.debt > 0 ? ` ${t.endStudies.billedDebt(fmtMoney(billed.debt))}` : '')
+  // days added since the end that start on the return date or later: the student has them already
+  const addedFrom = data.schedules
+    .filter((s) => s.studentId === student.id && !s.to && s.from >= date && s.from > (student.endedAt ?? ''))
+    .map((s) => s.from)
+    .sort()[0]
 
   return (
     <Sheet title={t.endStudies.resumeTitle} subtitle={student.name} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
           <Field label={t.endStudies.resumeFrom}>
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <Input type="date" min={EARLIEST_START} value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
           {student.endedAt && date > addDays(student.endedAt, 1) && (
             <Hint>
@@ -136,6 +180,7 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
           {slots.length > 0 ? (
             <button
               type="button"
+              aria-pressed={restore}
               onClick={() => setRestore(!restore)}
               className="flex w-full items-start gap-3 rounded-2xl bg-slate-50 p-3 text-left transition active:scale-[0.98] dark:bg-slate-800/60"
             >
@@ -144,25 +189,37 @@ export function ResumeSheet({ student, onClose }: { student: Student; onClose: (
               </span>
               <span>
                 <span className="block text-sm font-semibold">{t.endStudies.restore}</span>
-                <span className="block text-xs text-slate-500">
+                <span className="block text-xs text-muted">
                   {slots.map((s) => t.dates.everyAt(weekdayEvery(s.weekday), s.time)).join(', ')}
                 </span>
               </span>
             </button>
           ) : (
-            <p className="text-sm text-slate-500">{t.endStudies.addDaysLater}</p>
+            !addedFrom && <p className="text-sm text-muted">{t.endStudies.addDaysLater}</p>
+          )}
+          {billed.count > 0 && (
+            <Warning>
+              <Rich text={billedText()} />
+            </Warning>
           )}
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!date}
-            onClick={() => {
+            disabled={!valid}
+            onClick={async () => {
+              if (billed.count > 0) {
+                const ok = await confirmAction({ title: t.endStudies.billedTitle, message: billedText().replace(/\*\*/g, ''), confirmLabel: t.endStudies.billedConfirm })
+                if (!ok) return
+              }
               const plan = planResume(data, student, date, restore)
               for (const s of plan.close) void store.put('schedules', s)
               for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
+              for (const l of plan.detach) void store.put('lessons', l)
               void store.put('students', plan.student)
-              toast(restore && slots.length ? t.endStudies.resumed(formatDayShort(date)) : t.endStudies.resumedNoSlots)
+              // the day lessons actually start: restored ones at once, else the first day added for later
+              const start = restore && slots.length ? date : addedFrom
+              toast(start ? t.endStudies.resumed(formatDayShort(start)) : t.endStudies.resumedNoSlots)
               close()
             }}
           >

@@ -21,6 +21,28 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('two open tabs', () => {
+  it('a change in one is not written over by the other', async () => {
+    const items = storage('{}')
+    let onStorage: (e: { key: string; newValue: string | null }) => void = () => {}
+    vi.stubGlobal('window', { addEventListener: (_: string, l: typeof onStorage) => (onStorage = l) })
+    const store = new LocalStore()
+    const seen = vi.fn()
+    store.subscribe(seen)
+
+    items.set(KEY, JSON.stringify({ notes: [{ id: 'other' }] }))
+    onStorage({ key: KEY, newValue: items.get(KEY)! })
+    expect(seen.mock.lastCall![0].notes).toEqual([{ id: 'other' }])
+
+    await store.put('notes', { id: 'mine' })
+    expect(JSON.parse(items.get(KEY)!).notes).toEqual([{ id: 'other' }, { id: 'mine' }])
+
+    onStorage({ key: KEY, newValue: '{broken' })
+    onStorage({ key: KEY, newValue: null })
+    expect(seen.mock.lastCall![0].notes).toHaveLength(2)
+  })
+})
+
 describe('unreadable local data', () => {
   it.each(['{broken', '{"lessons":null}', '{"students":[null]}'])('is copied aside: %s', (raw) => {
     const items = storage(raw)

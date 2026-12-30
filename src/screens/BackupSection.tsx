@@ -103,7 +103,7 @@ export function BackupSection() {
             }}
           />
         </div>
-        {error && <p className="text-sm text-rose-600">{error}</p>}
+        {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
       </Card>
     </Section>
   )

@@ -17,6 +17,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
           <button
             key={d}
             type="button"
+            aria-pressed={!custom && value === d}
             onClick={() => {
               setCustom(false)
               onChange(d)
@@ -31,6 +32,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
         ))}
         <button
           type="button"
+          aria-pressed={custom}
           onClick={() => setCustom(true)}
           className={cx(
             'min-h-10 rounded-full px-3.5 text-sm font-semibold transition-all active:scale-95',
@@ -43,7 +45,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
       {custom && (
         <div className="flex animate-fade-in items-center gap-2">
           <MoneyInput integer value={value ? String(value) : ''} onValue={(v) => onChange(Math.min(600, Number(v)))} className="w-28" autoFocus />
-          <span className="text-sm text-slate-500">{t.picker.minutesUnit}</span>
+          <span className="text-sm text-muted">{t.picker.minutesUnit}</span>
         </div>
       )}
     </div>
@@ -59,11 +61,13 @@ export function WeekdayPicker({ selected, onToggle }: { selected: number[]; onTo
           <button
             key={d}
             type="button"
+            aria-pressed={on}
             onClick={() => onToggle(d)}
             className={cx(
               'aspect-square rounded-2xl text-sm font-bold transition-all duration-200 active:scale-90',
-              on ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
-              d >= 6 && !on && 'text-slate-400',
+              on && 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30',
+              !on && 'bg-slate-100 dark:bg-slate-800',
+              !on && (d >= 6 ? 'text-muted' : 'text-slate-800 dark:text-slate-100'),
             )}
           >
             {weekdayShort(d)}

@@ -4,7 +4,7 @@ import type { DateStr, DateTimeStr } from './types'
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export function toDateStr(d: Date): DateStr {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${String(d.getFullYear()).padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 export function toDateTimeStr(d: Date): DateTimeStr {
@@ -134,6 +134,20 @@ export function formatDuration(minutes: number): string {
   return m ? t.dates.hoursMinutes(h, m) : t.dates.hours(h)
 }
 
+/** A date in a long history: with the year when it is not the current one. */
+export function formatDayDated(date: DateStr): string {
+  const year = date.slice(0, 4)
+  return `${formatDayMedium(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`
+}
+
+/** Nothing starts before this: an earlier year is a typing slip that would bill thousands of weeks. */
+export const EARLIEST_START = '2000-01-01'
+
+export function formatDayShortDated(date: DateStr): string {
+  const year = date.slice(0, 4)
+  return `${formatDayShort(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`
+}
+
 /** "пн, 16 листопада" */
 export function formatDayMedium(date: DateStr): string {
   return `${weekdayInline(weekday(date))}, ${formatDayShort(date)}`
@@ -162,6 +176,6 @@ export function monthYear(date: DateStr): string {
 
 /** "28 жовтня – 3 листопада" (or a single day). */
 export function formatRange(from: DateStr, to: DateStr): string {
-  if (from === to) return formatDayShort(from)
-  return `${formatDayShort(from)} – ${formatDayShort(to)}`
+  if (from === to) return formatDayShortDated(from)
+  return `${formatDayShortDated(from)} – ${formatDayShortDated(to)}`
 }

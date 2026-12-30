@@ -32,7 +32,7 @@ export function UpdatePrompt() {
             setBusy(true)
             await applyUpdate()
           }}
-          className="min-h-10 rounded-2xl bg-indigo-500 px-4 text-sm font-semibold text-white transition active:scale-95 disabled:opacity-60"
+          className="min-h-10 rounded-2xl bg-indigo-600 px-4 text-sm font-semibold text-white transition active:scale-95 disabled:opacity-60"
         >
           {busy ? t.update.updating : t.update.update}
         </button>

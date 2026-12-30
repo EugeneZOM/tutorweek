@@ -15,9 +15,14 @@ describe('amount field', () => {
     ['250.5', '250.5'],
     // one key too many changes nothing
     ['1500.500', '1500.50'],
-    ['500.000', '500.00'],
     ['1500,500', '1500.50'],
-    ['12.3456', '12.34'],
+    // money has no third decimal, so three digits after either separator are thousands
+    ['1.500', '1500'],
+    ['500.000', '500000'],
+    ['1.500,25', '1500.25'],
+    ['12,3456', '12345'],
+    ['12.3456', '12345'],
+    ['0.500', '0.50'],
   ])('reads %s as %s', (input, value) => {
     expect(amountValue(typed(input))).toBe(value)
     expect(amountValue(amountText(input.replace(/ /g, '')))).toBe(value)

@@ -1,10 +1,12 @@
-import { studentSubjects } from './studentUtils'
+import { isCurrentSlot, studentSubjects } from './studentUtils'
 import { TrialTag } from './TrialTag'
 import { useState } from 'react'
+import { chargedBy, slotConflicts } from '../domain/studies'
+import { confirmCharge } from './confirmCharge'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
-import { addDays, datePart, formatDayShort, today, weekdayShort } from '../domain/dates'
+import { addDays, datePart, formatDayShort, today, weekdayShort, EARLIEST_START } from '../domain/dates'
 import { lessonSpan } from '../domain/occurrences'
 import type { Contact, Schedule, Student } from '../domain/types'
 import { t } from '../i18n'
@@ -30,7 +32,7 @@ export function BalanceLine({ b }: { b: StudentBalance | undefined }) {
 /** "New" for the first two weeks, "starts on …" before the first lesson, "finished" after the end. */
 function StageBadge({ student }: { student: Student }) {
   const { ledger } = useData()
-  if (student.endedAt) return <Badge>{t.students.finished}</Badge>
+  if (student.endedAt && student.endedAt <= today()) return <Badge>{t.students.finished}</Badge>
   const first = lessonSpan(ledger.byStudent.get(student.id)?.occurrences ?? []).first
   if (!first) return null
   const d = datePart(first.start)
@@ -43,7 +45,7 @@ function StageBadge({ student }: { student: Student }) {
 function scheduleSummary(schedules: Schedule[], studentId: string) {
   const d = today()
   const list = schedules
-    .filter((s) => s.studentId === studentId && (!s.to || s.to >= d))
+    .filter((s) => s.studentId === studentId && isCurrentSlot(s, d))
     .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time))
   if (list.length === 0) return t.students.noSchedule
   const sameTime = list.every((s) => s.time === list[0].time)
@@ -88,7 +90,7 @@ export function StudentsView({
     <div className="space-y-5">
       <header className="flex animate-fade-up items-end justify-between px-1">
         <div>
-          <div className="text-sm font-medium text-slate-500 dark:text-slate-400">
+          <div className="text-sm font-medium text-muted">
             {showArchived ? t.students.former : list.length ? t.students.count(list.length) : t.students.nobody}
           </div>
           <h1 className="text-[28px] leading-tight font-bold tracking-tight">{showArchived ? t.students.archive : t.students.title}</h1>
@@ -127,7 +129,7 @@ export function StudentsView({
                 <Avatar name={s.name} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{s.name} <TrialTag studentId={s.id} /></div>
-                  <div className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{scheduleSummary(data.schedules, s.id)}</div>
+                  <div className="mt-0.5 truncate text-xs text-muted">{scheduleSummary(data.schedules, s.id)}</div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {studentSubjects(data.schedules, s.id).map((id) => (
                       <SubjectBadge key={id} subjectId={id} />
@@ -145,7 +147,7 @@ export function StudentsView({
       )}
 
       {archivedCount > 0 && (
-        <button className="w-full py-2 text-sm font-medium text-slate-500" onClick={() => setShowArchived(!showArchived)}>
+        <button className="w-full py-2 text-sm font-medium text-muted" onClick={() => setShowArchived(!showArchived)}>
           {showArchived ? t.students.backToActive : t.students.archiveCount(archivedCount)}
         </button>
       )}
@@ -191,7 +193,7 @@ export function SlotsEditor({ slots, onChange }: { slots: SlotDraft[]; onChange:
 }
 
 export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
-  const { store } = useData()
+  const { data, store, now } = useData()
   const [name, setName] = useState('')
   const [contact, setContact] = useState('')
   const [birthday, setBirthday] = useState('')
@@ -200,7 +202,14 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
   const [slots, setSlots] = useState<SlotDraft[]>([])
   const [subjectId, setSubjectId] = useState<string | undefined>(undefined)
 
-  const save = () => {
+  const names = new Map(data.students.map((s) => [s.id, s.name]))
+  const overlapping = [
+    ...new Set(
+      slots.flatMap((s) => slotConflicts(data, { studentId: '', weekday: s.weekday, time: s.time, duration: s.duration, from }).others).map((s) => `${s.time} — ${names.get(s.studentId) ?? ''}`),
+    ),
+  ]
+
+  const save = async () => {
     const id = newId()
     const student: Student = {
       id,
@@ -210,10 +219,11 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
       prices: [{ from: '2000-01-01', amount: Number(price) || 0 }],
       archived: false,
     }
+    const schedules: Schedule[] = slots.map((s) => ({ id: newId(), studentId: id, weekday: s.weekday, time: s.time, duration: s.duration, from, subjectId }))
+    const after = { ...data, students: [...data.students, student], schedules: [...data.schedules, ...schedules] }
+    if (!(await confirmCharge(chargedBy(data, after, now)))) return
     void store.put('students', student)
-    for (const s of slots) {
-      void store.put('schedules', { id: newId(), studentId: id, weekday: s.weekday, time: s.time, duration: s.duration, from, subjectId } satisfies Schedule)
-    }
+    for (const s of schedules) void store.put('schedules', s)
     toast(t.students.added(student.name))
     return id
   }
@@ -241,19 +251,21 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
           <div className="space-y-2.5">
             <div>
               <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.students.whichDays}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{t.students.whichDaysHint}</div>
+              <div className="text-xs text-muted">{t.students.whichDaysHint}</div>
             </div>
             <SlotsEditor slots={slots} onChange={setSlots} />
           </div>
 
+          {overlapping.length > 0 && <Warning>{t.student.slotOverlap(overlapping.join(', '))}</Warning>}
+
           {slots.length > 0 ? (
             <div className="space-y-2">
               <Field label={t.students.startFrom} hint={t.students.startFromHint}>
-                <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+                <Input type="date" min={EARLIEST_START} value={from} onChange={(e) => setFrom(e.target.value)} />
               </Field>
               {from < today() && (
                 <Warning>
-                  <Rich text={t.students.pastWarning} />
+                  <Rich text={from && from < EARLIEST_START ? t.student.badStart : t.students.pastWarning} />
                 </Warning>
               )}
             </div>
@@ -265,12 +277,13 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
             variant="primary"
             size="lg"
             className="w-full"
-            onClick={() => {
-              const id = save()
+            onClick={async () => {
+              const id = await save()
+              if (!id) return
               close()
               setTimeout(() => onCreated(id), 220)
             }}
-            disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0) || (slots.length > 0 && !from)}
+            disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0) || (slots.length > 0 && (!from || from < EARLIEST_START))}
           >
             {name.trim() ? t.students.add : t.students.enterName}
           </Button>

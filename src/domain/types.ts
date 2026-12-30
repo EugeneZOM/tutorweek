@@ -75,6 +75,8 @@ export interface Schedule extends DemoFlag {
   from: DateStr
   to?: DateStr
   subjectId?: string
+  /** the tutor removed this day: it is not offered again when the student comes back */
+  removed?: boolean
 }
 
 export type LessonStatus = 'planned' | 'done' | 'cancelled' | 'missed'
@@ -110,6 +112,8 @@ export interface Lesson extends DemoFlag {
   subjectId?: string
   /** status 'missed' only: the student didn't warn — the lesson is paid as if given */
   chargeMissed?: boolean
+  /** status 'cancelled' by a pause: the pause's id, so that removing it brings the lesson back */
+  pausedBy?: string
 }
 
 export type PaymentKind = 'money' | 'package' | 'refund'

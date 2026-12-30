@@ -24,18 +24,18 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
         <div className="animate-fade-up">
           <img src="/icon-192.png" alt="" className="mx-auto h-20 w-20 rounded-[22px] shadow-xl shadow-indigo-500/30" />
           <h1 className="mt-5 text-3xl font-bold tracking-tight">TutorWeek</h1>
-          <p className="mt-2 text-slate-500">{t.login.tagline}</p>
+          <p className="mt-2 text-muted">{t.login.tagline}</p>
         </div>
         <Button variant="primary" size="lg" className="w-full max-w-xs animate-fade-up [animation-delay:120ms]" onClick={() => signIn().catch((e) => setError(String(e?.message ?? e)))}>
           {t.login.google}
         </Button>
-        <p className="max-w-xs text-xs text-slate-400">{t.login.why}</p>
+        <p className="max-w-xs text-xs text-muted">{t.login.why}</p>
         {!isStandalone() && (
           <a href="/install" className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">
             {t.login.howToInstall}
           </a>
         )}
-        {error && <p className="text-sm text-rose-600">{t.login.failed}</p>}
+        {error && <p className="text-sm text-rose-700 dark:text-rose-400">{t.login.failed}</p>}
         <div className="w-full max-w-60">
           <LanguagePicker size="sm" />
         </div>

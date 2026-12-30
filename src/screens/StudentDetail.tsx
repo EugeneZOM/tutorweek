@@ -1,13 +1,14 @@
-import { studentSubjects } from './studentUtils'
+import { isCurrentSlot, studentSubjects } from './studentUtils'
 import { TrialTag } from './TrialTag'
-import { telegramUrl, telUrl } from './contactUtils'
+import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import type { StudentBalance } from '../domain/billing'
-import { datePart, formatDayMedium, formatDayShort, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
-import { currentPrice, lessonSpan, type Occurrence } from '../domain/occurrences'
-import { defaultSlotStart, hasLessonOn, planSlotRemoval } from '../domain/studies'
+import { refundable, round, type StudentBalance } from '../domain/billing'
+import { EARLIEST_START, addDays, datePart, formatDayDated, formatDayShort, formatDayShortDated, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
+import { currentPrice, lessonSpan, priceAt, settleEnd, withPrice, type Occurrence } from '../domain/occurrences'
+import { chargedBy, defaultSlotStart, hasLessonOn, planSlotRemoval, repricedBy, slotConflicts } from '../domain/studies'
+import { confirmCharge, confirmReprice } from './confirmCharge'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -34,7 +35,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
 
   const d = today()
   const schedules = data.schedules
-    .filter((s) => s.studentId === student.id && (!s.to || s.to >= d))
+    .filter((s) => s.studentId === student.id && isCurrentSlot(s, d))
     .sort((a, b) => a.weekday - b.weekday || a.time.localeCompare(b.time))
   const payments = data.payments.filter((p) => p.studentId === student.id).sort((a, b) => b.date.localeCompare(a.date))
   const occurrences = sl?.occurrences ?? []
@@ -62,14 +63,30 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
     toast(t.student.scheduleUpdated)
   }
 
+  // for a student archived by an early version the last payment marks where lessons stop: write that
+  // day down before payments change, or a debt paid now would bill every week up to today
+  const keepImpliedEnd = () => {
+    if (student.archived && !student.endedAt) void store.put('students', settleEnd(data, student, d))
+  }
+
   const deletePayment = async (p: Payment) => {
+    // a refund of a package goes with it: on its own it would count as money returned from nowhere
+    const refunds = p.kind === 'package' ? payments.filter((r) => r.packageId === p.id) : []
     const ok = await confirmAction({
       title: t.student.deletePaymentTitle,
-      message: t.student.deletePaymentText(fmtMoney(p.amount), formatDayShort(p.date)),
+      message: [
+        t.student.deletePaymentText(fmtMoney(p.amount), formatDayDated(p.date)),
+        refunds.length > 0 && t.student.deletePaymentRefunds(fmtMoney(refunds.reduce((sum, r) => sum + r.amount, 0))),
+        p.kind === 'money' && payments.some((r) => r.kind === 'refund') && t.student.deletePaymentHasRefund,
+      ]
+        .filter(Boolean)
+        .join(' '),
       confirmLabel: t.common.delete,
       danger: true,
     })
     if (!ok) return
+    keepImpliedEnd()
+    for (const r of refunds) void store.remove('payments', r.id)
     void store.remove('payments', p.id)
     toast(t.student.paymentDeleted)
   }
@@ -79,7 +96,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   const ended = !!student.endedAt || student.archived
 
   const toggleArchive = () => {
-    void store.put('students', { ...student, archived: !student.archived })
+    // showing again must not change the bill: an end that was only implied by the archive is written down
+    void store.put('students', student.archived ? { ...settleEnd(data, student, d), archived: false } : { ...student, archived: true })
     toast(student.archived ? t.student.unarchived : t.student.archived)
     if (!student.archived) onBack()
   }
@@ -102,9 +120,9 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <Avatar name={student.name} size={64} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
-            <div className="text-sm text-slate-500 dark:text-slate-400">{t.student.perLesson(fmtMoney(price))}</div>
+            <div className="text-sm text-muted">{t.student.perLesson(fmtMoney(price))}</div>
             {startedOn && (
-              <div className="text-xs text-slate-400">
+              <div className="text-xs text-muted">
                 {student.endedAt
                   ? t.student.period(`${formatDayShort(startedOn)} ${startedOn.slice(0, 4)}`, `${formatDayShort(student.endedAt)} ${student.endedAt.slice(0, 4)}`)
                   : startedOn > today()
@@ -114,7 +132,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
             )}
           </div>
           <button
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-muted shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-800"
             onClick={() => setSheet('edit')}
             aria-label={t.common.edit}
           >
@@ -161,13 +179,13 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                   <div className="font-semibold first-letter:uppercase">
                     {t.dates.everyAt(weekdayEvery(s.weekday), s.time)}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                     <SubjectBadge subjectId={s.subjectId} />
                     {formatDuration(s.duration)}
                     {s.from > d && ` · ${t.student.startingFrom(formatDayShort(s.from))}`}
                   </div>
                 </div>
-                <button className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
+                <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
                   <IconTrash className="h-4.5 w-4.5" />
                 </button>
               </div>
@@ -184,11 +202,11 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
               return (
                 <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
                   <span className="text-[15px]">
-                    <span className="font-medium">{formatDayMedium(datePart(o.start))}</span>
-                    <span className="text-slate-500"> · {timePart(o.start)}</span>
-                    {o.moved && <span className="text-xs text-amber-600"> · {t.student.moved}</span>}
+                    <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
+                    <span className="text-muted"> · {timePart(o.start)}</span>
+                    {o.moved && <span className="text-xs text-amber-700 dark:text-amber-400"> · {t.student.moved}</span>}
                   </span>
-                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-slate-400">{fmtMoney(o.price)}</span>}
+                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-muted">{fmtMoney(o.price)}</span>}
                 </button>
               )
             })}
@@ -226,13 +244,13 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                       <span className="min-w-0 text-sm font-semibold">
                         {p.kind === 'package' ? t.student.packageOf(lessonsWord(p.lessonsCount ?? 0)) : kindLabel}
                       </span>
-                      <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-600' : 'text-emerald-600 dark:text-emerald-400')}>
+                      <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400')}>
                         {p.kind === 'refund' ? '−' : '+'}
                         {fmtMoney(p.amount)}
                       </span>
                     </div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
-                      {formatDayMedium(p.date)}
+                    <div className="text-xs text-muted">
+                      {formatDayDated(p.date)}
                       {p.note && ` · ${p.note}`}
                     </div>
                     {pkg && (
@@ -243,13 +261,13 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                             style={{ width: `${((pkg.total - pkg.left) / pkg.total) * 100}%` }}
                           />
                         </div>
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-xs text-muted">
                           {pkg.refunded ? t.student.packageRefunded : pkg.left === 0 ? t.student.packageUsedUp : t.student.packageUsed(pkg.total - pkg.left, pkg.total, pkg.left)}
                         </div>
                       </div>
                     )}
                   </div>
-                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-300 transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
+                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
                     <IconTrash className="h-4 w-4" />
                   </button>
                 </div>
@@ -276,8 +294,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                 return (
                   <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
                     <span className="text-[15px]">
-                      <span className="font-medium">{formatDayMedium(datePart(o.start))}</span>
-                      <span className="text-slate-500"> · {timePart(o.start)}</span>
+                      <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
+                      <span className="text-muted"> · {timePart(o.start)}</span>
                     </span>
                     <span className="flex gap-1">
                       {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
@@ -288,7 +306,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
               })}
             </Card>
             {past.length > 8 && !showAllLessons && (
-              <button className="w-full py-2 text-sm font-medium text-indigo-600" onClick={() => setShowAllLessons(true)}>
+              <button className="w-full py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowAllLessons(true)}>
                 {t.common.showAll(past.length)}
               </button>
             )}
@@ -299,17 +317,21 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       {ended ? (
         <div className="space-y-2">
           <div className="rounded-2xl bg-slate-200/60 p-3.5 text-center text-sm text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            {t.student.finishedOn(student.endedAt && formatDayShort(student.endedAt))}
+            {student.endedAt && student.endedAt > d
+              ? t.student.finishingOn(formatDayShortDated(student.endedAt))
+              : t.student.finishedOn(student.endedAt && formatDayShortDated(student.endedAt))}
           </div>
           <Button variant="primary" className="w-full" onClick={() => setSheet('resume')}>
             <IconUndo className="h-4 w-4" /> {t.student.comesBack}
           </Button>
-          <Button variant="secondary" className="w-full text-slate-500" onClick={toggleArchive}>
-            <IconArchive className="h-4 w-4" /> {student.archived ? t.student.showInList : t.student.hide}
-          </Button>
+          {(student.archived || upcoming.length === 0) && (
+            <Button variant="secondary" className="w-full text-muted!" onClick={toggleArchive}>
+              <IconArchive className="h-4 w-4" /> {student.archived ? t.student.showInList : t.student.hide}
+            </Button>
+          )}
         </div>
       ) : (
-        <Button variant="secondary" className="w-full text-slate-500" onClick={() => setSheet('end')}>
+        <Button variant="secondary" className="w-full text-muted!" onClick={() => setSheet('end')}>
           {t.endStudies.button}
         </Button>
       )}
@@ -334,26 +356,26 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
   let value: ReactNode
   let sub: ReactNode
   if (b.debtAmount > 0) {
-    tone = 'from-rose-500 to-pink-600 shadow-rose-500/30'
+    tone = 'from-rose-700 to-pink-700 shadow-rose-500/30'
     label = t.student.unpaidLessons(lessonsWord(b.debtCount))
     value = <AnimatedMoney value={b.debtAmount} />
     sub = t.student.unpaidText
   } else if (b.prepaidLessons > 0 || b.moneyLeft > 0) {
-    tone = 'from-emerald-500 to-teal-600 shadow-emerald-500/30'
+    tone = 'from-emerald-700 to-teal-800 shadow-emerald-500/30'
     label = t.student.prepaidTitle
     value = t.student.more(lessonsWord(b.prepaidLessons))
     sub = [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
   } else {
-    tone = 'from-indigo-500 to-violet-600 shadow-indigo-500/30'
+    tone = 'from-indigo-600 to-violet-700 shadow-indigo-500/30'
     label = t.student.balance
     value = t.student.allPaid
     sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noDebt
   }
   return (
     <div className={cx('animate-fade-up rounded-[28px] bg-linear-to-br p-5 text-white shadow-xl [animation-delay:60ms]', tone)}>
-      <div className="text-sm font-medium text-white/85">{label}</div>
+      <div className="text-sm font-medium text-white">{label}</div>
       <div className="mt-1 text-[32px] leading-tight font-bold tracking-tight tabular-nums">{value}</div>
-      {sub && <div className="mt-1 text-sm text-white/80">{sub}</div>}
+      {sub && <div className="mt-1 text-sm text-white">{sub}</div>}
       <button
         onClick={onPay}
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white/95 text-[15px] font-semibold text-slate-900 shadow-sm transition active:scale-[0.97]"
@@ -375,39 +397,44 @@ const PAYMENT_META: Record<PaymentKind, { icon: ReactNode; iconCls: string }> = 
   },
   refund: {
     icon: <IconUndo className="h-5 w-5" />,
-    iconCls: 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-300',
+    iconCls: 'bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300',
   },
 }
 
 function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: Student; onClose: () => void; initialKind?: PaymentKind }) {
-  const { ledger, store } = useData()
+  const { data, ledger, store, now } = useData()
   const b = ledger.byStudent.get(student.id)?.balance
   const price = currentPrice(student, today())
   const openPackages = (b?.packages ?? []).filter((p) => p.left > 0)
   const canRefund = openPackages.length > 0 || (b?.moneyLeft ?? 0) > 0
 
+  const [saving, setSaving] = useState(false)
   const [kind, setKind] = useState<PaymentKind>(initialKind)
   const [date, setDate] = useState(today())
+  const refundSuggestion = (pid: string) => String((b && refundable(b, pid)) || '')
   const [amount, setAmount] = useState(() => {
-    if (initialKind === 'refund') {
-      const pkg = openPackages[0]
-      return pkg ? String(Math.round(pkg.left * pkg.unitPrice)) : String(b?.moneyLeft ?? '')
-    }
+    if (initialKind === 'refund') return refundSuggestion(openPackages[0]?.paymentId ?? '')
     return String(b && b.debtAmount > 0 ? b.debtAmount : price || '')
   })
   const [count, setCount] = useState(8)
   const [packageId, setPackageId] = useState(openPackages[0]?.paymentId ?? '')
   const [note, setNote] = useState('')
 
-  const refundSuggestion = (pid: string) => {
-    const pkg = openPackages.find((p) => p.paymentId === pid)
-    return pkg ? String(Math.round(pkg.left * pkg.unitPrice)) : String(b?.moneyLeft ?? '')
+  const packagePrice = (n: number) => String(round(price * n) || amount)
+  const changeCount = (n: number) => {
+    setCount(n)
+    setAmount(packagePrice(n))
   }
+  const refundLeft = b ? refundable(b, packageId) : 0
+  // what is left of a package is counted as of today, so its refund can't be dated before held lessons
+  const lastHeld = (ledger.byStudent.get(student.id)?.occurrences ?? []).reduce((last, o) => (o.charged && o.start <= now ? datePart(o.start) : last), '')
+  const tooEarly = kind === 'refund' && !!packageId && !!date && date < lastHeld
+  const badDate = !date || date > today() || date < EARLIEST_START || tooEarly
 
   const changeKind = (k: PaymentKind) => {
     setKind(k)
     if (k === 'money') setAmount(String(b && b.debtAmount > 0 ? b.debtAmount : price || ''))
-    if (k === 'package') setAmount(String(price * count || ''))
+    if (k === 'package') setAmount(String(round(price * count) || ''))
     if (k === 'refund') setAmount(refundSuggestion(packageId))
   }
 
@@ -432,6 +459,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 <button
                   key={k}
                   type="button"
+                  aria-pressed={on}
                   onClick={() => changeKind(k)}
                   className={cx(
                     'flex w-full items-center gap-3 rounded-2xl p-3 text-left ring-2 transition-all duration-200 active:scale-[0.98]',
@@ -441,7 +469,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', m.iconCls)}>{m.icon}</div>
                   <div className="min-w-0 flex-1">
                     <div className="text-[15px] font-semibold">{t.student.kinds[k].label}</div>
-                    <div className="text-xs leading-snug text-slate-500 dark:text-slate-400">{t.student.kinds[k].desc}</div>
+                    <div className="text-xs leading-snug text-muted">{t.student.kinds[k].desc}</div>
                   </div>
                   <div className={cx('flex h-5 w-5 items-center justify-center rounded-full border-2 transition', on ? 'border-indigo-500 bg-indigo-500' : 'border-slate-300 dark:border-slate-600')}>
                     {on && <div className="h-2 w-2 animate-pop rounded-full bg-white" />}
@@ -464,10 +492,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <button
                     key={n}
                     type="button"
-                    onClick={() => {
-                      setCount(n)
-                      setAmount(String(price * n || amount))
-                    }}
+                    aria-pressed={count === n}
+                    onClick={() => changeCount(n)}
                     className={cx(
                       'min-h-10 min-w-12 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
                       count === n ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 dark:bg-slate-800',
@@ -476,7 +502,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     {n}
                   </button>
                 ))}
-                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => setCount(Number(v))} className="w-20 min-h-10!" aria-label={t.student.otherCount} />
+                <MoneyInput integer value={count ? String(count) : ''} onValue={(v) => changeCount(Number(v))} className="w-20 min-h-10!" aria-label={t.student.otherCount} />
               </div>
             </Field>
           )}
@@ -488,14 +514,15 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                   <button
                     key={p.paymentId}
                     type="button"
+                    aria-pressed={packageId === p.paymentId}
                     onClick={() => {
                       setPackageId(p.paymentId)
                       setAmount(refundSuggestion(p.paymentId))
                     }}
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === p.paymentId ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
-                    <div className="font-semibold">{t.student.packageRest(formatDayShort(p.date))}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="font-semibold">{t.student.packageRest(formatDayShortDated(p.date))}</div>
+                    <div className="text-xs text-muted">
                       {t.student.packageRestText(lessonsWord(p.left), p.total)}
                     </div>
                   </button>
@@ -503,6 +530,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 {(b?.moneyLeft ?? 0) > 0 && (
                   <button
                     type="button"
+                    aria-pressed={packageId === ''}
                     onClick={() => {
                       setPackageId('')
                       setAmount(refundSuggestion(''))
@@ -510,7 +538,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                     className={cx('w-full rounded-2xl p-3 text-left text-sm ring-2 transition', packageId === '' ? 'ring-indigo-500' : 'bg-slate-50 ring-transparent dark:bg-slate-800/60')}
                   >
                     <div className="font-semibold">{t.student.prepayment}</div>
-                    <div className="text-xs text-slate-500">{t.student.onBalance(fmtMoney(b?.moneyLeft ?? 0))}</div>
+                    <div className="text-xs text-muted">{t.student.onBalance(fmtMoney(b?.moneyLeft ?? 0))}</div>
                   </button>
                 )}
               </div>
@@ -535,18 +563,23 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 
           <div className="grid grid-cols-2 gap-2">
             <Field label={t.student.paymentDate}>
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Input type="date" min={EARLIEST_START} max={today()} value={date} onChange={(e) => setDate(e.target.value)} />
             </Field>
             <Field label={t.student.comment}>
               <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.commentPlaceholder} />
             </Field>
           </div>
 
+          {date > today() && <Warning>{t.student.futurePayment}</Warning>}
+          {!!date && date < EARLIEST_START && <Warning>{t.student.badStart}</Warning>}
+          {tooEarly && date >= EARLIEST_START && <Warning>{t.student.refundTooEarly(formatDayShortDated(lastHeld))}</Warning>}
+          {kind === 'refund' && !saving && Number(amount) > refundLeft && <Warning>{t.student.refundOver(fmtMoney(refundLeft))}</Warning>}
+
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!(Number(amount) > 0) || !date || (kind === 'package' && !(count > 0))}
+            disabled={!(Number(amount) > 0) || badDate || (kind === 'package' && !(count > 0))}
             onClick={() => {
               const p: Payment = {
                 id: newId(),
@@ -558,6 +591,8 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
                 packageId: kind === 'refund' && packageId ? packageId : undefined,
                 note: note.trim() || undefined,
               }
+              setSaving(true)
+              if (student.archived && !student.endedAt) void store.put('students', settleEnd(data, student, today()))
               void store.put('payments', p)
               toast(kind === 'refund' ? t.student.refundSaved : t.student.paymentSaved(fmtMoney(p.amount)))
               close()
@@ -572,16 +607,22 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 }
 
 function EditStudentSheet({ student, onClose }: { student: Student; onClose: () => void }) {
-  const { store } = useData()
+  const { data, store, ledger, now } = useData()
   const current = currentPrice(student, today())
+  const firstLesson = lessonSpan(ledger.byStudent.get(student.id)?.occurrences ?? []).first
+  const firstDay = firstLesson && datePart(firstLesson.start)
+  // no price was ever set: the first one is most likely meant for the lessons already held too
+  const neverPriced = !student.prices.some((p) => p.amount > 0)
   const [name, setName] = useState(student.name)
   const [note, setNote] = useState(student.note ?? '')
   const [birthday, setBirthday] = useState(student.birthday ?? '')
   const [phone, setPhone] = useState(student.phone ?? '')
   const [telegram, setTelegram] = useState(student.telegram ? `@${student.telegram}` : '')
   const [price, setPrice] = useState(String(current))
-  const [priceFrom, setPriceFrom] = useState(today())
+  const [priceFrom, setPriceFrom] = useState(() => (neverPriced && firstDay && firstDay < today() ? firstDay : today()))
+  const [cancelled, setCancelled] = useState<string[]>([])
   const priceChanged = Number(price) !== current
+  const pending = student.prices.filter((p) => p.from > today() && !cancelled.includes(p.from)).sort((a, b) => a.from.localeCompare(b.from))
 
   return (
     <Sheet title={t.student.aboutTitle} onClose={onClose}>
@@ -604,33 +645,44 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
           <Field label={t.student.short}>
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.student.shortPlaceholder} />
           </Field>
-          <p className="-mt-2 text-xs text-slate-500">{t.student.parentsHint}</p>
+          <p className="-mt-2 text-xs text-muted">{t.student.parentsHint}</p>
           <Field label={t.students.price}>
             <MoneyInput value={price} onValue={setPrice} />
           </Field>
           {priceChanged && (
             <div className="animate-fade-up space-y-2">
               <Field label={t.student.newPriceFrom}>
-                <Input type="date" value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} />
+                <Input type="date" min={EARLIEST_START} value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} />
               </Field>
-              <Hint>{t.student.oldPrice(fmtMoney(current))}</Hint>
+              {!!priceFrom && priceFrom < EARLIEST_START && <Warning>{t.student.badStart}</Warning>}
+              <Hint>{neverPriced ? t.student.firstPrice : t.student.oldPrice(fmtMoney(priceAt(student, addDays(priceFrom || today(), -1))))}</Hint>
             </div>
           )}
+          {pending.map((p) => (
+            <div key={p.from} className="flex items-center justify-between gap-2 rounded-2xl bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+              <span>{t.student.pendingPrice(fmtMoney(p.amount), formatDayDated(p.from))}</span>
+              <Button size="sm" onClick={() => setCancelled([...cancelled, p.from])}>
+                {t.student.cancelPending}
+              </Button>
+            </div>
+          ))}
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!name.trim() || price.trim() === '' || !Number.isFinite(Number(price)) || (priceChanged && !priceFrom)}
-            onClick={() => {
-              let prices = student.prices
-              if (priceChanged) prices = [...prices.filter((p) => p.from !== priceFrom), { from: priceFrom, amount: Number(price) }]
+            disabled={!name.trim() || price.trim() === '' || !Number.isFinite(Number(price)) || (priceChanged && (!priceFrom || priceFrom < EARLIEST_START))}
+            onClick={async () => {
+              let prices = student.prices.filter((p) => !cancelled.includes(p.from))
+              if (priceChanged) prices = withPrice(prices, priceFrom, Number(price), today())
+              const after = { ...data, students: data.students.map((s) => (s.id === student.id ? { ...s, prices } : s)) }
+              if (!(await confirmReprice(repricedBy(data, after, now)))) return
               void store.put('students', {
                 ...migrateContacts(student),
                 name: name.trim(),
                 note: note.trim() || undefined,
                 birthday: birthday || undefined,
                 phone: phone.trim() || undefined,
-                telegram: telegram.trim().replace(/^@/, '') || undefined,
+                telegram: telegramName(telegram) || undefined,
                 prices,
               })
               toast(t.common.saved)
@@ -654,6 +706,9 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
   const [duration, setDuration] = useState(60)
   const [from, setFrom] = useState(() => defaultSlotStart(occurrences, now))
   const secondToday = from === today() && weekday === weekdayOf(from) && hasLessonOn(occurrences, from)
+  const conflicts = weekday && time && from ? slotConflicts(data, { studentId: student.id, weekday, time, duration, from }) : undefined
+  const names = new Map(data.students.map((s) => [s.id, s.name]))
+  const badFrom = !!from && from < EARLIEST_START
 
   return (
     <Sheet title={t.student.addSlotTitle} subtitle={student.name} onClose={onClose}>
@@ -672,17 +727,28 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
           <Field label={t.student.startingFromLabel}>
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Input type="date" min={EARLIEST_START} value={from} onChange={(e) => setFrom(e.target.value)} />
           </Field>
-          {secondToday && <Warning>{t.student.secondToday}</Warning>}
+          {from && from < today() && (
+            <Warning>
+              <Rich text={badFrom ? t.student.badStart : t.students.pastWarning} />
+            </Warning>
+          )}
+          {conflicts?.duplicate ? <Warning>{t.student.duplicateSlot}</Warning> : secondToday && <Warning>{t.student.secondToday}</Warning>}
+          {!!conflicts?.others.length && (
+            <Warning>{t.student.slotOverlap(conflicts.others.map((s) => `${s.time} — ${names.get(s.studentId) ?? ''}`).join(', '))}</Warning>
+          )}
+          {(student.endedAt || student.archived) && <Warning>{t.student.slotAfterEnd}</Warning>}
           <Hint>{t.student.slotHint}</Hint>
           <Button
             variant="primary"
             size="lg"
             className="w-full"
-            disabled={!weekday || !time || duration <= 0 || !from}
-            onClick={() => {
-              void store.put('schedules', { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId } satisfies Schedule)
+            disabled={!weekday || !time || duration <= 0 || !from || badFrom || conflicts?.duplicate}
+            onClick={async () => {
+              const slot: Schedule = { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId }
+              if (!(await confirmCharge(chargedBy(data, { ...data, schedules: [...data.schedules, slot] }, now)))) return
+              void store.put('schedules', slot)
               toast(t.student.slotAdded)
               close()
             }}

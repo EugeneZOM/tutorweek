@@ -39,9 +39,8 @@ export function buildLedger(data: AppData, now: DateTimeStr, horizon?: DateStr):
     const payments = data.payments.filter((p) => p.studentId === student.id)
     const price = currentPrice(student, nowDate)
     const balance = studentBalance(payments, occurrences, price, now)
-    const willBeCharged = occurrences.filter(
-      (o) => o.charged || (o.effectiveStatus === 'planned' && o.start > now),
-    )
+    // planned = not over yet, so this includes the lesson going on right now
+    const willBeCharged = occurrences.filter((o) => o.charged || o.effectiveStatus === 'planned')
     const forecast = allocate(payments, willBeCharged).allocations
     byStudent.set(student.id, { student, price, occurrences, balance, forecast })
   }

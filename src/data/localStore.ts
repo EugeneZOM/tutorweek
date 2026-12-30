@@ -39,6 +39,18 @@ export class LocalStore implements Store {
         this.uncopied = raw
       }
     }
+    // another tab saved: take its data over, or the next change here would write the old one back
+    if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage)
+  }
+
+  private onStorage = (e: StorageEvent) => {
+    if (e.key !== KEY || !e.newValue) return
+    try {
+      this.data = read(e.newValue)
+    } catch {
+      return // keep what this tab has
+    }
+    for (const l of this.listeners) l(this.data)
   }
 
   unreadable() {

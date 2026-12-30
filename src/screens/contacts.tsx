@@ -1,4 +1,4 @@
-import { telegramUrl, telUrl } from './contactUtils'
+import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
@@ -73,7 +73,7 @@ export function AboutStudent({ student, onEdit }: { student: Student; onEdit: ()
           {student.birthday && <div className="text-[15px]">{birthdayLine(student.birthday)}</div>}
           {(student.phone || student.telegram) && (
             <div className="space-y-1.5">
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-muted">
                 {[student.phone, student.telegram && `@${student.telegram}`].filter(Boolean).join(' · ')}
               </div>
               <ContactActions phone={student.phone} telegram={student.telegram} />
@@ -110,11 +110,11 @@ export function ContactsSection({ student }: { student: Student }) {
                 <div className="min-w-0">
                   <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{roleLabel(c.role)}</span>
                   {c.name && <div className="mt-1 truncate font-semibold">{c.name}</div>}
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-muted">
                     {[c.phone, c.telegram && `@${c.telegram}`, c.email].filter(Boolean).join(' · ')}
                   </div>
-                  {c.birthday && <div className="mt-0.5 text-xs text-slate-500">{birthdayLine(c.birthday)}</div>}
-                  {c.note && <div className="mt-0.5 text-xs text-slate-500">{c.note}</div>}
+                  {c.birthday && <div className="mt-0.5 text-xs text-muted">{birthdayLine(c.birthday)}</div>}
+                  {c.note && <div className="mt-0.5 text-xs text-muted">{c.note}</div>}
                 </div>
               </div>
               <ContactActions phone={c.phone} telegram={c.telegram} email={c.email} />
@@ -156,6 +156,7 @@ function ContactSheet({ student, contact, onClose }: { student: Student; contact
                   <button
                     key={r}
                     type="button"
+                    aria-pressed={on}
                     onClick={() => setRole(r === 'Інше' ? customRole || 'Інше' : r)}
                     className={cx(
                       'min-h-10 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
@@ -204,7 +205,7 @@ function ContactSheet({ student, contact, onClose }: { student: Student; contact
                 role: finalRole,
                 name: name.trim() || undefined,
                 phone: phone.trim() || undefined,
-                telegram: telegram.trim().replace(/^@/, '') || undefined,
+                telegram: telegramName(telegram) || undefined,
                 email: email.trim() || undefined,
                 birthday: birthday || undefined,
                 note: note.trim() || undefined,

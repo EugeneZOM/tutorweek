@@ -36,7 +36,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
   return (
     <div className="space-y-5">
       <header className="animate-fade-up px-1">
-        <div className="text-sm font-medium text-slate-500 dark:text-slate-400">{t.finance.subtitle}</div>
+        <div className="text-sm font-medium text-muted">{t.finance.subtitle}</div>
         <h1 className="text-[28px] leading-tight font-bold tracking-tight">{t.finance.title}</h1>
       </header>
 
@@ -55,7 +55,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
       />
 
       <div className="flex items-center justify-between">
-        <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-900" onClick={() => shift(-1)} aria-label={t.finance.prev}>
+        <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-muted shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-900" onClick={() => shift(-1)} aria-label={t.finance.prev}>
           <IconChevronLeft className="h-5 w-5" />
         </button>
         <button
@@ -66,17 +66,17 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
           }}
         >
           <div className="font-bold first-letter:uppercase">{formatPeriod(period, anchor)}</div>
-          <div className={cx('text-xs', isCurrent ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400')}>
+          <div className={cx('text-xs', isCurrent ? 'text-indigo-600 dark:text-indigo-400' : 'text-muted')}>
             {isCurrent ? t.finance.now : t.finance.tapToReturn}
           </div>
         </button>
-        <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-500 shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-900" onClick={() => shift(1)} aria-label={t.finance.next}>
+        <button className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-muted shadow-sm ring-1 ring-slate-900/5 transition active:scale-90 dark:bg-slate-900" onClick={() => shift(1)} aria-label={t.finance.next}>
           <IconChevronRight className="h-5 w-5" />
         </button>
       </div>
 
       <div key={`${period}-${from}`} className={cx('space-y-3', dir === 'right' ? 'animate-slide-from-right' : dir === 'left' ? 'animate-slide-from-left' : 'animate-fade-up')}>
-        <div className="grid rounded-[28px] bg-linear-to-br from-indigo-500 via-violet-500 to-fuchsia-500 p-5 text-white shadow-xl shadow-indigo-500/25">
+        <div className="grid rounded-[28px] bg-linear-to-br from-indigo-600 via-violet-600 to-fuchsia-700 p-5 text-white shadow-xl shadow-indigo-500/25">
           <InfoTitle
             light
             title={t.finance.received(phrase)}
@@ -96,7 +96,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
             <span className="text-[28px] font-bold tracking-tight tabular-nums">
               <AnimatedMoney value={f.earned} />
             </span>
-            {f.plannedCount > 0 && <span className="text-sm text-slate-500 dark:text-slate-400">{t.finance.outOf(fmtMoney(f.forecastEarned))}</span>}
+            {f.plannedCount > 0 && <span className="text-sm text-muted">{t.finance.outOf(fmtMoney(f.forecastEarned))}</span>}
           </div>
           {f.forecastEarned > 0 && (
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
@@ -120,11 +120,11 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
                   <span className="h-2.5 w-2.5 rounded-full bg-slate-200 dark:bg-slate-700" />
                   {t.finance.stillPlanned(lessonsWord(f.plannedCount))}
                 </span>
-                <span className="font-semibold tabular-nums text-slate-500">{fmtMoney(f.forecastEarned - f.earned)}</span>
+                <span className="font-semibold tabular-nums text-muted">{fmtMoney(f.forecastEarned - f.earned)}</span>
               </div>
             )}
             {f.skippedCount > 0 && (
-              <div className="flex items-center gap-2 text-slate-400">
+              <div className="flex items-center gap-2 text-muted">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600" />
                 <span>
                   {t.finance.skipped(lessonsWord(f.skippedCount))} <span className="text-xs">{t.finance.notCounted}</span>
@@ -132,7 +132,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
               </div>
             )}
             {f.pausedCount > 0 && (
-              <div className="flex items-center gap-2 text-slate-400">
+              <div className="flex items-center gap-2 text-muted">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-dashed border-sky-300" />
                 <span>
                   {t.finance.paused(lessonsWord(f.pausedCount))} <span className="text-xs">{t.finance.notCounted}</span>
@@ -141,7 +141,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
             )}
             {!isPast && f.plannedCount > 0 && (
               <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5 dark:border-slate-800">
-                <span className="text-slate-500 dark:text-slate-400">{t.finance.total}</span>
+                <span className="text-muted">{t.finance.total}</span>
                 <span className="font-bold tabular-nums">{fmtMoney(f.forecastEarned)}</span>
               </div>
             )}
@@ -159,7 +159,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
             <div className="mt-1 text-2xl font-bold tracking-tight tabular-nums">
               <AnimatedMoney value={f.expectedIncome} />
             </div>
-            <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 text-xs text-muted">
               {f.expectedIncome > 0 ? t.finance.expectedSome : t.finance.expectedNone}
             </div>
           </Card>
@@ -170,7 +170,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
 
       <Section
         title={t.finance.debtors}
-        action={f.debtTotal > 0 && <span className="font-bold text-rose-600 tabular-nums dark:text-rose-400">{fmtMoney(f.debtTotal)}</span>}
+        action={f.debtTotal > 0 && <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums dark:text-rose-400">{fmtMoney(f.debtTotal)}</span>}
       >
         {f.debtors.length === 0 ? (
           <Empty title={t.finance.noDebtTitle}>{t.finance.noDebtText}</Empty>
@@ -186,15 +186,15 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
                 <Avatar name={d.student.name} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{d.student.name} <TrialTag studentId={d.student.id} /></span>
-                  <span className="text-xs text-slate-500">{t.finance.owes(lessonsWord(d.count))}</span>
+                  <span className="text-xs text-muted">{t.finance.owes(lessonsWord(d.count))}</span>
                 </span>
-                <span className="font-bold text-rose-600 tabular-nums dark:text-rose-400">{fmtMoney(d.amount)}</span>
+                <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums dark:text-rose-400">{fmtMoney(d.amount)}</span>
                 <IconChevronRight className="h-4 w-4 text-slate-300" />
               </button>
             ))}
           </Card>
         )}
-        <p className="px-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        <p className="px-1 text-xs leading-relaxed text-muted">
           {t.finance.autoDone}
         </p>
       </Section>
@@ -228,11 +228,11 @@ function SubjectSplitCard({ split, subjects, phrase }: { split: SubjectSplit[]; 
                 <span className={cx('mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full', subj ? SUBJECT_COLORS[subj.color].dot : 'bg-slate-300 dark:bg-slate-600')} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{subj?.name ?? t.finance.noSubject}</span>
-                  <span className="block text-xs text-slate-400">{lessonsWord(x.count)}</span>
+                  <span className="block text-xs text-muted">{lessonsWord(x.count)}</span>
                 </span>
                 <span className="text-right">
                   <span className="font-semibold tabular-nums">{fmtMoney(x.earned)}</span>
-                  {x.planned > 0 && <span className="block text-xs text-slate-400 tabular-nums">{t.finance.plusPlanned(fmtMoney(x.planned))}</span>}
+                  {x.planned > 0 && <span className="block text-xs text-muted tabular-nums">{t.finance.plusPlanned(fmtMoney(x.planned))}</span>}
                 </span>
               </div>
             )
@@ -263,11 +263,11 @@ function GapCard({ f, period }: { f: FinanceSummary; period: Period }) {
       <button className="flex w-full items-center justify-between gap-2 px-4 py-3.5 text-left" onClick={() => setOpen(!open)} aria-expanded={open}>
         <span>
           <span className="block text-[15px] font-semibold">{t.finance.gap.title}</span>
-          <span className="block text-xs text-slate-500 dark:text-slate-400">
+          <span className="block text-xs text-muted">
             {(f.received < f.earned ? t.finance.gap.less : t.finance.gap.more)(fmtMoney(Math.abs(f.received - f.earned)))}
           </span>
         </span>
-        <IconChevronRight className={cx('h-5 w-5 shrink-0 text-slate-400 transition-transform duration-300', open && 'rotate-90')} />
+        <IconChevronRight className={cx('h-5 w-5 shrink-0 text-muted transition-transform duration-300', open && 'rotate-90')} />
       </button>
       {open && (
         <div className="animate-fade-in space-y-4 px-4 pb-4">

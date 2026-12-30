@@ -2,6 +2,7 @@ import {
   isValidElement,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ButtonHTMLAttributes,
@@ -13,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
+import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 
 // ---------- Sheet (bottom sheet with enter / exit animation) ----------
 
@@ -27,47 +29,98 @@ function unlockScroll() {
   if (openSheets === 0) document.body.style.overflow = ''
 }
 
+/** What had the focus when each open dialog appeared. */
+const openersOf = new WeakMap<Element, HTMLElement[]>()
+
 export function Sheet({
   title,
   subtitle,
   onClose,
   children,
   variant = 'sheet',
+  role = 'dialog',
+  describedBy,
 }: {
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
   children: ReactNode | ((close: () => void) => ReactNode)
   variant?: 'sheet' | 'dialog'
+  role?: 'dialog' | 'alertdialog'
+  /** id of the text that explains the dialog; the subtitle by default */
+  describedBy?: string
 }) {
+  const titleId = useId()
+  const subtitleId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  // read while rendering: an autoFocus field inside takes the focus before any effect runs
+  const [openers] = useState(() => {
+    const active = document.activeElement as HTMLElement | null
+    if (!active) return []
+    // opened from another sheet that may be gone by the time this one closes: fall back to its opener
+    const host = active.closest('[aria-modal]')
+    return [active, ...((host && openersOf.get(host)) ?? [])]
+  })
   const [closing, setClosing] = useState(false)
+  // over another sheet of the same colour, it takes a darker backdrop and an edge to tell them apart
+  const [stacked] = useState(hasLayers)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
 
-  const close = useCallback(() => setClosing(true), [])
+  const [layerId] = useState(() => Symbol())
+  const close = useCallback(() => {
+    leaveLayer(layerId)
+    setClosing(true)
+  }, [layerId])
   // let the exit animation finish before the parent removes the sheet
   useEffect(() => {
     if (closing) setTimeout(() => onCloseRef.current(), 210)
   }, [closing])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const layer = openLayer(layerId)
+    const panel = panelRef.current!
+    openersOf.set(panel.parentElement!, openers)
+    // the panel, not the first field: that would open the keyboard on a phone
+    if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    const onKey = (e: KeyboardEvent) => {
+      if (!layer.isTop()) return
+      if (e.key === 'Escape') close()
+      if (e.key !== 'Tab') return
+      const all = panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')
+      const items = [...all].filter((el) => !el.matches(':disabled') && el.getClientRects().length > 0)
+      const next = tabTarget(items, document.activeElement, e.shiftKey)
+      if (next === undefined) return
+      e.preventDefault()
+      next?.focus()
+    }
     window.addEventListener('keydown', onKey)
     lockScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
+      layer.remove()
       unlockScroll()
+      // later, so that a re-run of the effect (the panel stays) doesn't move the focus
+      queueMicrotask(() => {
+        if (panel.isConnected) return
+        const opener = openers.find((el) => el.isConnected)
+        // another dialog has the focus (one that replaced this one): don't pull it out from there
+        const holder = document.activeElement?.closest('[aria-modal]')
+        if (opener && (!holder || holder.contains(opener))) opener.focus({ preventScroll: true })
+      })
     }
-  }, [close])
+  }, [close, layerId, openers])
 
   const dialog = variant === 'dialog'
   return createPortal(
     <div
       className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')}
-      role="dialog"
+      role={role}
       aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={describedBy ?? (subtitle ? subtitleId : undefined)}
       // a closing sheet ignores taps: a second tap on "Save" would write the record twice
       onClickCapture={(e) => {
         if (!closing) return
@@ -76,12 +129,15 @@ export function Sheet({
       }}
     >
       <div
-        className={cx('absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
+        className={cx('absolute inset-0 backdrop-blur-[2px]', stacked ? 'bg-slate-950/60 dark:bg-black/65' : 'bg-slate-900/40', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
         onClick={close}
       />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={cx(
-          'relative w-full overflow-y-auto bg-white shadow-2xl dark:bg-slate-900',
+          'relative w-full overflow-y-auto outline-none bg-white shadow-2xl dark:bg-slate-900',
+          stacked && 'dark:ring-1 dark:ring-slate-600',
           dialog
             ? cx('max-w-sm rounded-3xl p-6', closing ? 'animate-dialog-out' : 'animate-dialog-in')
             : cx(
@@ -93,13 +149,13 @@ export function Sheet({
         {!dialog && <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />}
         <div className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-            {subtitle && <div className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{subtitle}</div>}
+            <h2 id={titleId} className="text-xl font-bold tracking-tight">{title}</h2>
+            {subtitle && <div id={subtitleId} className="mt-0.5 text-sm text-muted">{subtitle}</div>}
           </div>
           {!dialog && (
             <button
               onClick={close}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition active:scale-90 dark:bg-slate-800"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-muted transition active:scale-90 dark:bg-slate-800"
               aria-label={t.common.close}
             >
               <IconX className="h-4.5 w-4.5" />
@@ -118,10 +174,10 @@ export function Sheet({
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success'
 const variants: Record<Variant, string> = {
   primary:
-    'bg-linear-to-b from-indigo-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25 disabled:from-indigo-300 disabled:to-indigo-300 disabled:shadow-none dark:disabled:from-indigo-900 dark:disabled:to-indigo-900',
-  success: 'bg-linear-to-b from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-500/25',
+    'bg-linear-to-b from-indigo-600 to-indigo-700 text-white shadow-md shadow-indigo-500/25 disabled:from-indigo-300 disabled:to-indigo-300 disabled:shadow-none dark:disabled:from-indigo-900 dark:disabled:to-indigo-900',
+  success: 'bg-linear-to-b from-emerald-700 to-emerald-800 text-white shadow-md shadow-emerald-500/25',
   secondary: 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100',
-  danger: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300',
+  danger: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
   ghost: 'text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-slate-800',
 }
 
@@ -157,7 +213,7 @@ export function Field({ label, children, hint }: { label: ReactNode; children: R
     <Tag className="block min-w-0">
       <span className="mb-1.5 block text-[13px] font-semibold text-slate-600 dark:text-slate-300">{label}</span>
       {children}
-      {hint && <span className="mt-1.5 block text-xs leading-snug text-slate-500 dark:text-slate-400">{hint}</span>}
+      {hint && <span className="mt-1.5 block text-xs leading-snug text-muted">{hint}</span>}
     </Tag>
   )
 }
@@ -217,7 +273,7 @@ export function Segmented<T extends string | number>({
   const idx = Math.max(0, options.findIndex((o) => o.value === value))
   const n = options.length
   return (
-    <div className="relative grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+    <div role="group" className="relative grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
       <div
         className="absolute top-1 bottom-1 left-1 rounded-xl bg-white shadow-sm transition-transform duration-300 ease-(--ease-spring) dark:bg-slate-600"
         style={{ width: `calc((100% - 0.5rem) / ${n})`, transform: `translateX(${idx * 100}%)` }}
@@ -226,11 +282,12 @@ export function Segmented<T extends string | number>({
         <button
           key={String(o.value)}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
             'relative z-10 rounded-xl px-1 font-semibold transition-colors',
             size === 'md' ? 'min-h-10 text-sm' : 'min-h-8 text-[13px]',
-            value === o.value ? 'text-slate-900 dark:text-white' : 'text-slate-500',
+            value === o.value ? 'text-slate-900 dark:text-white' : 'text-muted',
           )}
         >
           {o.label}
@@ -256,6 +313,7 @@ export function Chips<T extends string | number>({
         <button
           key={String(o.value)}
           type="button"
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
             'min-h-10 rounded-full px-4 text-sm font-semibold transition-all active:scale-95',
@@ -330,7 +388,9 @@ export function Section({ title, action, children }: { title: ReactNode; action?
 
 export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
   return (
+    // decorative: the name is always written next to it
     <div
+      aria-hidden="true"
       className={cx('flex shrink-0 items-center justify-center rounded-2xl bg-linear-to-br font-bold text-white shadow-sm', avatarColor(name))}
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
@@ -350,7 +410,7 @@ function useCountUp(value: number, duration = 650) {
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / duration)
       const eased = 1 - Math.pow(1 - p, 3)
-      setShown(a + (value - a) * eased)
+      setShown(p < 1 ? a + (value - a) * eased : value)
       if (p < 1) raf = requestAnimationFrame(tick)
       else from.current = value
     }
@@ -360,7 +420,8 @@ function useCountUp(value: number, duration = 650) {
       from.current = value
     }
   }, [value, duration])
-  return Math.round(shown)
+  // whole hryvnias while it runs, the exact figure once it stops
+  return shown === value ? value : Math.round(shown)
 }
 
 export function AnimatedMoney({ value }: { value: number }) {
@@ -374,7 +435,7 @@ export function InfoTitle({ title, info, light }: { title: ReactNode; info: Reac
   return (
     <div>
       <div className="flex items-start justify-between gap-2">
-        <div className={cx('text-[13px] font-semibold', light ? 'text-white/85' : 'text-slate-500 dark:text-slate-400')}>{title}</div>
+        <div className={cx('text-[13px] font-semibold', light ? 'text-white' : 'text-muted')}>{title}</div>
         <button
           type="button"
           onClick={(e) => {
@@ -383,7 +444,7 @@ export function InfoTitle({ title, info, light }: { title: ReactNode; info: Reac
           }}
           className={cx(
             '-mt-0.5 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-90',
-            light ? (open ? 'bg-white/25 text-white' : 'text-white/75') : open ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950' : 'text-slate-400',
+            light ? (open ? 'bg-black/20 text-white' : 'text-white') : open ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950' : 'text-muted',
           )}
           aria-label={t.info}
           aria-expanded={open}
@@ -395,7 +456,7 @@ export function InfoTitle({ title, info, light }: { title: ReactNode; info: Reac
         <p
           className={cx(
             'mt-2 mb-1 animate-fade-in rounded-2xl p-3 text-xs leading-relaxed',
-            light ? 'bg-white/15 text-white/95' : 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
+            light ? 'bg-black/20 text-white' : 'bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300',
           )}
         >
           {info}
@@ -425,18 +486,18 @@ export function Stat({
       {info ? (
         <InfoTitle title={label} info={info} />
       ) : (
-        <div className="text-[13px] leading-tight font-semibold text-slate-500 dark:text-slate-400">{label}</div>
+        <div className="text-[13px] leading-tight font-semibold text-muted">{label}</div>
       )}
       <div
         className={cx(
           'mt-2 text-2xl font-bold tracking-tight tabular-nums',
-          tone === 'red' && 'text-rose-600 dark:text-rose-400',
-          tone === 'green' && 'text-emerald-600 dark:text-emerald-400',
+          tone === 'red' && 'text-rose-700 dark:text-rose-400',
+          tone === 'green' && 'text-emerald-700 dark:text-emerald-400',
         )}
       >
         <AnimatedMoney value={value} />
       </div>
-      {sub && <div className="mt-1 text-xs leading-snug text-slate-500 dark:text-slate-400">{sub}</div>}
+      {sub && <div className="mt-1 text-xs leading-snug text-muted">{sub}</div>}
     </Card>
   )
 }
@@ -444,9 +505,9 @@ export function Stat({
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="animate-fade-up rounded-3xl border-2 border-dashed border-slate-200 px-6 py-8 text-center dark:border-slate-800">
-      {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800">{icon}</div>}
+      {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-muted dark:bg-slate-800">{icon}</div>}
       {title && <div className="font-semibold text-slate-700 dark:text-slate-200">{title}</div>}
-      {children && <div className="mt-1 text-sm text-slate-500 dark:text-slate-400">{children}</div>}
+      {children && <div className="mt-1 text-sm text-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -474,8 +535,17 @@ export function Warning({ children }: { children: ReactNode }) {
 export function ToastHost() {
   const [items, setItems] = useState<ToastItem[]>([])
   useEffect(() => subscribeToasts(setItems), [])
+  const spoken = (error: boolean) => items.filter((i) => !i.leaving && (i.tone === 'error') === error).map((i) => <p key={i.id}>{i.text}</p>)
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
+    <>
+    {/* live regions stay mounted: screen readers miss one that appears together with its text */}
+    <div className="sr-only" role="status" aria-atomic="false">
+      {spoken(false)}
+    </div>
+    <div className="sr-only" role="alert" aria-atomic="false">
+      {spoken(true)}
+    </div>
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))]">
       {items.map((t) => (
         <div
           key={t.id}
@@ -484,13 +554,14 @@ export function ToastHost() {
             t.leaving ? 'animate-toast-out' : 'animate-toast-in',
           )}
         >
-          <span className={cx('flex h-6 w-6 animate-pop items-center justify-center rounded-full font-bold text-white', t.tone === 'error' ? 'bg-rose-500' : 'bg-emerald-500')}>
+          <span className={cx('flex h-6 w-6 animate-pop items-center justify-center rounded-full font-bold text-white', t.tone === 'error' ? 'bg-rose-600' : 'bg-emerald-700')}>
             {t.tone === 'error' ? '!' : <IconCheck className="h-4 w-4" strokeWidth={2.6} />}
           </span>
           {t.text}
         </div>
       ))}
     </div>
+    </>
   )
 }
 
@@ -500,18 +571,21 @@ export function ConfirmHost() {
     setConfirmListener(setReq)
     return () => setConfirmListener(null)
   }, [])
+  const messageId = useId()
   if (!req) return null
   const done = (ok: boolean) => {
     req.resolve(ok)
     setReq(null)
   }
   return (
-    <Sheet variant="dialog" title={req.title} onClose={() => done(false)}>
+    <Sheet variant="dialog" role="alertdialog" describedBy={req.message ? messageId : undefined} title={req.title} onClose={() => done(false)}>
       {(close) => (
         <div className="space-y-5">
-          {req.message && <p className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
+          {req.message && <p id={messageId} className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
           <div className="grid grid-cols-2 gap-2">
-            <Button onClick={close}>{t.common.no}</Button>
+            <Button autoFocus onClick={close}>
+              {t.common.no}
+            </Button>
             <Button
               variant={req.danger ? 'danger' : 'primary'}
               className={req.danger ? 'bg-rose-600! text-white! dark:bg-rose-600!' : ''}
