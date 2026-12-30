@@ -119,8 +119,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
         <div className="mt-1 flex items-center gap-4">
           <Avatar name={student.name} size={64} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
-            <div className="text-sm text-muted">{t.student.perLesson(fmtMoney(price))}</div>
+            <h1 className="text-2xl wrap-anywhere font-bold tracking-tight">{student.name} <TrialTag studentId={student.id} /></h1>
+            {price > 0 && <div className="text-sm text-muted">{t.student.perLesson(fmtMoney(price))}</div>}
             {startedOn && (
               <div className="text-xs text-muted">
                 {student.endedAt
@@ -206,7 +206,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                     <span className="text-muted"> · {timePart(o.start)}</span>
                     {o.moved && <span className="text-xs text-amber-700 dark:text-amber-400"> · {t.student.moved}</span>}
                   </span>
-                  {f && f.unpaid === 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-muted">{fmtMoney(o.price)}</span>}
+                  {f && f.unpaid === 0 && o.price > 0 ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-muted">{fmtMoney(o.price)}</span>}
                 </button>
               )
             })}
@@ -267,7 +267,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                       </div>
                     )}
                   </div>
-                  <button className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
+                  <button className="-m-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
                     <IconTrash className="h-4 w-4" />
                   </button>
                 </div>
@@ -368,8 +368,9 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
   } else {
     tone = 'from-indigo-600 to-violet-700 shadow-indigo-500/30'
     label = t.student.balance
-    value = t.student.allPaid
-    sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noDebt
+    // nothing is counted without a price, so "all paid" would mislead
+    value = price ? t.student.allPaid : t.student.noPrice
+    sub = price ? t.student.nextPrice(fmtMoney(price)) : t.student.noPriceText
   }
   return (
     <div className={cx('animate-fade-up rounded-[28px] bg-linear-to-br p-5 text-white shadow-xl [animation-delay:60ms]', tone)}>
@@ -380,7 +381,7 @@ function BalanceHero({ b, price, onPay }: { b: StudentBalance; price: number; on
         onClick={onPay}
         className="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-white/95 text-[15px] font-semibold text-slate-900 shadow-sm transition active:scale-[0.97]"
       >
-        <IconPlus className="h-5 w-5" /> {t.student.record}
+        <IconPlus className="h-5 w-5" /> {b.debtAmount === 0 && (b.prepaidLessons > 0 || b.moneyLeft > 0) ? t.student.recordOrRefund : t.student.record}
       </button>
     </div>
   )

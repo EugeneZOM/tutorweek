@@ -164,6 +164,25 @@ describe('sealing on a real Firestore', () => {
     stop()
   })
 
+  it('seals what an old version adds to sealed calendar settings', async () => {
+    const vault = await newVault()
+    const ref = doc(admin, 'users/me/meta/calendar')
+    const leave = async () => setDoc(ref, { text: await vault.seal('calendar', { enabled: true, calendarId: 'c' }), enabled: true, syncedKey: 'Петрик' })
+    const sealedAgain = async () => {
+      const stored = (await getDoc(ref)).data()!
+      expect(Object.keys(stored)).toEqual(['text'])
+      expect(await vault.unseal('calendar', stored.text)).toEqual({ enabled: true, calendarId: 'c', syncedKey: 'Петрик' })
+    }
+    await access.claim(vault)
+    await leave()
+    await sealOldRecords('me', vault)
+    await sealedAgain()
+    await leave()
+    const stop = calendarAccess('me', vault).watch(() => {})
+    await vi.waitFor(sealedAgain, 10_000)
+    stop()
+  })
+
   it('starts over, and tells the other devices', async () => {
     const vault = await newVault()
     await access.claim(vault)

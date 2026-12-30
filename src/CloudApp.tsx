@@ -82,7 +82,7 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
 
 async function leave() {
   if (await hasUnsentChanges()) {
-    const ok = await confirmAction({ title: t.settings.unsentTitle, message: t.settings.unsentText, confirmLabel: t.settings.signOutConfirm })
+    const ok = await confirmAction({ title: t.settings.unsentTitle, message: t.settings.unsentText, confirmLabel: t.settings.signOutAnyway, cancelLabel: t.settings.staySignedIn })
     if (!ok) return
   }
   await signOutUser()

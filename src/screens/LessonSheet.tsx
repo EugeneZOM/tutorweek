@@ -125,8 +125,8 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             <div className="flex flex-wrap gap-1.5">
               <SubjectBadge subjectId={o.subjectId} />
               {alloc && alloc.unpaid > 0 && <Badge tone="red">{t.lesson.unpaid(fmtMoney(alloc.unpaid))}</Badge>}
-              {alloc && alloc.unpaid === 0 && <Badge tone="green">✓ {alloc.packageId ? t.lesson.paidPackage : t.lesson.paid}</Badge>}
-              {!alloc && forecast && forecast.unpaid === 0 && o.effectiveStatus === 'planned' && <Badge tone="green">{t.lesson.prepaid}</Badge>}
+              {alloc && alloc.unpaid === 0 && (alloc.packageId || o.price > 0) && <Badge tone="green">✓ {alloc.packageId ? t.lesson.paidPackage : t.lesson.paid}</Badge>}
+              {!alloc && forecast && forecast.unpaid === 0 && (forecast.packageId || o.price > 0) && o.effectiveStatus === 'planned' && <Badge tone="green">{t.lesson.prepaid}</Badge>}
               {!alloc?.packageId && <Badge>{fmtMoney(o.price)}</Badge>}
             </div>
           </div>

@@ -177,7 +177,7 @@ export function InstallBanner({ onOpen, onDismiss }: { onOpen: () => void; onDis
       <Button variant="primary" size="sm" onClick={onOpen}>
         {t.install.bannerHow}
       </Button>
-      <button onClick={onDismiss} className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.install.bannerHide}>
+      <button onClick={onDismiss} className="-m-1 flex h-10 w-10 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.install.bannerHide}>
         ✕
       </button>
     </div>

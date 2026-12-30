@@ -86,7 +86,8 @@ export function KeyGate({
       await step()
     } catch (e) {
       const code = (e as { code?: string }).code
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      if (code === 'auth/popup-closed-by-user') setError(t.key.windowClosed)
+      else if (code !== 'auth/cancelled-popup-request') {
         console.error(e)
         setError(e instanceof DriveError && !e.noAccess ? t.key.driveOff : deletionProblem(e) === 'window' ? t.key.windowBlocked : failure)
       }
@@ -105,7 +106,7 @@ export function KeyGate({
     const other = onDrive ? await access.findOnDrive(keyId).catch(() => null) : null
     if (other) return void seal(other)
     setPhase({ name: 'unlock', keyId })
-    setError(t.key.otherDevice)
+    setError(onDrive ? t.key.otherDevice : t.key.otherDeviceCode)
   }
 
   const problem = error && (

@@ -99,6 +99,8 @@ export interface ConfirmRequest {
   title: string
   message?: string
   confirmLabel: string
+  /** "No" by default, which fits only a question */
+  cancelLabel?: string
   danger?: boolean
   resolve: (ok: boolean) => void
 }

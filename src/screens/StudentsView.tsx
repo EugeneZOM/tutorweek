@@ -7,7 +7,7 @@ import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import type { StudentBalance } from '../domain/billing'
 import { addDays, datePart, formatDayShort, today, weekdayShort, EARLIEST_START } from '../domain/dates'
-import { lessonSpan } from '../domain/occurrences'
+import { currentPrice, lessonSpan } from '../domain/occurrences'
 import type { Contact, Schedule, Student } from '../domain/types'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
@@ -21,12 +21,13 @@ import { SubjectBadge, SubjectPicker } from './subjects'
 import { BreakBadge } from './breaks'
 
 /** Short, plain-language balance badge for lists. */
-export function BalanceLine({ b }: { b: StudentBalance | undefined }) {
+export function BalanceLine({ b, price }: { b: StudentBalance | undefined; price: number }) {
   if (!b) return null
   if (b.debtAmount > 0) return <Badge tone="red">{t.students.unpaid(lessonsWord(b.debtCount), fmtMoney(b.debtAmount))}</Badge>
   if (b.prepaidLessons > 0) return <Badge tone="green">{t.students.prepaid(lessonsWord(b.prepaidLessons))}</Badge>
   if (b.allocations.size === 0) return null // no lessons yet — nothing to pay for
-  return <Badge>{t.students.allPaid}</Badge>
+  // nothing is counted without a price, so "all paid" would mislead
+  return <Badge>{price > 0 ? t.students.allPaid : t.students.noPrice}</Badge>
 }
 
 /** "New" for the first two weeks, "starts on …" before the first lesson, "finished" after the end. */
@@ -135,7 +136,7 @@ export function StudentsView({
                       <SubjectBadge key={id} subjectId={id} />
                     ))}
                     <StageBadge student={s} />
-                    <BalanceLine b={ledger.byStudent.get(s.id)?.balance} />
+                    <BalanceLine b={ledger.byStudent.get(s.id)?.balance} price={currentPrice(s, today())} />
                     <BreakBadge studentId={s.id} />
                   </div>
                 </div>
@@ -238,7 +239,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
           <Field label={t.common.subject} hint={t.students.subjectHint}>
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
-          <Field label={t.students.price}>
+          <Field label={t.students.price} hint={Number(price) > 0 ? undefined : t.students.noPriceHint}>
             <MoneyInput value={price} onValue={setPrice} placeholder={t.common.pricePlaceholder} />
           </Field>
           <Field label={t.students.birthday} hint={t.students.birthdayHint}>

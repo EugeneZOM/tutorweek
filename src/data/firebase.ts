@@ -27,6 +27,7 @@ import {
   terminate,
   waitForPendingWrites,
   writeBatch,
+  type DocumentData,
   type DocumentReference,
   type DocumentSnapshot,
   type Firestore,
@@ -196,13 +197,14 @@ export function calendarAccess(uid: string, vault: Vault): CalendarAccess {
         ref(),
         (snap) => {
           const turn = ++latest
-          const stored = snap.data() as { text: string } | CalendarSettings | undefined
-          const sealed = stored && 'text' in stored
-          // settings from before encryption; the cached copy may be older than what is on the server
-          if (stored && !sealed && !snap.metadata.fromCache) save(stored)
-          const opened = sealed ? (vault.unseal(CALENDAR_NAME, stored.text) as Promise<CalendarSettings>) : Promise.resolve(stored)
+          const stored = snap.data()
+          const opened = stored ? openSettings(vault, stored) : Promise.resolve(undefined)
           opened.then(
-            (s) => turn === latest && cb(s ?? { enabled: false }),
+            (s) => {
+              // left by a version without encryption; the cached copy may be older than what is on the server
+              if (s && !isSealed(stored!) && !snap.metadata.fromCache) save(s)
+              if (turn === latest) cb(s ?? { enabled: false })
+            },
             (e) => reportDataError('calendar', e),
           )
         },
@@ -218,6 +220,16 @@ export function calendarAccess(uid: string, vault: Vault): CalendarAccess {
 }
 
 const CALENDAR_NAME = 'calendar'
+
+const isSealed = (stored: DocumentData) => Object.keys(stored).join() === 'text'
+
+/** A version without encryption writes its plain fields beside the sealed text: they are the later change. */
+async function openSettings(vault: Vault, { text, ...plain }: DocumentData): Promise<CalendarSettings> {
+  const opened = typeof text === 'string' ? (vault.unseal(CALENDAR_NAME, text) as Promise<CalendarSettings>) : undefined
+  // settings are not worth stopping for if the plain ones can be used
+  const sealed = await (Object.keys(plain).length > 0 ? opened?.catch(() => undefined) : opened)
+  return clean({ enabled: false, ...sealed, ...plain })
+}
 
 // ---------- the key ----------
 
@@ -307,7 +319,7 @@ async function sealCalendarSettings(uid: string, vault: Vault) {
     if (now?.keyId !== vault.keyId) throw new Error('The key has changed')
     const ref = doc(getApp().db, 'users', uid, 'meta', 'calendar')
     const stored = (await tx.get(ref)).data()
-    if (stored && !('text' in stored)) tx.set(ref, { text: await vault.seal(CALENDAR_NAME, clean(stored)) })
+    if (stored && !isSealed(stored)) tx.set(ref, { text: await vault.seal(CALENDAR_NAME, await openSettings(vault, stored)) })
   })
 }
 
@@ -548,7 +560,10 @@ async function deleteAuthUser() {
 export function watchKeyChange(uid: string, keyId: string, onChange: () => void) {
   return onSnapshot(
     vaultRef(uid),
+    // the changed document may be in the offline copy already: then the server only confirms it, which is a metadata change
+    { includeMetadataChanges: true },
     (snap) => {
+      // the offline copy may be behind this device's key, so only the server's answer counts
       if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
       if ((snap.data() as VaultMeta | undefined)?.keyId !== keyId) onChange()
     },

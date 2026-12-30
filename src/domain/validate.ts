@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { AppData, CollectionName, Student } from './types'
 
 /**
@@ -88,7 +89,7 @@ export interface BrokenRecord {
 export function describeRecord(collection: CollectionName, record: unknown): BrokenRecord {
   const r = (record && typeof record === 'object' ? record : {}) as Fields
   const known = [r.name, r.text, r.date, r.start, r.from, r.id].find((v) => typeof v === 'string' && v !== '')
-  return { collection, id: typeof r.id === 'string' ? r.id : undefined, label: `${String(known ?? '?').slice(0, 30)} (${collection})` }
+  return { collection, id: typeof r.id === 'string' ? r.id : undefined, label: String(known ?? '?').slice(0, 30) }
 }
 
 export function findBroken(data: Record<CollectionName, unknown[]>): BrokenRecord[] {
@@ -97,7 +98,7 @@ export function findBroken(data: Record<CollectionName, unknown[]>): BrokenRecor
 
 /** The first few labels, for a message. */
 export function listLabels(records: BrokenRecord[]): string {
-  return records.slice(0, 3).map((r) => r.label).join(', ') + (records.length > 3 ? ', …' : '')
+  return records.slice(0, 3).map((r) => `${r.label} (${t.failure.record[r.collection]})`).join(', ') + (records.length > 3 ? ', …' : '')
 }
 
 /** The student without whatever makes the record unreadable. */

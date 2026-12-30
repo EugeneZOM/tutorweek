@@ -1,7 +1,7 @@
 import { disableNetwork, doc, enableNetwork, setDoc, type Firestore } from 'firebase/firestore'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { onDataError } from '../../src/data/errors'
-import { keyAccess, sealedRecords } from '../../src/data/firebase'
+import { keyAccess, sealedRecords, watchKeyChange } from '../../src/data/firebase'
 import { closeAll, dbOf, wipe } from './emulator'
 
 // apart from the other tests: nothing may be left in this connection's cache
@@ -71,4 +71,21 @@ it('opens a really empty account again without calling it a failure', async () =
   await vi.waitFor(() => expect(seen).toEqual([0]), 3000)
   await new Promise((r) => setTimeout(r, 4500))
   expect(errors).toEqual([])
+})
+
+it('notices a key that was replaced before the app was opened', async () => {
+  await setDoc(doc(dbOf('owner'), 'users/me/meta/vault'), { keyId: 'new' })
+  const replaced = vi.fn()
+  stop = watchKeyChange('me', 'old', replaced)
+  await vi.waitFor(() => expect(replaced).toHaveBeenCalled(), 10_000)
+  stop()
+  // the next start finds the new key id in the cache already
+  replaced.mockClear()
+  stop = watchKeyChange('me', 'old', replaced)
+  await vi.waitFor(() => expect(replaced).toHaveBeenCalled(), 5000)
+  stop()
+  const same = vi.fn()
+  stop = watchKeyChange('me', 'new', same)
+  await new Promise((r) => setTimeout(r, 1000))
+  expect(same).not.toHaveBeenCalled()
 })

@@ -24,7 +24,8 @@ export function EncryptionSection({ encryption }: { encryption: Encryption }) {
       toast(t.key.driveSaved)
     } catch (e) {
       const code = (e as { code?: string }).code
-      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+      if (code === 'auth/popup-closed-by-user') toast(t.key.windowClosed, 'error')
+      else if (code !== 'auth/cancelled-popup-request') {
         toast(deletionProblem(e) === 'window' ? t.key.windowBlocked : t.key.driveSaveFailed, 'error')
       }
     } finally {

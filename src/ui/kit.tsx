@@ -603,7 +603,7 @@ export function ConfirmHost() {
           {req.message && <p id={messageId} className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button autoFocus onClick={close}>
-              {t.common.no}
+              {req.cancelLabel ?? t.common.no}
             </Button>
             <Button
               variant={req.danger ? 'danger' : 'primary'}

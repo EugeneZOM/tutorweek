@@ -148,7 +148,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
           </div>
         </Card>
 
-        <GapCard f={f} period={period} />
+        <GapCard f={f} />
 
         {!isPast && f.plannedCount > 0 && (
           <Card delay={2}>
@@ -244,14 +244,13 @@ function SubjectSplitCard({ split, subjects, phrase }: { split: SubjectSplit[]; 
 }
 
 /** Explains why "received" differs from "earned" for the period. Collapsed by default. */
-function GapCard({ f, period }: { f: FinanceSummary; period: Period }) {
+function GapCard({ f }: { f: FinanceSummary }) {
   const [open, setOpen] = useState(false)
   const g = f.gap
   if (Math.abs(f.received - f.earned) < 1 || (f.earned === 0 && f.received === 0)) return null
-  const words = t.finance.periodThis[period]
   const parts = [
     { key: 'before', label: t.finance.gap.paidBefore, value: g.paidBefore, cls: 'bg-sky-400' },
-    { key: 'within', label: t.finance.gap.paidWithin(words.loc), value: g.paidWithin, cls: 'bg-emerald-500' },
+    { key: 'within', label: t.finance.gap.paidWithin, value: g.paidWithin, cls: 'bg-emerald-500' },
     { key: 'after', label: t.finance.gap.paidAfter, value: g.paidAfter, cls: 'bg-violet-400' },
     { key: 'unpaid', label: t.finance.gap.unpaid, value: g.unpaid, cls: 'bg-rose-400' },
   ].filter((p) => p.value > 0)
@@ -276,7 +275,7 @@ function GapCard({ f, period }: { f: FinanceSummary; period: Period }) {
           </p>
           {f.earned > 0 && (
             <div className="space-y-2">
-              <div className="text-[13px] font-semibold">{t.finance.gap.lessonsOf(words.gen, fmtMoney(f.earned))}</div>
+              <div className="text-[13px] font-semibold">{t.finance.gap.lessonsOf(fmtMoney(f.earned))}</div>
               <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                 {parts.map((p) => (
                   <div key={p.key} className={cx('h-full', p.cls)} style={{ width: `${(p.value / total) * 100}%` }} />
@@ -295,9 +294,9 @@ function GapCard({ f, period }: { f: FinanceSummary; period: Period }) {
           )}
           {f.received > 0 && (
             <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
-              <div className="text-[13px] font-semibold">{t.finance.gap.receivedOf(words.gen, fmtMoney(f.received))}</div>
+              <div className="text-[13px] font-semibold">{t.finance.gap.receivedOf(fmtMoney(f.received))}</div>
               <div className="flex items-center justify-between gap-2 text-sm">
-                <span>{t.finance.gap.forLessons(words.gen)}</span>
+                <span>{t.finance.gap.forLessons}</span>
                 <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">{fmtMoney(g.paidWithin)}</span>
               </div>
               {other > 0 && (
