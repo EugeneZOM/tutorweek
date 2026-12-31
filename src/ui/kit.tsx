@@ -200,7 +200,7 @@ export function Sheet({
           className={
             dialog
               ? 'mb-5'
-              : 'sticky top-0 z-10 touch-none bg-white px-5 pb-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-linear-to-b after:from-white after:to-transparent dark:bg-slate-900 dark:after:from-slate-900'
+              : 'sticky top-0 z-10 touch-none bg-white px-5 pb-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-[calc(100%-1px)] after:h-2.5 after:bg-linear-to-b after:from-white after:to-transparent dark:bg-slate-900 dark:after:from-slate-900'
           }
         >
           {!dialog && (
@@ -243,7 +243,7 @@ export function SheetAction({ children }: { children: ReactNode }) {
     <div
       className={cx(
         'sticky bottom-0 -mx-5 -mt-3 bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] dark:bg-slate-900 [@media(max-height:480px)]:relative',
-        'before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-2 before:bg-linear-to-t before:from-white before:to-transparent dark:before:from-slate-900',
+        'before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[calc(100%-1px)] before:h-2.5 before:bg-linear-to-t before:from-white before:to-transparent dark:before:from-slate-900',
         // its bottom padding lies over the sheet's own, or under what follows
         '-mb-[calc(1.25rem+env(safe-area-inset-bottom))] not-last:-mb-[env(safe-area-inset-bottom)] [&~*]:relative',
       )}
@@ -619,7 +619,7 @@ export function Hint({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-2.5 rounded-2xl bg-indigo-50/80 p-3.5 text-[13px] leading-relaxed text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">
       <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-      <div>{children}</div>
+      <div className="min-w-0 wrap-anywhere">{children}</div>
     </div>
   )
 }

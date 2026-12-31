@@ -1,0 +1,27 @@
+import { merge, stamp, type Version } from './merge'
+import type { Goal } from './types'
+
+/** A goal just saved here, which the data may not show yet. */
+export interface SavedGoal {
+  doc: Goal
+  times: Version['times']
+  /** what the data showed when it was saved */
+  base: Goal
+  at: number
+}
+
+/** as the data shows it: any edit made here is later */
+const asShown = (goal: Goal): Version => ({ doc: goal, times: { '*': 0 } })
+
+/** The goal as shown, with what was just changed here on top: a change from another device in between stays. */
+export function latestOf(shown: Goal, saved: SavedGoal | undefined): { doc: Goal; times: Version['times'] } {
+  if (!saved) return { doc: shown, times: { '*': 0 } }
+  const { doc, times } = merge('goals', asShown(saved.base), saved, asShown(shown))
+  return { doc: doc as Goal, times }
+}
+
+export function editOver(shown: Goal, saved: SavedGoal | undefined, change: (goal: Goal) => Goal, now: number): SavedGoal {
+  const before = latestOf(shown, saved)
+  const doc = change(before.doc)
+  return { doc, times: stamp('goals', before, doc, now), base: shown, at: now }
+}

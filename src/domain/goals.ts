@@ -47,6 +47,11 @@ export function editTopic(goal: Goal, id: string, patch: Partial<Topic>): Goal {
   return { ...goal, topics: goal.topics.map((x) => (x.id === id ? { ...x, ...patch } : x)) }
 }
 
+/** Learnt on `date`, or not learnt after all. */
+export function toggleTopic(goal: Goal, id: string, date: DateStr): Goal {
+  return { ...goal, topics: goal.topics.map((x) => (x.id === id ? { ...x, doneAt: x.doneAt ? undefined : date } : x)) }
+}
+
 export function removeTopic(goal: Goal, id: string): Goal {
   return { ...goal, topics: goal.topics.filter((x) => x.id !== id) }
 }
@@ -64,8 +69,9 @@ export function moveItem<T extends { id: string; order: number }>(list: readonly
   return sorted.flatMap((x, i) => (x.order === orders[i] ? [] : [{ ...x, order: orders[i] }]))
 }
 
+/** Moves a topic among those not learnt yet: the learnt ones are shown apart. */
 export function moveTopic(goal: Goal, id: string, by: -1 | 1): Goal {
-  const moved = new Map(moveItem(goal.topics, id, by).map((x) => [x.id, x]))
+  const moved = new Map(moveItem(openTopics(goal), id, by).map((x) => [x.id, x]))
   return { ...goal, topics: goal.topics.map((x) => moved.get(x.id) ?? x) }
 }
 

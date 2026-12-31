@@ -67,6 +67,11 @@ describe('topics', () => {
     expect(titles(moveTopic(g, 'b', 1))).toEqual(['a', 'c', 'b'])
   })
 
+  it('pass over the learnt ones when moved', () => {
+    const g = goal('g', { topics: topics('a', 'b', 'c').map((x) => (x.id === 'b' ? { ...x, doneAt: '2026-01-01' } : x)) })
+    expect(openTopics(moveTopic(g, 'c', -1)).map((x) => x.id)).toEqual(['c', 'a'])
+  })
+
   it('go on to the next goal unless learnt', () => {
     const from = goal('from', { topics: topics('a', 'b', 'c').map((x) => (x.id === 'a' ? { ...x, doneAt: '2026-01-01' } : x)) })
     const moved = carryTopics(from, addTopics(goal('to'), ['x'], () => 'x'))

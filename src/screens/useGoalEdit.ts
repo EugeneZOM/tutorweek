@@ -1,9 +1,10 @@
 import { useData } from '../data/useData'
+import { editOver, latestOf, type SavedGoal } from '../domain/goalEdits'
 import type { Goal } from '../domain/types'
 
 /** how long a saved change may take to show in the data */
 const SHOWN_WITHIN = 1500
-const saved = new Map<string, { goal: Goal; at: number }>()
+const saved = new Map<string, SavedGoal>()
 
 /**
  * Changes a goal as it is now. In the cloud a change shows in the data only after it is encrypted: topics ticked
@@ -11,12 +12,19 @@ const saved = new Map<string, { goal: Goal; at: number }>()
  */
 export function useGoalEdit() {
   const { data, store } = useData()
-  return (id: string, change: (goal: Goal) => Goal) => {
+  const shown = (id: string) => data.goals.find((g) => g.id === id)
+  const recent = (id: string) => {
     const last = saved.get(id)
-    const goal = last && Date.now() - last.at < SHOWN_WITHIN ? last.goal : data.goals.find((g) => g.id === id)
-    if (!goal) return
-    const next = change(goal)
-    saved.set(id, { goal: next, at: Date.now() })
-    void store.put('goals', next)
+    return last && Date.now() - last.at < SHOWN_WITHIN ? last : undefined
   }
+  /** the goal with the changes that do not show yet */
+  const latest = (goal: Goal): Goal => latestOf(shown(goal.id) ?? goal, recent(goal.id)).doc
+  const edit = (id: string, change: (goal: Goal) => Goal) => {
+    const goal = shown(id)
+    if (!goal) return
+    const next = editOver(goal, recent(id), change, Date.now())
+    saved.set(id, next)
+    void store.put('goals', next.doc)
+  }
+  return { edit, latest }
 }
