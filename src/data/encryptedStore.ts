@@ -62,6 +62,7 @@ export class EncryptedStore implements Store {
   /** names of the records this key does not open */
   private closed: string[] = []
   private listener: ((d: AppData) => void) | null = null
+  private unsentListener: ((count: number) => void) | null = null
   private turn = 0
   private sending: Promise<void> | null = null
   private sendAgain = false
@@ -143,6 +144,14 @@ export class EncryptedStore implements Store {
     }
   }
 
+  watchUnsent(cb: (count: number) => void) {
+    this.unsentListener = cb
+    cb(this.waiting().length)
+    return () => {
+      if (this.unsentListener === cb) this.unsentListener = null
+    }
+  }
+
   put<T extends Doc>(collection: CollectionName, doc: T, { automatic = false }: PutOptions = {}) {
     return this.change(collection, doc.id, async (before) => {
       const after = clean(doc)
@@ -207,6 +216,7 @@ export class EncryptedStore implements Store {
       const all = await outbox.all()
       this.entries = new Map(all.map((e) => [e.name, e]))
       this.lastSeq = all.reduce((max, e) => Math.max(max, e.seq), this.lastSeq)
+      this.unsentListener?.(this.waiting().length)
     })
     this.forgetShown()
   }
@@ -216,6 +226,7 @@ export class EncryptedStore implements Store {
       const replaced = await outbox.replace(name, rev, next)
       if (replaced && next) this.entries.set(name, next)
       else if (replaced) this.entries.delete(name)
+      this.unsentListener?.(this.waiting().length)
       return replaced
     })
   }

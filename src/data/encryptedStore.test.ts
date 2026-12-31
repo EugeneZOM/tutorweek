@@ -351,6 +351,21 @@ describe('two devices', () => {
     expect(lost).toEqual([])
   })
 
+  it('tell how many changes wait for the connection', async () => {
+    const [a] = await pair()
+    let waiting = -1
+    const stop = a.store.watchUnsent((n) => (waiting = n))
+    expect(waiting).toBe(0)
+    a.net.down = true
+    await a.store.put('students', { ...anna, name: 'Anna B' })
+    await a.store.put('lessons', { ...lesson, note: 'Fractions' })
+    expect(waiting).toBe(2)
+    a.net.down = false
+    await a.store.put('students', { ...anna, name: 'Anna C' })
+    await vi.waitFor(() => expect(waiting).toBe(0))
+    stop()
+  })
+
   it('keep unsent changes over a restart', async () => {
     const [a, b] = await pair()
     a.net.offline()

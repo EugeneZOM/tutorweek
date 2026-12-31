@@ -4,7 +4,7 @@ const moneyFormats = new Map<string, Intl.NumberFormat>()
 export function fmtMoney(n: number) {
   let f = moneyFormats.get(t.locale)
   if (!f) moneyFormats.set(t.locale, (f = new Intl.NumberFormat(t.locale, { maximumFractionDigits: 2 })))
-  return `${f.format(n)} ₴`
+  return `${f.format(n)}\u00a0₴`
 }
 
 export function cx(...c: (string | false | null | undefined)[]) {

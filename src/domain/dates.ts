@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { t } from '../i18n'
 import type { DateStr, DateTimeStr } from './types'
 
@@ -111,19 +112,19 @@ export const weekdayLong = (wd: number) => t.dates.weekdaysLong[wd - 1]
 
 export function formatDayLong(date: DateStr): string {
   const d = parseDate(date)
-  return `${weekdayLong(weekday(date))}, ${d.getDate()} ${t.dates.months[d.getMonth()]}`
+  return tidy(`${weekdayLong(weekday(date))}, ${d.getDate()} ${t.dates.months[d.getMonth()]}`)
 }
 
 export function formatDayShort(date: DateStr): string {
   const d = parseDate(date)
-  return `${d.getDate()} ${t.dates.months[d.getMonth()]}`
+  return tidy(`${d.getDate()} ${t.dates.months[d.getMonth()]}`)
 }
 
 export function formatPeriod(period: Period, anchor: DateStr): string {
   const { from, to } = periodRange(period, anchor)
   if (period === 'year') return from.slice(0, 4)
   if (period === 'month') return `${t.dates.monthsAlone[parseDate(from).getMonth()]} ${from.slice(0, 4)}`
-  return `${formatDayShort(from)} – ${formatDayShort(to)}`
+  return tidy(`${formatDayShort(from)} – ${formatDayShort(to)}`)
 }
 
 export function formatDuration(minutes: number): string {
@@ -137,7 +138,7 @@ export function formatDuration(minutes: number): string {
 /** A date in a long history: with the year when it is not the current one. */
 export function formatDayDated(date: DateStr): string {
   const year = date.slice(0, 4)
-  return `${formatDayMedium(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`
+  return tidy(`${formatDayMedium(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`)
 }
 
 /** Nothing starts before this: an earlier year is a typing slip that would bill thousands of weeks. */
@@ -145,7 +146,7 @@ export const EARLIEST_START = '2000-01-01'
 
 export function formatDayShortDated(date: DateStr): string {
   const year = date.slice(0, 4)
-  return `${formatDayShort(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`
+  return tidy(`${formatDayShort(date)}${year === today().slice(0, 4) ? '' : ` ${year}`}`)
 }
 
 /** "пн, 16 листопада" */
@@ -177,5 +178,5 @@ export function monthYear(date: DateStr): string {
 /** "28 жовтня – 3 листопада" (or a single day). */
 export function formatRange(from: DateStr, to: DateStr): string {
   if (from === to) return formatDayShortDated(from)
-  return `${formatDayShortDated(from)} – ${formatDayShortDated(to)}`
+  return tidy(`${formatDayShortDated(from)} – ${formatDayShortDated(to)}`)
 }

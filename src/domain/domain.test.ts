@@ -364,7 +364,7 @@ describe('backup', () => {
     const parsed = parseBackup(backupJson(d))
     expect(parsed.data).toEqual(d)
     expect(parsed.counts.students).toBe(d.students.length)
-    expect(() => parseBackup('{"hello":1}')).toThrow(/не схожий/)
+    expect(() => parseBackup('{"hello":1}')).toThrow(/не\sсхожий/)
     expect(() => parseBackup('not json')).toThrow(/TutorWeek/)
     const ledger = buildLedger(d, '2026-11-13T20:00')
     expect(lessonsCsv(d, ledger).split('\r\n')[0]).toBe('﻿Дата;Час;Учень;Предмет;Тривалість;Статус;Ціна, ₴;Не оплачено, ₴;Нотатка')

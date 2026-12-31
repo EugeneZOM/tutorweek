@@ -11,7 +11,8 @@ import { chargeNote, confirmCharge } from './confirmCharge'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
-import { Badge, Button, Card, Empty, Field, Fold, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { Badge, Button, Empty, Field, Fold, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { RowList } from '../ui/RowList'
 
 const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
 const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
@@ -48,17 +49,11 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
   const active = list.filter((b) => breakState(b, now) !== 'past').reverse()
   const past = list.filter((b) => breakState(b, now) === 'past')
 
-  if (list.length === 0) {
-    return (
-      <Empty>
-        {studentId ? t.breaks.emptyStudent : t.breaks.emptyMine}
-      </Empty>
-    )
-  }
+  const emptyText = list.length > 0 ? (studentId ? t.breaks.none : t.breaks.noneMine) : studentId ? t.breaks.emptyStudent : t.breaks.emptyMine
   const row = (b: Break) => {
     const st = breakState(b, now)
     return (
-      <button key={b.id} onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
+      <button onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
         <span className="text-2xl">{breakEmoji(b.reason)}</span>
         <span className="min-w-0 flex-1">
           <span className={cx('block font-semibold', st === 'past' && 'text-muted')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
@@ -72,21 +67,14 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
   }
   return (
     <>
-      {active.length > 0 ? (
-        <Card className="p-0">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">{active.map(row)}</div>
-          <Fold open={showPast} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-            {past.map(row)}
-          </Fold>
-        </Card>
-      ) : (
-        <>
-          <Empty>{studentId ? t.breaks.none : t.breaks.noneMine}</Empty>
-          <Fold open={showPast}>
-            <Card className="divide-y divide-slate-100 dark:divide-slate-800 p-0">{past.map(row)}</Card>
-          </Fold>
-        </>
-      )}
+      <RowList card items={active} className="divide-y divide-slate-100 dark:divide-slate-800" empty={<Empty>{emptyText}</Empty>}>
+        {row}
+      </RowList>
+      <Fold open={showPast && past.length > 0}>
+        <RowList card items={past} className="divide-y divide-slate-100 dark:divide-slate-800">
+          {row}
+        </RowList>
+      </Fold>
       {past.length > 0 && <ShowMore open={showPast} onToggle={setShowPast} more={t.breaks.showPast(past.length)} less={t.breaks.hidePast} />}
     </>
   )

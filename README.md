@@ -103,7 +103,7 @@ Step-by-step guide: [tutorweek.web.app/install](https://tutorweek.web.app/instal
 - **Don't lose the key.** If the key is gone from Google Drive and all your devices and you have no spare key, nobody can recover the data. Backups and exported tables are not encrypted, so keep them safe.
 - **Google Calendar** is optional. The app asks for access only to the calendar it creates.
 - **Take it with you.** Save a full backup or export tables from the settings at any time.
-- **Delete it.** Settings → Delete account and all data removes the records, the key on Google Drive and the account. Files you saved and the TutorWeek calendar in Google Calendar stay with you.
+- **Delete it.** Settings → Account → Delete account and all data removes the records, the key on Google Drive and the account. Files you saved and the TutorWeek calendar in Google Calendar stay with you.
 
 More in the [privacy policy](https://tutorweek.web.app/privacy).
 

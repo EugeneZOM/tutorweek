@@ -12,7 +12,7 @@ import { formatDayShort, today } from '../domain/dates'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, fmtMoney, lessonsWord, toast } from '../ui/format'
-import { Button, Card, Section, Warning } from '../ui/kit'
+import { Button, Warning } from '../ui/kit'
 
 export function BackupSection() {
   const { data, ledger, now, rawStore } = useData()
@@ -77,8 +77,7 @@ export function BackupSection() {
   }
 
   return (
-    <Section title={t.backup.title}>
-      <Card className="space-y-3">
+    <div className="space-y-4">
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           {last ? <Rich text={t.backup.last(age === 0 ? t.backup.today : formatDayShort(last))} /> : t.backup.never} {t.backup.text}
         </p>
@@ -116,7 +115,6 @@ export function BackupSection() {
           />
         </div>
         {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
-      </Card>
-    </Section>
+    </div>
   )
 }

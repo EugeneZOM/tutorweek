@@ -1,5 +1,5 @@
 import { isCurrentSlot, studentSubjects } from './studentUtils'
-import { TrialTag } from './TrialTag'
+import { NameLine } from './TrialTag'
 import { useState } from 'react'
 import { chargedBy, slotConflicts } from '../domain/studies'
 import { confirmCharge } from './confirmCharge'
@@ -15,6 +15,7 @@ import { fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconNote, IconPlus, IconUsers } from '../ui/icons'
 import { NotesView } from './notes'
 import { Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Sheet, SheetAction, Warning } from '../ui/kit'
+import { expectMoment } from '../ui/moments'
 import { DurationPicker, WeekdayPicker } from './common'
 import { StudentDetail } from './StudentDetail'
 import { SubjectBadge, SubjectPicker } from './subjects'
@@ -129,7 +130,7 @@ export function StudentsView({
               <div className="flex items-center gap-3">
                 <Avatar name={s.name} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold">{s.name} <TrialTag studentId={s.id} /></div>
+                  <NameLine name={s.name} studentId={s.id} className="font-semibold" />
                   <div className="mt-0.5 truncate text-xs text-muted">{scheduleSummary(data.schedules, s.id)}</div>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {studentSubjects(data.schedules, s.id).map((id) => (
@@ -223,6 +224,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
     const schedules: Schedule[] = slots.map((s) => ({ id: newId(), studentId: id, weekday: s.weekday, time: s.time, duration: s.duration, from, subjectId }))
     const after = { ...data, students: [...data.students, student], schedules: [...data.schedules, ...schedules] }
     if (!(await confirmCharge(chargedBy(data, after, now)))) return
+    if (data.students.length === 0) expectMoment('first-student')
     void store.put('students', student)
     for (const s of schedules) void store.put('schedules', s)
     toast(t.students.added(student.name))

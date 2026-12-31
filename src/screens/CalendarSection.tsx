@@ -3,7 +3,7 @@ import { Rich } from '../ui/Rich'
 import { confirmAction } from '../ui/format'
 import { saveFile } from '../data/backup'
 import { REMINDER_CHOICES, toIcs } from '../domain/calendar'
-import { Button, Card, Section, Segmented, Warning } from '../ui/kit'
+import { Button, Segmented, Warning } from '../ui/kit'
 import { demoCount } from '../data/demo'
 import { useData } from '../data/useData'
 import type { CalendarSync } from './useCalendarSync'
@@ -33,8 +33,7 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
   }
 
   return (
-    <Section title={t.calendar.title}>
-      <Card className="space-y-3">
+    <div className="space-y-4">
         <p className="text-xs leading-relaxed text-muted">{t.calendar.vacationAlways}</p>
         <div className="space-y-1.5">
           <div className="text-[13px] font-semibold text-slate-600 dark:text-slate-300">{t.calendar.reminder}</div>
@@ -87,7 +86,6 @@ export function CalendarSection({ calendar }: { calendar: CalendarSync }) {
           </Button>
         </div>
         {error && <p className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
-      </Card>
-    </Section>
+    </div>
   )
 }

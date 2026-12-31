@@ -1,4 +1,5 @@
 import { en } from './en'
+import { tidyAll } from './tidy'
 import { uk, type Messages } from './uk'
 
 export type Lang = 'uk' | 'en'
@@ -9,7 +10,18 @@ export const LANGUAGES: { value: Lang; label: string }[] = [
   { value: 'en', label: 'English' },
 ]
 
-const DICTIONARIES: Record<Lang, Messages> = { uk, en }
+/** For the screen only: what is stored or exported from the dictionary stays as written. */
+const forScreen = (m: Messages): Messages => ({
+  ...tidyAll(m),
+  csv: m.csv,
+  sample: m.sample,
+  roles: m.roles,
+  reasons: m.reasons,
+  subjectSuggestions: m.subjectSuggestions,
+})
+
+const WRITTEN: Record<Lang, Messages> = { uk, en }
+const DICTIONARIES: Record<Lang, Messages> = { uk: forScreen(uk), en: forScreen(en) }
 const KEY = 'tutorweek:lang'
 
 /**
@@ -41,8 +53,8 @@ const listeners = new Set<() => void>()
 
 export const getLang = () => lang
 
-/** The texts of a particular language, for what must not follow the screen. */
-export const messages = (l: Lang) => DICTIONARIES[l]
+/** The texts of a particular language as written, for what leaves the app: the calendar and files. */
+export const messages = (l: Lang) => WRITTEN[l]
 
 /** Sets `lang` and the title of the page. */
 export function applyLang() {

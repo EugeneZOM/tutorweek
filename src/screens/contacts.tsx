@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
@@ -9,6 +10,7 @@ import { roleLabel, t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
 import { Button, Card, Empty, Field, Input, Section, Sheet, SheetAction } from '../ui/kit'
+import { RowList } from '../ui/RowList'
 
 const ROLES = ['Мама', 'Тато', 'Бабуся', 'Дідусь']
 
@@ -60,7 +62,7 @@ export function ContactActions({ phone, telegram, email }: { phone?: string; tel
 
 function birthdayLine(birthday: string | undefined) {
   if (!birthday) return null
-  return `🎂 ${formatDayShort(birthday)} ${birthday.slice(0, 4)} · ${yearsWord(ageOn(birthday, today()))}`
+  return tidy(`🎂 ${formatDayShort(birthday)} ${birthday.slice(0, 4)} · ${yearsWord(ageOn(birthday, today()))}`)
 }
 
 /** Student's own info: birthday, phone, Telegram, note. */
@@ -74,12 +76,12 @@ export function AboutStudent({ student, onEdit }: { student: Student; onEdit: ()
           {(student.phone || student.telegram) && (
             <div className="space-y-1.5">
               <div className="text-xs text-muted">
-                {[student.phone, student.telegram && `@${student.telegram}`].filter(Boolean).join(' · ')}
+                {[student.phone, student.telegram && `@${student.telegram}`].filter(Boolean).join('\u00a0· ')}
               </div>
               <ContactActions phone={student.phone} telegram={student.telegram} />
             </div>
           )}
-          {student.note && <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{student.note}</p>}
+          {student.note && <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{tidy(student.note)}</p>}
         </Card>
       ) : (
         <Empty>{t.contacts.aboutEmpty}</Empty>
@@ -100,30 +102,26 @@ export function ContactsSection({ student }: { student: Student }) {
         </Button>
       }
     >
-      {contacts.length === 0 ? (
-        <Empty>{t.contacts.empty}</Empty>
-      ) : (
-        <div className="space-y-2.5">
-          {contacts.map((c) => (
-            <Card key={c.id} className="space-y-2.5">
-              {/* a button of its own: links must not sit inside one */}
-              <button className="-m-4 flex w-[calc(100%+2rem)] items-start justify-between gap-2 p-4 text-left" onClick={() => setEditing(c)}>
-                <span className="block min-w-0">
-                  <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{roleLabel(c.role)}</span>
-                  {c.name && <span className="mt-1 block truncate font-semibold">{c.name}</span>}
-                  <span className="block text-xs text-muted">
-                    {[c.phone, c.telegram && `@${c.telegram}`, c.email].filter(Boolean).join(' · ')}
-                  </span>
-                  {c.birthday && <span className="mt-0.5 block text-xs text-muted">{birthdayLine(c.birthday)}</span>}
-                  {c.note && <span className="mt-0.5 block text-xs text-muted">{c.note}</span>}
+      <RowList items={contacts} className="space-y-2.5" empty={<Empty>{t.contacts.empty}</Empty>}>
+        {(c) => (
+          <Card className="space-y-2.5">
+            {/* a button of its own: links must not sit inside one */}
+            <button className="-m-4 flex w-[calc(100%+2rem)] items-start justify-between gap-2 p-4 text-left" onClick={() => setEditing(c)}>
+              <span className="block min-w-0">
+                <span className="inline-block rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">{roleLabel(c.role)}</span>
+                {c.name && <span className="mt-1 block truncate font-semibold">{c.name}</span>}
+                <span className="block text-xs text-muted">
+                  {[c.phone, c.telegram && `@${c.telegram}`, c.email].filter(Boolean).join('\u00a0· ')}
                 </span>
-                <IconChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-              <ContactActions phone={c.phone} telegram={c.telegram} email={c.email} />
-            </Card>
-          ))}
-        </div>
-      )}
+                {c.birthday && <span className="mt-0.5 block text-xs text-muted">{birthdayLine(c.birthday)}</span>}
+                {c.note && <span className="mt-0.5 block text-xs text-muted">{tidy(c.note)}</span>}
+              </span>
+              <IconChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-300" />
+            </button>
+            <ContactActions phone={c.phone} telegram={c.telegram} email={c.email} />
+          </Card>
+        )}
+      </RowList>
       {editing && <ContactSheet student={student} contact={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </Section>
   )
