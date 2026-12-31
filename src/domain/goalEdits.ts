@@ -10,6 +10,12 @@ export interface SavedGoal {
   at: number
 }
 
+/** how long a change may take to show once the data has changed in some way */
+const SHOWN_WITHIN = 1500
+
+/** Whether a saved change may still be missing from the goal the data shows: surely so while that goal is the very same. */
+export const stillWaits = (shown: Goal, saved: SavedGoal, now: number): boolean => shown === saved.base || now - saved.at < SHOWN_WITHIN
+
 /** as the data shows it: any edit made here is later */
 const asShown = (goal: Goal): Version => ({ doc: goal, times: { '*': 0 } })
 

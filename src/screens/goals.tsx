@@ -24,7 +24,7 @@ type Open =
 /** Goals on a student's page: what is worked on now, what comes next and what has been reached. */
 export function StudentGoals({ studentId }: { studentId: string }) {
   const { data } = useData()
-  const { edit } = useGoalEdit()
+  const { edit, latest } = useGoalEdit()
   const { now, next, done } = goalsOf(data, studentId)
   const [open, setOpen] = useState<Open | null>(null)
   const [showDone, setShowDone] = useState(false)
@@ -63,7 +63,7 @@ export function StudentGoals({ studentId }: { studentId: string }) {
                     first={i === 0}
                     last={i === next.length - 1}
                     onMove={(by) => {
-                      for (const { id, order } of moveItem(next, goal.id, by)) edit(id, (g) => ({ ...g, order }))
+                      for (const { id, order } of moveItem(next.map(latest), goal.id, by)) edit(id, (g) => ({ ...g, order }))
                     }}
                   />
                 )}
@@ -343,9 +343,10 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
               className="w-full"
               disabled={!valid}
               onClick={() => {
-                if (goal) edit(goal.id, filled)
-                else create()
-                toast(goal ? t.common.saved : t.goals.added)
+                if (!goal) {
+                  create()
+                  toast(t.goals.added)
+                } else if (edit(goal.id, filled)) toast(t.common.saved)
                 close()
               }}
             >
@@ -358,8 +359,7 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
                 className="w-full"
                 disabled={!title.trim()}
                 onClick={() => {
-                  edit(goal.id, (g) => withState(filled(g), g.state === 'now' ? 'next' : 'now', today()))
-                  toast(goal.state === 'now' ? t.common.saved : t.goals.started)
+                  if (edit(goal.id, (g) => withState(filled(g), g.state === 'now' ? 'next' : 'now', today()))) toast(goal.state === 'now' ? t.common.saved : t.goals.started)
                   close()
                 }}
               >
@@ -416,8 +416,7 @@ function TopicSheet({ goal, topic, onRemove, onClose }: { goal: Goal; topic: Top
               className="w-full"
               disabled={!title.trim() || (!!topic.doneAt && !validDone(doneAt))}
               onClick={() => {
-                edit(goal.id, (g) => editTopic(g, topic.id, { title: title.trim(), note: note.trim() || undefined, ...(topic.doneAt && { doneAt }) }))
-                toast(t.common.saved)
+                if (edit(goal.id, (g) => editTopic(g, topic.id, { title: title.trim(), note: note.trim() || undefined, ...(topic.doneAt && { doneAt }) }))) toast(t.common.saved)
                 close()
               }}
             >
@@ -448,14 +447,15 @@ function FinishSheet({ goal, onClose }: { goal: Goal; onClose: (from?: Goal) => 
   const { data } = useData()
   const { edit, latest } = useGoalEdit()
   // fixed when opened: once started, the next goal is no longer among the planned ones
-  const [next] = useState(() => goalAfter(data, goal))
+  const [planned] = useState(() => goalAfter(data, goal))
+  // unless another device has deleted it since: its topics would go nowhere
+  const next = planned && data.goals.some((g) => g.id === planned.id) ? planned : undefined
   const [left] = useState(() => openTopics(latest(goal)))
   const [carry, setCarry] = useState(true)
   const setNew = useRef(false)
 
   const finish = (close: () => void) => {
-    edit(goal.id, (g) => withState(g, 'done', today()))
-    toast(t.goals.reachedToast)
+    if (edit(goal.id, (g) => withState(g, 'done', today()))) toast(t.goals.reachedToast)
     close()
   }
 
@@ -481,11 +481,11 @@ function FinishSheet({ goal, onClose }: { goal: Goal; onClose: (from?: Goal) => 
             className="w-full"
             onClick={() => {
               if (next) {
-                edit(next.id, (n) => {
-                  const started = withState(n, 'now', today())
-                  return carry ? carryTopics(latest(goal), started).to : started
+                const started = edit(next.id, (n) => {
+                  const now = withState(n, 'now', today())
+                  return carry ? carryTopics(latest(goal), now).to : now
                 })
-                if (carry) edit(goal.id, (g) => carryTopics(g, next).from)
+                if (carry && started) edit(goal.id, (g) => carryTopics(g, next).from)
               } else setNew.current = true
               finish(close)
             }}
@@ -505,7 +505,8 @@ function FinishSheet({ goal, onClose }: { goal: Goal; onClose: (from?: Goal) => 
 export function LessonGoals({ occurrence: o }: { occurrence: Occurrence }) {
   const { data } = useData()
   const { edit } = useGoalEdit()
-  const [showAll, setShowAll] = useState(false)
+  /** goals whose topics are all shown */
+  const [unfolded, setUnfolded] = useState<string[]>([])
   /** ticked here: they stay in sight, so that a slip can be undone */
   const [ticked, setTicked] = useState<string[]>([])
   const goals = goalsForLesson(data, o.studentId, o.subjectId)
@@ -521,6 +522,7 @@ export function LessonGoals({ occurrence: o }: { occurrence: Occurrence }) {
       </div>
       {goals.map((goal) => {
         const topics = topicsOf(goal).filter((x) => !x.doneAt || ticked.includes(x.id))
+        const showAll = unfolded.includes(goal.id)
         return (
           <div key={goal.id} className="rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-slate-800/60">
             <div className="flex items-start gap-2 text-sm font-semibold">
@@ -546,7 +548,7 @@ export function LessonGoals({ occurrence: o }: { occurrence: Occurrence }) {
                 </span>
               </button>
             ))}
-            {topics.length > TOPICS_AT_ONCE && <ShowMore open={showAll} onToggle={setShowAll} more={t.common.showAll(topics.length)} less={t.common.showLess} />}
+            {topics.length > TOPICS_AT_ONCE && <ShowMore open={showAll} onToggle={(open) => setUnfolded((ids) => (open ? [...ids, goal.id] : ids.filter((x) => x !== goal.id)))} more={t.common.showAll(topics.length)} less={t.common.showLess} />}
           </div>
         )
       })}

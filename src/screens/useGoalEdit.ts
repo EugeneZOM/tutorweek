@@ -1,9 +1,10 @@
+import { useEffect, useRef } from 'react'
 import { useData } from '../data/useData'
-import { editOver, latestOf, type SavedGoal } from '../domain/goalEdits'
+import { editOver, latestOf, stillWaits, type SavedGoal } from '../domain/goalEdits'
 import type { Goal } from '../domain/types'
+import { t } from '../i18n'
+import { toast } from '../ui/format'
 
-/** how long a saved change may take to show in the data */
-const SHOWN_WITHIN = 1500
 const saved = new Map<string, SavedGoal>()
 
 /**
@@ -12,19 +13,32 @@ const saved = new Map<string, SavedGoal>()
  */
 export function useGoalEdit() {
   const { data, store } = useData()
-  const shown = (id: string) => data.goals.find((g) => g.id === id)
-  const recent = (id: string) => {
-    const last = saved.get(id)
-    return last && Date.now() - last.at < SHOWN_WITHIN ? last : undefined
+  // an edit may come after a question to the user: by then the goal may have changed on another device
+  const live = useRef(data)
+  useEffect(() => {
+    live.current = data
+  }, [data])
+  const shown = (id: string) => live.current.goals.find((g) => g.id === id)
+  const recent = (goal: Goal) => {
+    const last = saved.get(goal.id)
+    return last && stillWaits(goal, last, Date.now()) ? last : undefined
   }
   /** the goal with the changes that do not show yet */
-  const latest = (goal: Goal): Goal => latestOf(shown(goal.id) ?? goal, recent(goal.id)).doc
-  const edit = (id: string, change: (goal: Goal) => Goal) => {
+  const latest = (goal: Goal): Goal => {
+    const now = shown(goal.id) ?? goal
+    return latestOf(now, recent(now)).doc
+  }
+  /** False, and the user is told, if the goal has been deleted meanwhile. */
+  const edit = (id: string, change: (goal: Goal) => Goal): boolean => {
     const goal = shown(id)
-    if (!goal) return
-    const next = editOver(goal, recent(id), change, Date.now())
+    if (!goal) {
+      toast(t.goals.gone, 'error')
+      return false
+    }
+    const next = editOver(goal, recent(goal), change, Date.now())
     saved.set(id, next)
     void store.put('goals', next.doc)
+    return true
   }
   return { edit, latest }
 }

@@ -846,6 +846,7 @@ export const en: Messages = {
     topicNotePlaceholder: 'E.g. mixes up denominators',
     learntOn: 'Learnt on',
     deleteTopic: 'Delete topic',
+    gone: 'This goal has been deleted, the changes were not saved',
     deleteTopicTitle: (title) => `Delete “${title}”?`,
     editTopic: (title) => `Edit “${title}”`,
     topicDeleted: (title) => `“${title}” deleted`,

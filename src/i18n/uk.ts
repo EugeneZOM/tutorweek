@@ -863,6 +863,7 @@ export const uk = {
     topicNotePlaceholder: 'Напр.: плутає знаменники',
     learntOn: 'Засвоєно',
     deleteTopic: 'Видалити тему',
+    gone: 'Цю мету вже видалено, зміни не збережено',
     deleteTopicTitle: (title: string) => `Видалити тему «${title}»?`,
     editTopic: (title: string) => `Змінити «${title}»`,
     topicDeleted: (title: string) => `Тему «${title}» видалено`,

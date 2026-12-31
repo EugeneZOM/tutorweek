@@ -357,7 +357,7 @@ export function Segmented<T extends string | number>({
   const idx = Math.max(0, options.findIndex((o) => o.value === value))
   const n = options.length
   return (
-    <div role="group" className="relative grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+    <div role="group" className="relative isolate grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
       <div
         className="absolute top-1 bottom-1 left-1 rounded-xl bg-white shadow-sm transition-transform duration-300 ease-(--ease-spring) dark:bg-slate-600"
         style={{ width: `calc((100% - 0.5rem) / ${n})`, transform: `translateX(${idx * 100}%)` }}

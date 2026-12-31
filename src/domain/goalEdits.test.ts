@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { editOver, latestOf } from './goalEdits'
+import { editOver, latestOf, stillWaits } from './goalEdits'
 import { openTopics, toggleTopic } from './goals'
 import type { Goal } from './types'
 
@@ -18,6 +18,12 @@ describe('edits of a goal one right after another', () => {
     const two = editOver({ ...goal, title: 'Final exam' }, one, tick('b'), 1100)
     expect(two.doc.title).toBe('Final exam')
     expect(open(two.doc)).toEqual([])
+  })
+
+  it('wait for the data however slow it is, but not once it shows them', () => {
+    const one = editOver(goal, undefined, tick('a'), 1000)
+    expect(stillWaits(goal, one, 60_000)).toBe(true)
+    expect(stillWaits(one.doc, one, 60_000)).toBe(false)
   })
 
   it('undo a tick, whichever step the data shows', () => {
