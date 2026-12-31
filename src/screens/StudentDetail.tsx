@@ -14,7 +14,7 @@ import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconPlus, IconSend, IconTrash, IconUndo, IconWallet } from '../ui/icons'
-import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet, Warning } from '../ui/kit'
+import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet, SheetAction, ShowMore, Warning } from '../ui/kit'
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
 import { EndStudiesSheet, ResumeSheet } from './EndStudies'
@@ -319,11 +319,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                 )
               })}
             </Card>
-            {past.length > 8 && !showAllLessons && (
-              <button className="w-full py-2 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowAllLessons(true)}>
-                {t.common.showAll(past.length)}
-              </button>
-            )}
+            {past.length > 8 && <ShowMore open={showAllLessons} onToggle={setShowAllLessons} more={t.common.showAll(past.length)} less={t.common.showLess} />}
           </>
         )}
       </Section>
@@ -613,31 +609,33 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
             <Warning>{t.student.refundUnder(fmtMoney(refundLeft), openPackages.find((p) => p.paymentId === packageId)?.left ?? 0)}</Warning>
           )}
 
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!(Number(amount) > 0) || badDate || (kind === 'package' && !(count > 0))}
-            onClick={() => {
-              const p: Payment = {
-                id: newId(),
-                studentId: student.id,
-                date,
-                kind,
-                amount: Number(amount),
-                lessonsCount: kind === 'package' ? count : undefined,
-                packageId: kind === 'refund' && packageId ? packageId : undefined,
-                note: note.trim() || undefined,
-              }
-              setSaving(true)
-              if (student.archived && !student.endedAt) void store.put('students', settleEnd(data, student, today()))
-              void store.put('payments', p)
-              toast(kind === 'refund' ? t.student.refundSaved : t.student.paymentSaved(fmtMoney(p.amount)))
-              close()
-            }}
-          >
-            {t.common.save}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!(Number(amount) > 0) || badDate || (kind === 'package' && !(count > 0))}
+              onClick={() => {
+                const p: Payment = {
+                  id: newId(),
+                  studentId: student.id,
+                  date,
+                  kind,
+                  amount: Number(amount),
+                  lessonsCount: kind === 'package' ? count : undefined,
+                  packageId: kind === 'refund' && packageId ? packageId : undefined,
+                  note: note.trim() || undefined,
+                }
+                setSaving(true)
+                if (student.archived && !student.endedAt) void store.put('students', settleEnd(data, student, today()))
+                void store.put('payments', p)
+                toast(kind === 'refund' ? t.student.refundSaved : t.student.paymentSaved(fmtMoney(p.amount)))
+                close()
+              }}
+            >
+              {t.common.save}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>
@@ -704,31 +702,33 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
               </Button>
             </div>
           ))}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!name.trim() || price.trim() === '' || !Number.isFinite(Number(price)) || (priceChanged && (!priceFrom || priceFrom < EARLIEST_START))}
-            onClick={async () => {
-              let prices = student.prices.filter((p) => !cancelled.includes(p.from))
-              if (priceChanged) prices = withPrice(prices, priceFrom, Number(price), today())
-              const after = { ...data, students: data.students.map((s) => (s.id === student.id ? { ...s, prices } : s)) }
-              if (!(await confirmReprice(moneyChange(data, after, now)))) return
-              void store.put('students', {
-                ...migrateContacts(student),
-                name: name.trim(),
-                note: note.trim() || undefined,
-                birthday: birthday || undefined,
-                phone: phone.trim() || undefined,
-                telegram: telegramName(telegram) || undefined,
-                prices,
-              })
-              toast(t.common.saved)
-              close()
-            }}
-          >
-            {t.common.save}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!name.trim() || price.trim() === '' || !Number.isFinite(Number(price)) || (priceChanged && (!priceFrom || priceFrom < EARLIEST_START))}
+              onClick={async () => {
+                let prices = student.prices.filter((p) => !cancelled.includes(p.from))
+                if (priceChanged) prices = withPrice(prices, priceFrom, Number(price), today())
+                const after = { ...data, students: data.students.map((s) => (s.id === student.id ? { ...s, prices } : s)) }
+                if (!(await confirmReprice(moneyChange(data, after, now)))) return
+                void store.put('students', {
+                  ...migrateContacts(student),
+                  name: name.trim(),
+                  note: note.trim() || undefined,
+                  birthday: birthday || undefined,
+                  phone: phone.trim() || undefined,
+                  telegram: telegramName(telegram) || undefined,
+                  prices,
+                })
+                toast(t.common.saved)
+                close()
+              }}
+            >
+              {t.common.save}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>
@@ -778,21 +778,23 @@ function AddSlotSheet({ student, onClose }: { student: Student; onClose: () => v
           )}
           {(student.endedAt || student.archived) && <Warning>{t.student.slotAfterEnd}</Warning>}
           <Hint>{t.student.slotHint}</Hint>
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!weekday || !time || duration <= 0 || !from || badFrom || conflicts?.duplicate}
-            onClick={async () => {
-              const slot: Schedule = { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId }
-              if (!(await confirmCharge(chargedBy(data, { ...data, schedules: [...data.schedules, slot] }, now)))) return
-              void store.put('schedules', slot)
-              toast(t.student.slotAdded)
-              close()
-            }}
-          >
-            {weekday ? t.student.addSlot(t.dates.everyAt(weekdayEvery(weekday), time)) : t.student.chooseDay}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!weekday || !time || duration <= 0 || !from || badFrom || conflicts?.duplicate}
+              onClick={async () => {
+                const slot: Schedule = { id: newId(), studentId: student.id, weekday: weekday!, time, duration, from, subjectId }
+                if (!(await confirmCharge(chargedBy(data, { ...data, schedules: [...data.schedules, slot] }, now)))) return
+                void store.put('schedules', slot)
+                toast(t.student.slotAdded)
+                close()
+              }}
+            >
+              {weekday ? t.student.addSlot(t.dates.everyAt(weekdayEvery(weekday), time)) : t.student.chooseDay}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>

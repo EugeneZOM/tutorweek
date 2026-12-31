@@ -7,7 +7,7 @@ import type { Note, Student } from '../domain/types'
 import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
-import { Avatar, Button, Card, Empty, Input, Section, Sheet } from '../ui/kit'
+import { Avatar, Button, Card, Empty, Input, Section, Sheet, SheetAction, ShowMore } from '../ui/kit'
 import { LessonSheet } from './LessonSheet'
 
 /** A note shown in a feed: a free note or a lesson's note. */
@@ -118,11 +118,7 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
           ))}
         </Card>
       )}
-      {feed.length > 5 && !all && (
-        <button className="w-full py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setAll(true)}>
-          {t.common.showAll(feed.length)}
-        </button>
-      )}
+      {feed.length > 5 && <ShowMore open={all} onToggle={setAll} more={t.common.showAll(feed.length)} less={t.common.showLess} />}
       {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
     </Section>
   )
@@ -214,19 +210,21 @@ function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
             rows={5}
             className="block w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-base outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
           />
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!text.trim() || text === note.text}
-            onClick={() => {
-              void store.put('notes', { ...note, text: text.trim() })
-              toast(t.common.saved)
-              close()
-            }}
-          >
-            {t.common.save}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!text.trim() || text === note.text}
+              onClick={() => {
+                void store.put('notes', { ...note, text: text.trim() })
+                toast(t.common.saved)
+                close()
+              }}
+            >
+              {t.common.save}
+            </Button>
+          </SheetAction>
           <Button
             variant="danger"
             size="sm"

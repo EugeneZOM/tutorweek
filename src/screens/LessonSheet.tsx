@@ -11,7 +11,7 @@ import { reasonLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, toast } from '../ui/format'
 import { IconBan, IconCheck, IconClock, IconTrash, IconUndo, IconUserX } from '../ui/icons'
-import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet, Warning } from '../ui/kit'
+import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet, SheetAction, Warning } from '../ui/kit'
 import { DurationPicker } from './common'
 import { BreakSheet } from './breaks'
 import { chargeNote, confirmCharge } from './confirmCharge'
@@ -262,22 +262,24 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
           </section>
 
           {changed && (
-            <Button
-              variant="primary"
-              size="lg"
-              className="w-full animate-fade-up"
-              disabled={incomplete || price.trim() === '' || !Number.isFinite(Number(price))}
-              onClick={async () => {
-                // moved into the future it is yet to happen, whatever became of it before
-                const lesson = build(moved && isFutureMove ? { status: 'planned', chargeMissed: undefined } : {})
-                if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
-                void store.put('lessons', lesson)
-                toast(moved ? t.lesson.movedTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.changesSaved)
-                close()
-              }}
-            >
-              {moved && !incomplete ? t.lesson.moveTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.saveChanges}
-            </Button>
+            <SheetAction>
+              <Button
+                variant="primary"
+                size="lg"
+                className="w-full animate-fade-up"
+                disabled={incomplete || price.trim() === '' || !Number.isFinite(Number(price))}
+                onClick={async () => {
+                  // moved into the future it is yet to happen, whatever became of it before
+                  const lesson = build(moved && isFutureMove ? { status: 'planned', chargeMissed: undefined } : {})
+                  if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                  void store.put('lessons', lesson)
+                  toast(moved ? t.lesson.movedTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.changesSaved)
+                  close()
+                }}
+              >
+                {moved && !incomplete ? t.lesson.moveTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.saveChanges}
+              </Button>
+            </SheetAction>
           )}
 
           <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
@@ -512,31 +514,34 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
               />
             </Field>
           )}
-          {overlaps.length > 0 && <Warning>{t.lesson.overlap(overlaps.join(', '))}</Warning>}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!studentId || !date || date < EARLIEST_START || !time || duration <= 0}
-            onClick={async () => {
-              const lesson: Lesson = {
-                id: newId(),
-                studentId,
-                start,
-                duration,
-                // once its time is over it counts as given either way
-                status: start > now ? 'planned' : addMinutes(start, duration) > now ? kind : 'done',
-                subjectId,
-              }
-              // one dated back is charged as soon as it is saved
-              if (addMinutes(start, duration) <= now && !(await confirmCharge(chargedBy(data, withLesson(data, lesson.id, lesson), now)))) return
-              void store.put('lessons', lesson)
-              toast(t.lesson.added)
-              close()
-            }}
-          >
-            {studentId ? t.lesson.addLesson : t.lesson.chooseStudent}
-          </Button>
+          <SheetAction>
+            {/* fixed with the button: the lesson can be added without scrolling down to it */}
+            {overlaps.length > 0 && <div className="mb-3"><Warning>{t.lesson.overlap(overlaps.join(', '))}</Warning></div>}
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!studentId || !date || date < EARLIEST_START || !time || duration <= 0}
+              onClick={async () => {
+                const lesson: Lesson = {
+                  id: newId(),
+                  studentId,
+                  start,
+                  duration,
+                  // once its time is over it counts as given either way
+                  status: start > now ? 'planned' : addMinutes(start, duration) > now ? kind : 'done',
+                  subjectId,
+                }
+                // one dated back is charged as soon as it is saved
+                if (addMinutes(start, duration) <= now && !(await confirmCharge(chargedBy(data, withLesson(data, lesson.id, lesson), now)))) return
+                void store.put('lessons', lesson)
+                toast(t.lesson.added)
+                close()
+              }}
+            >
+              {studentId ? t.lesson.addLesson : t.lesson.chooseStudent}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>

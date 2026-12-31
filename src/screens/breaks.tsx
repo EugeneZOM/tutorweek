@@ -11,7 +11,7 @@ import { chargeNote, confirmCharge } from './confirmCharge'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
-import { Badge, Button, Card, Empty, Field, Hint, Warning, Input, Sheet } from '../ui/kit'
+import { Badge, Button, Card, Empty, Field, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
 
 const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
 const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
@@ -79,11 +79,7 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
       ) : (
         <Empty>{studentId ? t.breaks.none : t.breaks.noneMine}</Empty>
       )}
-      {past.length > 0 && !showPast && (
-        <button className="min-h-11 w-full text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setShowPast(true)}>
-          {t.breaks.showPast(past.length)}
-        </button>
-      )}
+      {past.length > 0 && <ShowMore open={showPast} onToggle={setShowPast} more={t.breaks.showPast(past.length)} less={t.breaks.hidePast} />}
     </>
   )
 }
@@ -202,24 +198,26 @@ export function BreakSheet({
             <p className="text-sm text-rose-700 dark:text-rose-400">{t.breaks.invalid}</p>
           )}
 
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!valid}
-            onClick={async () => {
-              const pause = build()
-              // fewer days than before bring lessons back, some of them already past
-              if (!(await confirmCharge(chargedBy(data, withBreakChange(data, existing, pause, saved), now)))) return
-              save(pause)
-              for (const id of saved.drop) void store.remove('lessons', id)
-              for (const l of saved.cancel) void store.put('lessons', { ...l, pausedBy: pause.id })
-              toast(existing ? t.common.saved : (forStudent ? t.breaks.added : t.breaks.vacationAdded)(formatRange(from, to)))
-              close()
-            }}
-          >
-            {existing ? t.common.save : forStudent ? t.breaks.add : t.common.add}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!valid}
+              onClick={async () => {
+                const pause = build()
+                // fewer days than before bring lessons back, some of them already past
+                if (!(await confirmCharge(chargedBy(data, withBreakChange(data, existing, pause, saved), now)))) return
+                save(pause)
+                for (const id of saved.drop) void store.remove('lessons', id)
+                for (const l of saved.cancel) void store.put('lessons', { ...l, pausedBy: pause.id })
+                toast(existing ? t.common.saved : (forStudent ? t.breaks.added : t.breaks.vacationAdded)(formatRange(from, to)))
+                close()
+              }}
+            >
+              {existing ? t.common.save : forStudent ? t.breaks.add : t.common.add}
+            </Button>
+          </SheetAction>
 
           {existing && (
             <div className="space-y-2 border-t border-slate-100 pt-4 dark:border-slate-800">

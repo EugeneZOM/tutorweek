@@ -14,7 +14,7 @@ import { Rich } from '../ui/Rich'
 import { fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconNote, IconPlus, IconUsers } from '../ui/icons'
 import { NotesView } from './notes'
-import { Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Sheet, Warning } from '../ui/kit'
+import { Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Sheet, SheetAction, Warning } from '../ui/kit'
 import { DurationPicker, WeekdayPicker } from './common'
 import { StudentDetail } from './StudentDetail'
 import { SubjectBadge, SubjectPicker } from './subjects'
@@ -274,20 +274,22 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
             <Hint>{t.students.noScheduleHint}</Hint>
           )}
 
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            onClick={async () => {
-              const id = await save()
-              if (!id) return
-              close()
-              setTimeout(() => onCreated(id), 220)
-            }}
-            disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0) || (slots.length > 0 && (!from || from < EARLIEST_START))}
-          >
-            {name.trim() ? t.students.add : t.students.enterName}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              onClick={async () => {
+                const id = await save()
+                if (!id) return
+                close()
+                setTimeout(() => onCreated(id), 220)
+              }}
+              disabled={!name.trim() || slots.some((s) => !s.time || s.duration <= 0) || (slots.length > 0 && (!from || from < EARLIEST_START))}
+            >
+              {name.trim() ? t.students.add : t.students.enterName}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>
