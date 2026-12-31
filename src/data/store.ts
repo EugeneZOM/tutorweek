@@ -2,6 +2,11 @@ import type { AppData, CollectionName } from '../domain/types'
 
 export type Doc = { id: string }
 
+export interface PutOptions {
+  /** the app's own doing, not the user's: gives way to any edit made on another device */
+  automatic?: boolean
+}
+
 export interface Store {
   /** text of earlier data that could not be read, still waiting to be saved by the user */
   unreadable?(): string | null
@@ -10,7 +15,7 @@ export interface Store {
   undecryptable?(): number
   discardUndecryptable?(): Promise<void>
   subscribe(cb: (data: AppData) => void): () => void
-  put<T extends Doc>(collection: CollectionName, doc: T): Promise<void>
+  put<T extends Doc>(collection: CollectionName, doc: T, options?: PutOptions): Promise<void>
   remove(collection: CollectionName, id: string): Promise<void>
 }
 

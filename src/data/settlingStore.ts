@@ -23,7 +23,7 @@ export function settlingStore(rawStore: Store): Store {
     for (const s of settled) {
       if (written.has(s.id)) continue
       written.set(s.id, s.from)
-      if (name !== 'schedules' || s.id !== id) void rawStore.put('schedules', s)
+      if (name !== 'schedules' || s.id !== id) void rawStore.put('schedules', s, { automatic: true })
     }
     return name === 'schedules' ? written.get(id) : undefined
   }

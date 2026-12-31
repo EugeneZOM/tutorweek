@@ -54,7 +54,11 @@ it('shows an account that is really empty, and what is added to it', async () =>
   watch()
   await vi.waitFor(() => expect(seen.at(-1)).toBe(0), 10_000)
   seen.length = 0
-  sealedRecords('me', 'k').set({ name: 'a', text: 'x' })
+  await setDoc(doc(dbOf('owner'), 'users/me/meta/vault'), { keyId: 'k' })
+  await sealedRecords('me', 'k').exchange(['a'], async (found) => {
+    expect([...found]).toEqual([['a', null]])
+    return new Map([['a', 'x']])
+  })
   await vi.waitFor(() => expect(seen).toEqual([1]), 10_000)
   // the server confirming the change is no news
   await new Promise((r) => setTimeout(r, 500))
