@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart, EARLIEST_START } from '../domain/dates'
-import { chargedBy, lessonsReleased, ownDetails, stillScheduled, withBreakChange, withLesson } from '../domain/studies'
+import { chargedBy, lessonsReleased, moneyChange, ownDetails, stillScheduled, withBreakChange, withLesson } from '../domain/studies'
 import { NO_SUBJECT, findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
@@ -291,18 +291,22 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 variant="ghost"
                 size="sm"
                 onClick={async () => {
-                  const charged = chargedBy(data, withLesson(data, o.id), now)
                   const own = ownDetails(data, o.id)
+                  const message = [
+                    own.length > 0 && t.lesson.restoreText(own.map((k) => t.lesson.own[k]).join(', ')),
+                    chargeNote(moneyChange(data, withLesson(data, o.id), now)),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
                   const ok =
-                    own.length === 0
-                      ? await confirmCharge(charged)
-                      : await confirmAction({
-                          title: t.lesson.restoreTitle,
-                          message: [t.lesson.restoreText(own.map((k) => t.lesson.own[k]).join(', ')), chargeNote(charged)].filter(Boolean).join(' '),
-                          confirmLabel: t.lesson.restoreConfirm,
-                          cancelLabel: t.common.back,
-                          danger: true,
-                        })
+                    !message ||
+                    (await confirmAction({
+                      title: t.lesson.restoreTitle,
+                      message,
+                      confirmLabel: t.lesson.restoreConfirm,
+                      cancelLabel: t.common.back,
+                      danger: own.length > 0,
+                    }))
                   if (!ok) return
                   void store.remove('lessons', o.id)
                   toast(t.lesson.restored)

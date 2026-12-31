@@ -7,7 +7,7 @@ import { newId } from '../data/store'
 import { allocate, isPriced, refundable, round, type StudentBalance } from '../domain/billing'
 import { EARLIEST_START, addDays, datePart, formatDayDated, formatDayShort, formatDayShortDated, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, priceAt, settleEnd, withPrice, type Occurrence } from '../domain/occurrences'
-import { chargedBy, defaultSlotStart, hasLessonOn, planSlotRemoval, recordsOf, repricedBy, slotConflicts } from '../domain/studies'
+import { chargedBy, defaultSlotStart, hasLessonOn, moneyChange, planSlotRemoval, recordsOf, slotConflicts } from '../domain/studies'
 import { confirmCharge, confirmReprice } from './confirmCharge'
 import type { Break, Payment, PaymentKind, Schedule, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
@@ -713,7 +713,7 @@ function EditStudentSheet({ student, onClose }: { student: Student; onClose: () 
               let prices = student.prices.filter((p) => !cancelled.includes(p.from))
               if (priceChanged) prices = withPrice(prices, priceFrom, Number(price), today())
               const after = { ...data, students: data.students.map((s) => (s.id === student.id ? { ...s, prices } : s)) }
-              if (!(await confirmReprice(repricedBy(data, after, now)))) return
+              if (!(await confirmReprice(moneyChange(data, after, now)))) return
               void store.put('students', {
                 ...migrateContacts(student),
                 name: name.trim(),

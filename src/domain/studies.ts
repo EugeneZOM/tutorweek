@@ -414,18 +414,32 @@ export function chargedBy(data: AppData, after: AppData, now: DateTimeStr): Char
   return result
 }
 
-export type Repriced = Omit<Charged, 'count'>
+export interface MoneyChange extends Charged {
+  /** how much more the lessons already held cost, as after a price dated back */
+  dearer: number
+}
 
-/** How much more the lessons already held cost after a change, as a price dated back does. */
-export function repricedBy(data: AppData, after: AppData, now: DateTimeStr): Repriced {
+/** Everything a change adds to what past lessons cost. The debt is that of all the students it adds to, each once. */
+export function moneyChange(data: AppData, after: AppData, now: DateTimeStr): MoneyChange {
   const before = buildLedger(data, now).byStudent
-  const result = { amount: 0, debt: 0, students: 0 }
+  const result = { count: 0, amount: 0, dearer: 0, debt: 0, students: 0 }
   for (const [studentId, { balance }] of buildLedger(after, now).byStudent) {
     const known = before.get(studentId)?.balance.allocations
-    const more = [...balance.allocations].reduce((sum, [id, a]) => sum + a.earned - (known?.get(id)?.earned ?? a.earned), 0)
+    let count = 0
+    let more = 0
+    for (const [id, a] of balance.allocations) {
+      const held = known?.get(id)
+      if (held) more += a.earned - held.earned
+      else {
+        count += 1
+        result.amount += a.earned
+      }
+    }
     // less than a kopeck is only rounding of package prices
-    if (more < 0.01) continue
-    result.amount += more
+    const dearer = more < 0.01 ? 0 : more
+    if (count === 0 && dearer === 0) continue
+    result.count += count
+    result.dearer += dearer
     result.debt += balance.debtAmount
     result.students += 1
   }
