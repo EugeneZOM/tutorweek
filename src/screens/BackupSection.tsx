@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/useData'
-import { chargedByRestore, planRestore } from '../domain/restore'
+import { chargedByRestore, planRestore, unchargedByRestore } from '../domain/restore'
 import { COLLECTIONS } from '../data/store'
 import type { AppData } from '../domain/types'
 import { listLabels } from '../domain/validate'
@@ -11,7 +11,7 @@ import { daysUntil } from '../domain/people'
 import { formatDayShort, today } from '../domain/dates'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
-import { confirmAction, toast } from '../ui/format'
+import { confirmAction, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { Button, Card, Section, Warning } from '../ui/kit'
 
 export function BackupSection() {
@@ -45,6 +45,7 @@ export function BackupSection() {
       // the demo data goes before anything is restored
       const real = Object.fromEntries(COLLECTIONS.map((k) => [k, (data[k] as { demo?: boolean }[]).filter((r) => !r.demo)])) as unknown as AppData
       const plan = planRestore(real, parsed.data, today())
+      const lost = unchargedByRestore(real, plan, now)
       const ok = await confirmAction({
         title: t.backup.restoreTitle,
         message: [
@@ -52,6 +53,7 @@ export function BackupSection() {
           t.backup.summary(c.students, c.payments, c.notes),
           t.backup.merge,
           chargeNote(chargedByRestore(real, plan, now)),
+          lost.count > 0 && t.backup.uncharged(lessonsWord(lost.count), fmtMoney(lost.amount)),
           parsed.skipped.length > 0 && t.backup.skipped(parsed.skipped.length, listLabels(parsed.skipped)),
           parsed.orphaned > 0 && t.backup.orphaned(parsed.orphaned),
           demoCount(data) > 0 && t.backup.demoRemoved,

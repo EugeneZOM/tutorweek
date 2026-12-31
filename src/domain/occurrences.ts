@@ -1,5 +1,5 @@
 import { addDays, addMinutes, combine, datePart, weekday } from './dates'
-import type { AppData, Break, DateStr, DateTimeStr, EffectiveStatus, Lesson, LessonStatus, Student } from './types'
+import type { AppData, Break, DateStr, DateTimeStr, EffectiveStatus, Lesson, LessonStatus, Schedule, Student } from './types'
 
 /** A lesson as shown and billed: either a stored Lesson or a virtual one generated from a schedule. */
 export interface Occurrence {
@@ -210,6 +210,14 @@ function legacyArchiveEnds(data: AppData): Map<string, DateStr> {
 export function settleEnd(data: AppData, student: Student, today: DateStr): Student {
   if (!student.archived || student.endedAt) return student
   return { ...student, endedAt: legacyArchiveEnds(data).get(student.id) ?? today }
+}
+
+/**
+ * Weekly days saved by an early version without a start, with the start implied for them written down.
+ * Left implied, it would move with every payment recorded or removed, and the debt with it.
+ */
+export function settledStarts(data: AppData, today: DateStr): Schedule[] {
+  return data.schedules.filter((s) => !s.from).map((s) => ({ ...s, from: firstRecord(data, s.studentId) ?? earliestDate(data, today) }))
 }
 
 function firstRecord(data: AppData, studentId: string): DateStr | undefined {

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { nowStr } from '../domain/dates'
+import { nowStr, today } from '../domain/dates'
 import { buildLedger } from '../domain/ledger'
-import type { AppData } from '../domain/types'
+import { settledStarts } from '../domain/occurrences'
+import type { AppData, CollectionName, Schedule } from '../domain/types'
 import { planRepair } from '../domain/validate'
 import { t } from '../i18n'
 import { CrashGuard } from '../screens/CrashGuard'
@@ -38,14 +39,25 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
       }),
     [rawStore],
   )
-  const store = useMemo<Store>(
-    () => ({
+  const store = useMemo<Store>(() => {
+    /** Before any change: it must not move a start that is only implied. Returns that of the record being changed. */
+    const settleStarts = (name: CollectionName, id: string) => {
+      const settled = settledStarts(latest.current ?? emptyData(), today())
+      for (const s of settled) if (name !== 'schedules' || s.id !== id) void rawStore.put('schedules', s)
+      return name === 'schedules' ? settled.find((s) => s.id === id)?.from : undefined
+    }
+    return {
       subscribe: (cb) => rawStore.subscribe(cb),
-      put: (name, doc) => rawStore.put(name, withTrialMark(latest.current ?? emptyData(), name, doc)),
-      remove: (name, id) => rawStore.remove(name, id),
-    }),
-    [rawStore],
-  )
+      put: (name, doc) => {
+        const start = settleStarts(name, doc.id)
+        return rawStore.put(name, withTrialMark(latest.current ?? emptyData(), name, start && !(doc as Partial<Schedule>).from ? { ...doc, from: start } : doc))
+      },
+      remove: (name, id) => {
+        settleStarts(name, id)
+        return rawStore.remove(name, id)
+      },
+    }
+  }, [rawStore])
 
   const [loadFailed, setLoadFailed] = useState(false)
   const [stale, setStale] = useState(false)
@@ -83,5 +95,6 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
 /** Apart from DataProvider so that CrashGuard catches a failing calculation too. */
 function Provide({ data, store, rawStore, now, children }: { data: AppData; store: Store; rawStore: Store; now: string; children: ReactNode }) {
   const ledger = useMemo(() => buildLedger(data, now), [data, now])
-  return <Ctx.Provider value={{ data, ledger, store, rawStore, now }}>{children}</Ctx.Provider>
+  const [noteDrafts] = useState(() => new Map<string, string>())
+  return <Ctx.Provider value={{ data, ledger, store, rawStore, now, noteDrafts }}>{children}</Ctx.Provider>
 }

@@ -83,8 +83,10 @@ export default function CloudApp({ renderApp }: { renderApp: (account: Account) 
   return <AccountGate key={user.uid} user={user} renderApp={renderApp} onDeleted={setDeleted} />
 }
 
-async function leave() {
-  if (await hasUnsentChanges()) {
+async function leave(stayed: () => boolean = () => false) {
+  const unsent = await hasUnsentChanges()
+  if (stayed()) return
+  if (unsent) {
     const ok = await confirmAction({ title: t.settings.unsentTitle, message: t.settings.unsentText, confirmLabel: t.settings.signOutAnyway, cancelLabel: t.settings.staySignedIn })
     if (!ok) return
   }
@@ -98,12 +100,12 @@ function AccountGate({ user, renderApp, onDeleted }: { user: User; renderApp: (a
   const deleteAccount = useMemo<DeleteAccount>(() => ({ deletion, start: (problem) => setDeleting(problem ?? 'confirmed') }), [deletion])
   const done = useCallback((keyLeft: boolean) => onDeleted(keyLeft ? t.deletion.doneKeyLeft : t.deletion.done), [onDeleted])
   /** the key on this device, while signing out is being confirmed */
-  const [leaving, setLeaving] = useState<string | null>(null)
+  const [leaving, setLeaving] = useState<{ code: string; deleting: boolean } | null>(null)
   // every way out comes here, also from the screens for failures: the key goes with it
   const signOut = useCallback(
-    (keyIsOld = false) => {
+    (keyIsOld = false, midDeletion = false) => {
       const code = keyIsOld ? null : deviceKey(user.uid)
-      if (code) setLeaving(code)
+      if (code) setLeaving({ code, deleting: midDeletion })
       else void leave()
     },
     [user.uid],
@@ -111,11 +113,11 @@ function AccountGate({ user, renderApp, onDeleted }: { user: User; renderApp: (a
   return (
     <>
       {deleting ? (
-        <DeletionScreen deletion={deletion} start={deleting} onDone={done} onStop={() => setDeleting(null)} onSignOut={() => signOut()} />
+        <DeletionScreen deletion={deletion} start={deleting} onDone={done} onStop={() => setDeleting(null)} onSignOut={(started) => signOut(false, started)} />
       ) : (
         <SignedIn user={user} renderApp={renderApp} deleteAccount={deleteAccount} onSignOut={signOut} />
       )}
-      {leaving && <SignOutSheet code={leaving} onSignOut={leave} onClose={() => setLeaving(null)} />}
+      {leaving && <SignOutSheet {...leaving} onSignOut={leave} onClose={() => setLeaving(null)} />}
     </>
   )
 }

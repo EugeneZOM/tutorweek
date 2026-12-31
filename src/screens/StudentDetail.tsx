@@ -4,7 +4,7 @@ import { telegramName, telegramUrl, telUrl } from './contactUtils'
 import { useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
-import { isPriced, refundable, round, type StudentBalance } from '../domain/billing'
+import { allocate, isPriced, refundable, round, type StudentBalance } from '../domain/billing'
 import { EARLIEST_START, addDays, datePart, formatDayDated, formatDayShort, formatDayShortDated, formatDuration, timePart, today, weekday as weekdayOf, weekdayEvery } from '../domain/dates'
 import { currentPrice, lessonSpan, priceAt, settleEnd, withPrice, type Occurrence } from '../domain/occurrences'
 import { chargedBy, defaultSlotStart, hasLessonOn, planSlotRemoval, recordsOf, repricedBy, slotConflicts } from '../domain/studies'
@@ -442,6 +442,13 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
   const [packageId, setPackageId] = useState(openPackages[0]?.paymentId ?? '')
   const [note, setNote] = useState('')
 
+  /** Lessons left in the package being typed once it has paid for those already held. */
+  const packageAhead = () => {
+    const draft: Payment = { id: 'draft', studentId: student.id, date: date || today(), kind: 'package', amount: 0, lessonsCount: count }
+    const held = (ledger.byStudent.get(student.id)?.occurrences ?? []).filter((o) => o.charged && o.start <= now)
+    return allocate([...data.payments.filter((p) => p.studentId === student.id), draft], held).packages.find((p) => p.paymentId === draft.id)!.left
+  }
+
   const packagePrice = (n: number) => String(round(price * n) || amount)
   const changeCount = (n: number) => {
     setCount(n)
@@ -509,7 +516,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
 
           {kind === 'package' && b && b.debtCount > 0 && count > 0 && (
             <Hint>
-              <Rich text={t.student.packageDebtHint(b.debtCount, Math.max(0, count - b.debtCount))} />
+              <Rich text={t.student.packageDebtHint(b.debtCount, packageAhead())} />
             </Hint>
           )}
 

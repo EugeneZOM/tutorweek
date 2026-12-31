@@ -19,7 +19,8 @@ export function DeletionScreen({
   start: DeletionStart
   onDone: (keyLeft: boolean) => void
   onStop: () => void
-  onSignOut: () => void
+  /** `started`: part of the data may be deleted already */
+  onSignOut: (started: boolean) => void
 }) {
   const [phase, setPhase] = useState<'running' | 'left' | DeletionProblem>(start === 'confirmed' ? 'running' : start)
   const [busy, setBusy] = useState(false)
@@ -76,7 +77,7 @@ export function DeletionScreen({
         </p>
       </div>
       {phase === 'window' ? (
-        <Button variant="primary" size="lg" onClick={onSignOut}>
+        <Button variant="primary" size="lg" onClick={() => onSignOut(!untouched)}>
           {t.settings.signOut}
         </Button>
       ) : phase === 'drive' || phase === 'driveOff' ? (

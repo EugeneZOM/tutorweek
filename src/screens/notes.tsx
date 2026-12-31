@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { datePart, formatDayShort, nowStr, timePart } from '../domain/dates'
@@ -36,13 +36,22 @@ function whenText(at: string) {
 
 /** Textarea + button to add a note. */
 function Composer({ studentId, placeholder }: { studentId?: string; placeholder: string }) {
-  const { store } = useData()
-  const [text, setText] = useState('')
+  const { store, noteDrafts } = useData()
+  const [text, setText] = useState(() => noteDrafts.get(studentId ?? '') ?? '')
   const ref = useRef<HTMLTextAreaElement>(null)
+  const type = (value: string) => {
+    setText(value)
+    noteDrafts.set(studentId ?? '', value)
+  }
+  useLayoutEffect(() => {
+    const field = ref.current!
+    field.style.height = 'auto'
+    field.style.height = `${field.scrollHeight}px`
+  }, [text])
   const add = () => {
     if (!text.trim()) return
     void store.put('notes', { id: newId(), studentId, date: nowStr(), text: text.trim() } satisfies Note)
-    setText('')
+    type('')
     toast(t.notes.added)
   }
   return (
@@ -50,11 +59,7 @@ function Composer({ studentId, placeholder }: { studentId?: string; placeholder:
       <textarea
         ref={ref}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value)
-          e.target.style.height = 'auto'
-          e.target.style.height = `${e.target.scrollHeight}px`
-        }}
+        onChange={(e) => type(e.target.value)}
         rows={2}
         placeholder={placeholder}
         className="block w-full resize-none rounded-2xl bg-slate-50 px-3.5 py-3 text-base outline-none focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-800"
@@ -105,7 +110,7 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
   const shown = all ? feed : feed.slice(0, 5)
   return (
     <Section title={t.notes.title}>
-      <Composer studentId={student.id} placeholder={t.notes.newAboutStudent} />
+      <Composer key={student.id} studentId={student.id} placeholder={t.notes.newAboutStudent} />
       {feed.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
           {shown.map((it) => (
@@ -150,7 +155,7 @@ export function NotesView({ onBack }: { onBack: () => void }) {
         <p className="text-sm text-muted">{t.notes.subtitle}</p>
       </div>
 
-      <Composer studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? t.notes.aboutStudent : t.notes.generalPlaceholder} />
+      <Composer key={typeof filter === 'string' ? filter : ''} studentId={typeof filter === 'string' ? filter : undefined} placeholder={typeof filter === 'string' ? t.notes.aboutStudent : t.notes.generalPlaceholder} />
 
       <div className="relative">
         <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 h-5 w-5 -translate-y-1/2 text-muted" />

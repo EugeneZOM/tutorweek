@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { allocate, isPriced, refundable, studentBalance } from './billing'
 import { buildLedger, financeSummary } from './ledger'
-import { getOccurrences, NO_SUBJECT, priceToSave, scheduleLessonId, settleEnd, withPrice } from './occurrences'
+import { getOccurrences, NO_SUBJECT, priceToSave, scheduleLessonId, settleEnd, withPrice, settledStarts } from './occurrences'
 import { clean, emptyData } from '../data/store'
-import { chargedByRestore, planRestore } from './restore'
+import { chargedByRestore, planRestore, unchargedByRestore } from './restore'
 import { isValidRecord } from './validate'
 import { chargedBy, repricedBy, chargedByResume, withBreakChange, withLesson, planEnd, planSlotRemoval, slotConflicts, lessonsReleased, lessonsKeptUnderBreak, lessonsUnderBreak, planResume, previousSlots, recordsOf, restorableSlots } from './studies'
 import type { AppData, Lesson, Payment } from './types'
@@ -864,6 +864,20 @@ describe('nothing runs twice', () => {
   })
 })
 
+describe('a weekly day without a start', () => {
+  it('gets one that a payment recorded later does not move', () => {
+    const bare = { ...schedule, from: undefined as never }
+    const d = data({ schedules: [bare], payments: [{ ...money('o', '2026-11-02', 1), studentId: 's2' }] })
+    const settled = { ...d, schedules: settledStarts(d, '2026-12-01') }
+    expect(settled.schedules).toEqual([{ ...bare, from: '2026-11-02' }])
+    const paid = { ...settled, payments: [...d.payments, money('p', '2026-12-01', 500)] }
+    const owed = (x: AppData) => buildLedger(x, '2026-12-01T00:00').byStudent.get('s1')!.balance.debtCount
+    expect(owed(d)).toBe(5)
+    expect(owed(paid)).toBe(4)
+    expect(settledStarts(settled, '2026-12-01')).toEqual([])
+  })
+})
+
 describe('restoring a backup', () => {
   const now = '2026-12-31T00:00'
   const debt = (d: AppData) => buildLedger(d, now).byStudent.get('s1')!.balance.debtCount
@@ -896,6 +910,40 @@ describe('restoring a backup', () => {
     const d = { ...early, students: [{ ...student, archived: true, endedAt: '2026-11-09' }], payments: [...early.payments, money('b', '2026-12-28', 500)] }
     expect(debt(restore(d, early).after)).toBe(0)
     expect(debt(restore({ ...d, students: [student] }, early).after)).toBe(0)
+  })
+
+  it('does not bring back a day deleted before it had run, nor what was planned under it', () => {
+    const planned: Lesson = { id: 'l', studentId: 's1', scheduleId: schedule.id, plannedStart: '2026-12-07T18:00', start: '2026-12-08T18:00', duration: 60, status: 'planned' }
+    const copy = data({ lessons: [planned] })
+    const d = data({ schedules: [{ ...schedule, id: 'n', weekday: 4, time: '17:00' }] })
+    const plan = planRestore(d, copy, '2026-12-31')
+    expect(plan.schedules).toEqual([])
+    expect(plan.lessons).toEqual([])
+    expect(chargedByRestore(d, plan, now).count).toBe(0)
+    // the student got no other days: the backup is the only schedule there is
+    expect(planRestore(data({ schedules: [] }), copy, '2026-12-31')).toEqual(copy)
+  })
+
+  it('keeps a student who has come back since the copy', () => {
+    const copy = data({ students: [{ ...student, endedAt: '2026-11-30' }], schedules: [{ ...schedule, to: '2026-11-30' }] })
+    const added = data({ schedules: [...copy.schedules, { ...schedule, id: 'n', from: '2026-12-07' }] })
+    // back right after the end: the same day goes on
+    const reopened = data()
+    for (const d of [added, reopened]) {
+      const plan = planRestore(d, copy, '2026-12-31')
+      expect(plan.students[0].endedAt).toBeUndefined()
+      expect(debt(restore(d, copy).after)).toBe(debt(d))
+      expect(unchargedByRestore(d, plan, now).count).toBe(0)
+    }
+    // finished again later: with the later end
+    const again = { ...added, students: [{ ...student, endedAt: '2026-12-14' }] }
+    expect(planRestore(again, copy, '2026-12-31').students[0].endedAt).toBe('2026-12-14')
+  })
+
+  it('says which lessons will stop counting', () => {
+    const copy = data({ schedules: [{ ...schedule, to: '2026-11-30' }] })
+    const plan = planRestore(data(), copy, '2026-12-31')
+    expect(unchargedByRestore(data(), plan, now)).toEqual({ count: 4, amount: 2000 })
   })
 
   it('restores into an empty app exactly as it was, without a warning', () => {

@@ -47,6 +47,7 @@ export function Sheet({
   title,
   subtitle,
   onClose,
+  onClosing,
   children,
   variant = 'sheet',
   role = 'dialog',
@@ -55,6 +56,8 @@ export function Sheet({
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
+  /** as soon as it starts to close; `onClose` comes after the animation */
+  onClosing?: () => void
   children: ReactNode | ((close: () => void) => ReactNode)
   variant?: 'sheet' | 'dialog'
   role?: 'dialog' | 'alertdialog'
@@ -76,9 +79,11 @@ export function Sheet({
   // over another sheet of the same colour, it takes a darker backdrop and an edge to tell them apart
   const [stacked] = useState(hasLayers)
   const onCloseRef = useRef(onClose)
+  const onClosingRef = useRef(onClosing)
   useEffect(() => {
     onCloseRef.current = onClose
-  }, [onClose])
+    onClosingRef.current = onClosing
+  }, [onClose, onClosing])
 
   const [layerId] = useState(() => Symbol())
   const close = useCallback(() => {
@@ -87,11 +92,13 @@ export function Sheet({
   }, [layerId])
   /** What each field held when the user came to it. */
   const [before] = useState(() => new Map<HTMLInputElement | HTMLTextAreaElement, string>())
+  /** Fields the user typed in: the app fills some in by itself. */
+  const [typed] = useState(() => new Set<EventTarget>())
   const asking = useRef(false)
   /** The user puts the sheet away; false if they stay. After saving, `close` is called right away. */
   const dismiss = useCallback(async () => {
     if (asking.current) return false
-    if ([...before].some(([field, value]) => field.value !== value)) {
+    if ([...before].some(([field, value]) => typed.has(field) && field.value !== value)) {
       asking.current = true
       const ok = await confirmAction({ title: t.common.unsavedTitle, message: t.common.unsavedText, confirmLabel: t.common.close, cancelLabel: t.common.keepEditing })
       asking.current = false
@@ -99,10 +106,12 @@ export function Sheet({
     }
     close()
     return true
-  }, [before, close])
+  }, [before, close, typed])
   // let the exit animation finish before the parent removes the sheet
   useEffect(() => {
-    if (closing) setTimeout(() => onCloseRef.current(), 210)
+    if (!closing) return
+    onClosingRef.current?.()
+    setTimeout(() => onCloseRef.current(), 210)
   }, [closing])
 
   useEffect(() => {
@@ -113,11 +122,13 @@ export function Sheet({
     if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
     // the panel's own events: React's would also bring those of a sheet opened from this one
     const remember = (field: EventTarget | null) => {
-      if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && panel.contains(field) && !before.has(field)) before.set(field, field.value)
+      if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && panel.contains(field) && !typed.has(field)) before.set(field, field.value)
     }
     const onFocus = (e: FocusEvent) => remember(e.target)
     remember(document.activeElement)
+    const onInput = (e: Event) => e.target && typed.add(e.target)
     panel.addEventListener('focusin', onFocus)
+    panel.addEventListener('input', onInput)
     const onKey = (e: KeyboardEvent) => {
       if (!layer.isTop()) return
       if (e.key === 'Escape') void dismiss()
@@ -134,6 +145,7 @@ export function Sheet({
     return () => {
       window.removeEventListener('keydown', onKey)
       panel.removeEventListener('focusin', onFocus)
+      panel.removeEventListener('input', onInput)
       layer.remove()
       unlockScroll()
       // later, so that a re-run of the effect (the panel stays) doesn't move the focus
@@ -145,7 +157,7 @@ export function Sheet({
         if (opener && (!holder || holder.contains(opener))) opener.focus({ preventScroll: true })
       })
     }
-  }, [before, dismiss, layerId, openers])
+  }, [before, dismiss, layerId, openers, typed])
 
   const dialog = variant === 'dialog'
   const { dragged, handlers } = useSheetDrag(panelRef, dismiss)
