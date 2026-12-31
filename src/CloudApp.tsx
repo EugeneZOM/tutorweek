@@ -4,7 +4,8 @@ import { DataProvider } from './data/DataContext'
 import { setBackupOwner } from './data/backup'
 import { deviceKey, isSealingUnfinished, saveDeviceKey } from './data/deviceKey'
 import { EncryptedStore } from './data/encryptedStore'
-import { accountDeletion, calendarAccess, dropLeftOfflineCopy, dropSignedOutCopy, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
+import { accountDeletion, calendarAccess, dropLeftOfflineCopy, dropSignedOutCopy, forgetUnsent, hasUnsentChanges, keyAccess, sealOldRecords, sealedRecords, signIn, signOutUser, watchKeyChange, watchUser } from './data/firebase'
+import { openOutbox } from './data/outbox'
 import { isSpareKeyReminderDue, postponeSpareKeyReminder, stopSpareKeyReminder } from './data/spareKey'
 import type { Vault } from './data/vault'
 import { today } from './domain/dates'
@@ -157,6 +158,8 @@ function SignedIn({
     (v: Vault) => {
       // from now on the app opens at once: the old records are sealed
       saveDeviceKey(uid, v.code)
+      // changes sealed with a key that has been replaced would open nowhere
+      void forgetUnsent(uid, v.keyId)
       setVault(v)
     },
     [uid],
@@ -173,7 +176,7 @@ function SignedIn({
   const opened = useMemo(
     () =>
       vault && {
-        store: new EncryptedStore(sealedRecords(uid, vault.keyId), vault),
+        store: new EncryptedStore(sealedRecords(uid, vault.keyId), vault, openOutbox(uid, vault.keyId)),
         calendar: calendarAccess(uid, vault),
         encryption: {
           code: vault.code,

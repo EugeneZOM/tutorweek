@@ -10,6 +10,7 @@ import { Notices } from '../screens/Notices'
 import { Splash } from '../screens/Splash'
 import { toast } from '../ui/format'
 import { onDataError } from './errors'
+import { onLostChanges, type LostChange } from './lostChanges'
 import { settlingStore } from './settlingStore'
 import type { Store } from './store'
 import { Ctx } from './useData'
@@ -62,6 +63,9 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
     [],
   )
 
+  const [lost, setLost] = useState<LostChange[]>([])
+  useEffect(() => onLostChanges((changes) => setLost((before) => [...before, ...changes])), [])
+
   if (!data) return loadFailed ? <Failure text={t.failure.loadText} onSignOut={onSignOut} /> : <Splash />
   return (
     <>
@@ -74,7 +78,7 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
           {children}
         </Provide>
       </CrashGuard>
-      <Notices store={rawStore} stale={stale} sealed={sealed} />
+      <Notices store={rawStore} data={data} stale={stale} sealed={sealed} lost={lost} onLostRead={() => setLost([])} />
     </>
   )
 }

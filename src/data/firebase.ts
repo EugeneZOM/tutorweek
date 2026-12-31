@@ -14,7 +14,6 @@ import {
 import {
   clearIndexedDbPersistence,
   collection,
-  deleteDoc,
   doc,
   getDocFromServer,
   getDocsFromServer,
@@ -40,11 +39,12 @@ import { forgetBackupDate } from './backup'
 import { config } from './config'
 import { deviceKey, forgetDeviceKey, keepKeyForSealing } from './deviceKey'
 import { DRIVE_SCOPE, DriveError, deleteKeysFromDrive, findKeyOnDrive, saveKeyToDrive } from './driveKey'
-import { sealRecord, type SealedRecords } from './encryptedStore'
+import { NotInUse, sealRecord, type SealedRecords } from './encryptedStore'
 import { reportDataError } from './errors'
 import { CALENDAR_SCOPE, type CalendarAccess, type CalendarSettings } from './googleCalendar'
 import type { KeyAccess } from './keyAccess'
 import { offlineCopy } from './offlineCopy'
+import { clearOutbox, unsentCount } from './outbox'
 import { startSpareKeyReminder, stopSpareKeyReminder } from './spareKey'
 import { COLLECTIONS, clean, type Doc } from './store'
 import { updateTimes } from './updateTimes'
@@ -122,8 +122,16 @@ export async function signIn() {
 
 /** Whether changes made offline are still on their way; gives them a moment to get through. */
 export async function hasUnsentChanges() {
+  const uid = getAuth(getApp().app).currentUser?.uid
+  const until = Date.now() + (navigator.onLine ? 5000 : 500)
   try {
-    await pendingWritesSent(navigator.onLine ? 5000 : 500)
+    // the calendar settings still go through Firestore's own queue
+    await pendingWritesSent(until - Date.now())
+    // the store sends the records by itself
+    while (uid && (await unsentCount(uid)) > 0) {
+      if (Date.now() >= until) return true
+      await new Promise((r) => setTimeout(r, 100))
+    }
     return false
   } catch {
     return true
@@ -344,6 +352,9 @@ async function outdatedOf(uid: string, vault: Vault, name: CollectionName, plain
   return new Set(both.filter((p) => times.get(p.sealed.ref.path)! > times.get(p.plain)!).map((p) => p.id))
 }
 
+/** Drops changes that have nowhere to go any more; the ones sealed with the given key stay. */
+export const forgetUnsent = (uid: string, exceptKeyId?: string) => clearOutbox(uid, exceptKeyId).catch((e) => console.warn(e))
+
 const PLAIN_COPY_KEY = 'tutorweek:plain-copy'
 
 function setPlainCopyLeft(left: boolean) {
@@ -362,7 +373,7 @@ const pendingWritesSent = (ms = 20_000) => within(ms, waitForPendingWrites(getAp
 async function within<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Firestore does not answer')), ms)
+    timer = setTimeout(() => reject(Object.assign(new Error('Firestore does not answer'), { code: 'unavailable' })), ms)
   })
   try {
     return await Promise.race([work, timeout])
@@ -461,6 +472,7 @@ export function keyAccess(uid: string): KeyAccess {
       const { docs } = await getDocsFromServer(sealedCol(uid))
       for (const some of chunks(docs)) await deleteAll(some.map((d) => d.ref))
       await deleteAll([doc(db, 'users', uid, 'meta', 'calendar'), vaultRef(uid)])
+      await forgetUnsent(uid)
     },
     watchKey: (keyId, onChange) => watchKeyChange(uid, keyId, onChange),
   }
@@ -542,6 +554,7 @@ export function accountDeletion(uid: string): AccountDeletion {
       // whatever another device has written meanwhile: after the account nobody could delete it
       await deleteRecords(uid)
       await dropOfflineCopy()
+      await forgetUnsent(uid)
       forgetDeviceKey(uid)
       stopSpareKeyReminder(uid)
       forgetToken()
@@ -603,7 +616,7 @@ export function watchKeyChange(uid: string, keyId: string, onChange: () => void)
 /** users/{uid}/records/{name} */
 export function sealedRecords(uid: string, keyId: string): SealedRecords {
   return {
-    watch(cb) {
+    watch(cb, onSynced) {
       let shown = false
       let waiting: ReturnType<typeof setTimeout> | undefined
       const stop = onSnapshot(
@@ -611,7 +624,7 @@ export function sealedRecords(uid: string, keyId: string): SealedRecords {
         // with these the server's word that there really are no records comes as well
         { includeMetadataChanges: true },
         (snap) => {
-          if (shown && snap.docChanges().length === 0) return
+          if (shown && snap.docChanges().length === 0) return onSynced?.(!snap.metadata.fromCache)
           // nothing on this device and no answer from the server: an empty app would look as if the data was lost
           if (!shown && snap.empty && snap.metadata.fromCache) {
             waiting ??= setTimeout(() => reportDataError('load', new Error('No records on this device, no connection')), 4000)
@@ -620,6 +633,7 @@ export function sealedRecords(uid: string, keyId: string): SealedRecords {
           shown = true
           clearTimeout(waiting)
           cb(snap.docs.map((d) => ({ name: d.id, text: (d.data() as { text: string }).text })))
+          onSynced?.(!snap.metadata.fromCache)
         },
         (e) => {
           clearTimeout(waiting)
@@ -631,9 +645,30 @@ export function sealedRecords(uid: string, keyId: string): SealedRecords {
         stop()
       }
     },
-    // not awaited on purpose: offline writes resolve only after reaching the server
-    set: ({ name, text }) => void setDoc(doc(sealedCol(uid), name), { text }).catch((e) => reportDataError('save', e)),
-    remove: (name) => void deleteDoc(doc(sealedCol(uid), name)).catch((e) => reportDataError('save', e)),
+    async fetch() {
+      const { docs } = await getDocsFromServer(sealedCol(uid))
+      return docs.map((d) => ({ name: d.id, text: (d.data() as { text: string }).text }))
+    },
+    exchange(names, decide) {
+      const checkUse = () => {
+        if (isDeleting(uid)) throw new NotInUse('The account is being deleted')
+      }
+      checkUse()
+      const work = runTransaction(getApp().db, async (tx) => {
+        const refs = names.map((name) => doc(sealedCol(uid), name))
+        const [meta, ...docs] = await Promise.all([vaultRef(uid), ...refs].map((ref) => tx.get(ref)))
+        // records sealed with a replaced key would open nowhere
+        if ((meta.data() as VaultMeta | undefined)?.keyId !== keyId) throw new NotInUse('The key has changed')
+        const changes = await decide(new Map(docs.map((d) => [d.id, d.exists() ? (d.data() as { text: string }).text : null])))
+        checkUse()
+        for (const [name, text] of changes) {
+          const ref = doc(sealedCol(uid), name)
+          if (text === null) tx.delete(ref)
+          else tx.set(ref, { text })
+        }
+      })
+      return within(30_000, work)
+    },
     async discard(names) {
       for (const some of chunks(names)) {
         await runTransaction(getApp().db, async (tx) => {
