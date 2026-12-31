@@ -1,19 +1,38 @@
 import { useState } from 'react'
 import { backupName, saveFile } from '../data/backup'
+import type { LostChange } from '../data/lostChanges'
 import type { Store } from '../data/store'
+import type { AppData } from '../domain/types'
 import { t } from '../i18n'
 import { confirmAction, toast } from '../ui/format'
 import { Button } from '../ui/kit'
+import { lostChangeText } from './lostChangeText'
+
+const LOST_SHOWN = 5
 
 /** Lasting problems, shown over the app until dealt with. */
-export function Notices({ store, stale, sealed }: { store: Store; stale: boolean; sealed: boolean }) {
+export function Notices({
+  store,
+  data,
+  stale,
+  sealed,
+  lost,
+  onLostRead,
+}: {
+  store: Store
+  data: AppData
+  stale: boolean
+  sealed: boolean
+  lost: LostChange[]
+  onLostRead: () => void
+}) {
   const [unreadable, setUnreadable] = useState(() => store.unreadable?.() ?? null)
   // hiding the warning leaves the data as old as it was: it returns on the next start if still true
   const [staleHidden, setStaleHidden] = useState(false)
   const showStale = stale && !staleHidden
   const [sealedHidden, setSealedHidden] = useState(false)
   const showSealed = sealed && !sealedHidden
-  if (!showStale && !showSealed && unreadable === null) return null
+  if (!showStale && !showSealed && unreadable === null && lost.length === 0) return null
 
   const save = (text: string) =>
     saveFile(backupName('txt', 'unreadable'), text, 'text/plain').then(
@@ -43,6 +62,20 @@ export function Notices({ store, stale, sealed }: { store: Store; stale: boolean
 
   return (
     <div role="alert" className="fixed left-4 right-[calc(1rem+var(--scrollbar-gap))] bottom-24 z-40 mx-auto max-w-sm space-y-2">
+      {lost.length > 0 && (
+        <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
+          <p className="font-semibold">{t.conflicts.title}</p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto wrap-anywhere">
+            {lost.slice(0, LOST_SHOWN).map((change, i) => (
+              <li key={i}>{lostChangeText(change, data)}</li>
+            ))}
+            {lost.length > LOST_SHOWN && <li>{t.conflicts.more(lost.length - LOST_SHOWN)}</li>}
+          </ul>
+          <Button size="sm" variant="primary" className="w-full" onClick={onLostRead}>
+            {t.conflicts.ok}
+          </Button>
+        </div>
+      )}
       {showStale && (
         <div className="space-y-2 rounded-2xl bg-amber-50 p-3 text-sm text-amber-900 shadow-xl dark:bg-amber-950 dark:text-amber-100">
           <p>{t.failure.stale}</p>
