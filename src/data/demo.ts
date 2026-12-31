@@ -1,6 +1,6 @@
 import { addDays, combine, startOfWeek } from '../domain/dates'
 import { scheduleLessonId } from '../domain/occurrences'
-import type { AppData, Break, CollectionName, DateStr, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
+import type { AppData, Break, CollectionName, DateStr, Goal, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
 import { t } from '../i18n'
 import { COLLECTIONS, type Store } from './store'
 
@@ -229,7 +229,25 @@ export function buildDemoData(today: DateStr): AppData {
     note('demo-nt-5', 'demo-st-maksym', day(5, 6), '10:50', text.notes.reading),
   ]
 
-  return { subjects, students, schedules, lessons, payments, breaks, notes }
+  const goal = (id: string, studentId: string, title: string, extra: Partial<Goal> & { learnt?: [string, DateStr][]; open?: string[] }): Goal => {
+    const { learnt = [], open = [], ...rest } = extra
+    const topics = [...learnt.map(([title, doneAt]) => ({ title, doneAt })), ...open.map((title) => ({ title }))]
+    return { id, studentId, title, state: 'now', order: 1, topics: topics.map((x, i) => ({ id: `${id}-t${i + 1}`, order: i + 1, ...x })), demo: true, ...rest }
+  }
+  const goals: Goal[] = [
+    goal('demo-gl-petro-1', 'demo-st-petro', text.goals.catchUp, {
+      subjectId: 'demo-sub-math',
+      startedAt: day(1, 1),
+      learnt: [[text.topics.fractions, day(3, 4)], [text.topics.percentages, day(5, 4)]],
+      open: [text.topics.equations, text.topics.proportions, text.topics.areas],
+    }),
+    goal('demo-gl-petro-2', 'demo-st-petro', text.goals.nine, { subjectId: 'demo-sub-math', state: 'next', order: 2 }),
+    goal('demo-gl-petro-3', 'demo-st-petro', text.goals.ten, { subjectId: 'demo-sub-math', state: 'next', order: 3 }),
+    goal('demo-gl-petro-0', 'demo-st-petro', text.goals.tables, { subjectId: 'demo-sub-math', state: 'done', order: 0, startedAt: day(0, 1), doneAt: day(1, 1) }),
+    goal('demo-gl-oleh-1', 'demo-st-oleh', text.goals.exam, { startedAt: day(0, 2), open: [text.topics.geometry, text.topics.essay] }),
+  ]
+
+  return { subjects, students, schedules, lessons, payments, breaks, notes, goals }
 }
 
 export function isEmpty(data: AppData) {
@@ -285,7 +303,7 @@ export function withoutDemo(data: AppData): AppData {
  */
 export async function removeDemoData(store: Store, data: AppData) {
   const goes = demoFilter(data)
-  const inUse = new Set([...data.schedules, ...data.lessons].filter((d) => !goes(d)).map((d) => d.subjectId))
+  const inUse = new Set([...data.schedules, ...data.lessons, ...data.goals].filter((d) => !goes(d)).map((d) => d.subjectId))
   for (const subject of data.subjects) {
     if (subject.demo && inUse.has(subject.id)) await store.put('subjects', { ...subject, demo: undefined })
   }

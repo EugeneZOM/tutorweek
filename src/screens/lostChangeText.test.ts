@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { emptyData } from '../data/store'
-import type { Lesson, Payment, Schedule, Student } from '../domain/types'
+import type { Goal, Lesson, Payment, Schedule, Student } from '../domain/types'
 import { lostChangeText } from './lostChangeText'
 
 const anna: Student = { id: 's1', name: 'Анна', prices: [], archived: false }
@@ -20,4 +20,14 @@ it('names the record and what was not applied', () => {
   expect(text[1]).toMatch(/^Анна, заняття, .*1 грудня 2020, 10:00: лишилася .*\(час, статус або ціна\)/)
   expect(text[2]).toMatch(/^Анна, розклад, щопонеділка/)
   expect(text[3]).toMatch(/^оплата, 500.*видалено на іншому пристрої/)
+})
+
+it('names the topics that went with a goal deleted elsewhere', () => {
+  const goal: Goal = {
+    id: 'g', studentId: 's1', title: 'Отримати 9', state: 'now', order: 1,
+    topics: [{ id: 'a', title: 'Дроби', order: 1 }, { id: 'b', title: 'Відсотки', order: 2, doneAt: '2020-12-01' }, { id: 'c', title: 'Площі', order: 3 }],
+  }
+  expect(lostChangeText({ collection: 'goals', doc: goal, reason: 'deleted', parts: [] }, data)).toMatch(/Отримати 9.*видалено на іншому пристрої.*: Дроби, Площі\./)
+  const bare: Goal = { ...goal, topics: [] }
+  expect(lostChangeText({ collection: 'goals', doc: bare, reason: 'deleted', parts: [] }, data)).toMatch(/не збережено\.$/)
 })

@@ -43,6 +43,9 @@ export const IconWallet = (p: P) => (
 export const IconPackage = (p: P) => (
   <Base {...p}><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3ZM4 7.5l8 4.5 8-4.5M12 12v9" /></Base>
 )
+export const IconTarget = (p: P) => (
+  <Base {...p}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12h.01" /></Base>
+)
 export const IconUndo = (p: P) => (
   <Base {...p}><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></Base>
 )

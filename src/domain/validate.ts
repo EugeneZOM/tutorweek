@@ -33,6 +33,8 @@ const shape = (fields: Record<string, Check>): Check => (v) =>
 const price = shape({ from: (v) => v === '' || date(v), amount: (v) => v === null || (typeof v === 'number' && !(v < 0)) })
 const contact = shape({ id: text, role: text, name: optional(text), telegram: optional(text), phone: optional(text), birthday: optional(date) })
 
+const topic = shape({ id: text, title: text, note: optional(text), order: number, doneAt: optional(date) })
+
 const RECORDS: Record<CollectionName, Check> = {
   subjects: shape({ id: text, name: text, color: oneOf('indigo', 'sky', 'emerald', 'amber', 'rose', 'fuchsia', 'teal', 'orange') }),
   students: shape({
@@ -72,6 +74,17 @@ const RECORDS: Record<CollectionName, Check> = {
   }),
   breaks: shape({ id: text, from: date, to: date, studentId: optional(text), reason: optional(text) }),
   notes: shape({ id: text, date: dateTime, text, studentId: optional(text) }),
+  goals: shape({
+    id: text,
+    studentId: text,
+    title: text,
+    subjectId: optional(text),
+    state: oneOf('now', 'next', 'done'),
+    order: number,
+    startedAt: optional(date),
+    doneAt: optional(date),
+    topics: listOf(topic),
+  }),
 }
 
 export function isValidRecord(collection: CollectionName, record: unknown): boolean {
@@ -88,7 +101,7 @@ export interface BrokenRecord {
 
 export function describeRecord(collection: CollectionName, record: unknown): BrokenRecord {
   const r = (record && typeof record === 'object' ? record : {}) as Fields
-  const known = [r.name, r.text, r.date, r.start, r.from, r.id].find((v) => typeof v === 'string' && v !== '')
+  const known = [r.name, r.title, r.text, r.date, r.start, r.from, r.id].find((v) => typeof v === 'string' && v !== '')
   return { collection, id: typeof r.id === 'string' ? r.id : undefined, label: String(known ?? '?').slice(0, 30) }
 }
 

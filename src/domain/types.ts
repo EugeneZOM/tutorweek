@@ -63,6 +63,34 @@ export interface Note extends DemoFlag {
   text: string
 }
 
+/** What the student is to learn on the way to a goal. */
+export interface Topic {
+  id: string
+  title: string
+  note?: string
+  /** place in the goal's list */
+  order: number
+  /** when it was learnt */
+  doneAt?: DateStr
+}
+
+/** Being worked on, planned for later, or reached. */
+export type GoalState = 'now' | 'next' | 'done'
+
+/** What a student comes to the lessons for: "catch up with school", "get a 9". */
+export interface Goal extends DemoFlag {
+  id: string
+  studentId: string
+  title: string
+  subjectId?: string
+  state: GoalState
+  /** place among the student's goals */
+  order: number
+  startedAt?: DateStr
+  doneAt?: DateStr
+  topics: Topic[]
+}
+
 export interface Schedule extends DemoFlag {
   id: string
   studentId: string
@@ -137,6 +165,7 @@ export interface AppData {
   payments: Payment[]
   breaks: Break[]
   notes: Note[]
+  goals: Goal[]
 }
 
 export type CollectionName = keyof AppData

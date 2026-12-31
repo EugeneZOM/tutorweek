@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, confirmAction, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
+import { holdPlace } from './motion'
 import { useSheetDrag } from './sheetDrag'
 import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 
@@ -188,13 +189,21 @@ export function Sheet({
           dialog
             ? cx('max-w-sm rounded-3xl p-6', closing ? 'animate-dialog-out' : 'animate-dialog-in')
             : cx(
-                'max-h-[92dvh] max-w-lg rounded-t-[28px] px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:rounded-[28px]',
+                // the scroll padding keeps a focused field out from under the fixed header and SheetAction
+                'max-h-[92dvh] max-w-lg scroll-pt-24 scroll-pb-32 rounded-t-[28px] sm:rounded-[28px]',
                 closing ? 'animate-sheet-out' : !dragged && 'animate-sheet-in',
               ),
         )}
       >
-        {/* the grab area: reaches the edges of the sheet */}
-        <div {...(dialog ? undefined : handlers)} className={cx('mb-5', !dialog && '-mx-5 -mt-2 touch-none px-5')}>
+        {/* the grab area: reaches the edges of the sheet and stays in place while the content scrolls and fades out under it */}
+        <div
+          {...(dialog ? undefined : handlers)}
+          className={
+            dialog
+              ? 'mb-5'
+              : 'sticky top-0 z-10 touch-none bg-white px-5 pb-3 after:pointer-events-none after:absolute after:inset-x-0 after:top-[calc(100%-1px)] after:h-2.5 after:bg-linear-to-b after:from-white after:to-transparent dark:bg-slate-900 dark:after:from-slate-900'
+          }
+        >
           {!dialog && (
             <div data-grab className="-mx-5 cursor-grab pt-2 pb-3 active:cursor-grabbing">
               <div className="mx-auto h-1.5 w-10 rounded-full bg-slate-200 dark:bg-slate-700" />
@@ -216,10 +225,32 @@ export function Sheet({
             )}
           </div>
         </div>
-        {typeof children === 'function' ? children(close) : children}
+        <div className={cx(!dialog && 'isolate px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]')}>
+          {typeof children === 'function' ? children(close) : children}
+        </div>
       </div>
     </div>,
     document.body,
+  )
+}
+
+/**
+ * The main button of a sheet: stays at the bottom while the content above it scrolls.
+ * Must be a direct child of the block with the sheet's content; what follows it shows up at the end of the scroll.
+ * On a very low screen it scrolls along, to leave room for the fields.
+ */
+export function SheetAction({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className={cx(
+        'sticky bottom-0 -mx-5 -mt-3 bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] dark:bg-slate-900 [@media(max-height:480px)]:relative',
+        'before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[calc(100%-1px)] before:h-2.5 before:bg-linear-to-t before:from-white before:to-transparent dark:before:from-slate-900',
+        // its bottom padding lies over the sheet's own, or under what follows
+        '-mb-[calc(1.25rem+env(safe-area-inset-bottom))] not-last:-mb-[env(safe-area-inset-bottom)] [&~*]:relative',
+      )}
+    >
+      {children}
+    </div>
   )
 }
 
@@ -327,7 +358,7 @@ export function Segmented<T extends string | number>({
   const idx = Math.max(0, options.findIndex((o) => o.value === value))
   const n = options.length
   return (
-    <div role="group" className="relative grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
+    <div role="group" className="relative isolate grid rounded-2xl bg-slate-200/60 p-1 dark:bg-slate-800" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
       <div
         className="absolute top-1 bottom-1 left-1 rounded-xl bg-white shadow-sm transition-transform duration-300 ease-(--ease-spring) dark:bg-slate-600"
         style={{ width: `calc((100% - 0.5rem) / ${n})`, transform: `translateX(${idx * 100}%)` }}
@@ -567,11 +598,52 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   )
 }
 
+const FOLD_MS = 240
+
+/** Part of a page that unfolds and folds away; `children` stay the same when closed. */
+export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {
+  const [state, setState] = useState<'closed' | 'moving' | 'open'>(open ? 'open' : 'closed')
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setState('moving')
+  }
+  useEffect(() => {
+    if (state !== 'moving') return
+    const timer = setTimeout(() => setState(open ? 'open' : 'closed'), FOLD_MS)
+    return () => clearTimeout(timer)
+  }, [state, open])
+  if (state === 'closed') return null
+  return (
+    <div className={cx('grid', state === 'moving' && (open ? 'animate-fold-in' : 'animate-fold-out'))} inert={!open}>
+      {/* once open, shadows of cards inside may stick out */}
+      <div className={cx('min-h-0 min-w-0', state === 'moving' && 'overflow-hidden', className)}>{children}</div>
+    </div>
+  )
+}
+
+/** Under a shortened list: shows the rest of it and folds it back. */
+export function ShowMore({ open, onToggle, more, less }: { open: boolean; onToggle: (open: boolean) => void; more: ReactNode; less: ReactNode }) {
+  return (
+    <button
+      className="min-h-11 w-full text-sm font-medium text-indigo-600 dark:text-indigo-400"
+      aria-expanded={open}
+      onClick={(e) => {
+        // folding a long list pulls the page up from under the user: stay at its end
+        if (open) holdPlace(e.currentTarget, FOLD_MS + 60)
+        onToggle(!open)
+      }}
+    >
+      {open ? less : more}
+    </button>
+  )
+}
+
 export function Hint({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-2.5 rounded-2xl bg-indigo-50/80 p-3.5 text-[13px] leading-relaxed text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">
       <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-      <div>{children}</div>
+      <div className="min-w-0 wrap-anywhere">{children}</div>
     </div>
   )
 }

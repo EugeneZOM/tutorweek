@@ -488,7 +488,7 @@ export function chargedByResume(data: AppData, student: Student, resumeOn: DateS
 
 /** Everything kept about a student, the student last: an interrupted removal must not leave records without one. */
 export function recordsOf(data: AppData, studentId: string): { collection: CollectionName; id: string }[] {
-  const own = (['notes', 'breaks', 'payments', 'lessons', 'schedules'] as const).flatMap((collection) =>
+  const own = (['goals', 'notes', 'breaks', 'payments', 'lessons', 'schedules'] as const).flatMap((collection) =>
     (data[collection] as { id: string; studentId?: string }[]).filter((r) => r.studentId === studentId).map(({ id }) => ({ collection, id })),
   )
   return [...own, { collection: 'students', id: studentId }]

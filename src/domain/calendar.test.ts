@@ -15,7 +15,7 @@ const data: AppData = {
   lessons: [{ id: 's_2026-01-12', studentId: 'a', scheduleId: 's', start: '2026-01-12T16:00', duration: 60, status: 'cancelled' }],
   breaks: [{ id: 'b', from: '2026-01-19', to: '2026-01-19' }],
   payments: [],
-  notes: [],
+  notes: [], goals: [],
 }
 
 describe('calendar', () => {

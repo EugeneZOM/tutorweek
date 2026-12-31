@@ -9,7 +9,7 @@ import type { Student } from '../domain/types'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
-import { Button, Field, Hint, Input, Sheet, Warning } from '../ui/kit'
+import { Button, Field, Hint, Input, Sheet, SheetAction, Warning } from '../ui/kit'
 
 /**
  * "The student stops studying": schedules end on the chosen day, planned lessons after it are removed,
@@ -132,15 +132,17 @@ export function EndStudiesSheet({ student, onClose, onRefund, onArchived }: { st
             </span>
           </button>
 
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!end || end < EARLIEST_START}
-            onClick={() => void finish(close)}
-          >
-            {t.endStudies.button}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!end || end < EARLIEST_START}
+              onClick={() => void finish(close)}
+            >
+              {t.endStudies.button}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>
@@ -202,29 +204,31 @@ export function ResumeSheet({ student: saved, onClose }: { student: Student; onC
               <Rich text={billedText()} />
             </Warning>
           )}
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!valid}
-            onClick={async () => {
-              if (billed.count > 0) {
-                const ok = await confirmAction({ title: t.endStudies.billedTitle, message: billedText().replace(/\*\*/g, ''), confirmLabel: t.endStudies.billedConfirm, cancelLabel: t.common.back })
-                if (!ok) return
-              }
-              const plan = planResume(data, student, date, restore)
-              for (const s of plan.close) void store.put('schedules', s)
-              for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
-              for (const l of plan.detach) void store.put('lessons', l)
-              void store.put('students', plan.student)
-              // the day lessons actually start: restored ones at once, else the first day added for later
-              const start = restore && slots.length ? date : addedFrom
-              toast(start ? t.endStudies.resumed(formatDayShort(start)) : t.endStudies.resumedNoSlots)
-              close()
-            }}
-          >
-            {t.endStudies.resume}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!valid}
+              onClick={async () => {
+                if (billed.count > 0) {
+                  const ok = await confirmAction({ title: t.endStudies.billedTitle, message: billedText().replace(/\*\*/g, ''), confirmLabel: t.endStudies.billedConfirm, cancelLabel: t.common.back })
+                  if (!ok) return
+                }
+                const plan = planResume(data, student, date, restore)
+                for (const s of plan.close) void store.put('schedules', s)
+                for (const s of plan.create) void store.put('schedules', { ...s, id: newId() })
+                for (const l of plan.detach) void store.put('lessons', l)
+                void store.put('students', plan.student)
+                // the day lessons actually start: restored ones at once, else the first day added for later
+                const start = restore && slots.length ? date : addedFrom
+                toast(start ? t.endStudies.resumed(formatDayShort(start)) : t.endStudies.resumedNoSlots)
+                close()
+              }}
+            >
+              {t.endStudies.resume}
+            </Button>
+          </SheetAction>
         </div>
       )}
     </Sheet>

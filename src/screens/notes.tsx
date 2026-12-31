@@ -7,7 +7,7 @@ import type { Note, Student } from '../domain/types'
 import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
-import { Avatar, Button, Card, Empty, Input, Section, Sheet } from '../ui/kit'
+import { Avatar, Button, Card, Empty, Fold, Input, Section, Sheet, SheetAction, ShowMore } from '../ui/kit'
 import { LessonSheet } from './LessonSheet'
 
 /** A note shown in a feed: a free note or a lesson's note. */
@@ -107,22 +107,21 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
   const feed = useFeed(student.id)
   const [all, setAll] = useState(false)
   const [editing, setEditing] = useState<Note | null>(null)
-  const shown = all ? feed : feed.slice(0, 5)
+  const row = (it: (typeof feed)[number]) => (
+    <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
+  )
   return (
     <Section title={t.notes.title}>
       <Composer key={student.id} studentId={student.id} placeholder={t.notes.newAboutStudent} />
       {feed.length > 0 && (
-        <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-          {shown.map((it) => (
-            <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
-          ))}
+        <Card className="p-0">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">{feed.slice(0, 5).map(row)}</div>
+          <Fold open={all && feed.length > 5} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
+            {feed.slice(5).map(row)}
+          </Fold>
         </Card>
       )}
-      {feed.length > 5 && !all && (
-        <button className="w-full py-1 text-sm font-medium text-indigo-600 dark:text-indigo-400" onClick={() => setAll(true)}>
-          {t.common.showAll(feed.length)}
-        </button>
-      )}
+      {feed.length > 5 && <ShowMore open={all} onToggle={setAll} more={t.common.showAll(feed.length)} less={t.common.showLess} />}
       {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
     </Section>
   )
@@ -214,19 +213,21 @@ function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
             rows={5}
             className="block w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-base outline-none focus:border-indigo-400 focus:bg-white dark:border-slate-700 dark:bg-slate-800"
           />
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!text.trim() || text === note.text}
-            onClick={() => {
-              void store.put('notes', { ...note, text: text.trim() })
-              toast(t.common.saved)
-              close()
-            }}
-          >
-            {t.common.save}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!text.trim() || text === note.text}
+              onClick={() => {
+                void store.put('notes', { ...note, text: text.trim() })
+                toast(t.common.saved)
+                close()
+              }}
+            >
+              {t.common.save}
+            </Button>
+          </SheetAction>
           <Button
             variant="danger"
             size="sm"

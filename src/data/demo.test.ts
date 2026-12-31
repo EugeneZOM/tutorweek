@@ -33,10 +33,15 @@ describe('trial mode', () => {
       subjects: [
         { id: 'used', name: 'A', color: 'sky', demo: true },
         { id: 'unused', name: 'B', color: 'sky', demo: true },
+        { id: 'goal', name: 'C', color: 'sky', demo: true },
       ],
       students: [student('d', true), student('r')],
       schedules: [{ id: 's', studentId: 'r', weekday: 1, time: '10:00', duration: 60, from: '2026-01-01', subjectId: 'used' }],
+      goals: [
+        { id: 'g', studentId: 'r', title: 'G', subjectId: 'goal', state: 'now', order: 1, topics: [] },
+        { id: 'dg', studentId: 'd', title: 'D', subjectId: 'unused', state: 'now', order: 1, topics: [] },
+      ],
     })
-    expect(calls).toEqual(['put subjects used', 'remove subjects unused', 'remove students d'])
+    expect(calls).toEqual(['put subjects used', 'put subjects goal', 'remove subjects unused', 'remove students d', 'remove goals dg'])
   })
 })

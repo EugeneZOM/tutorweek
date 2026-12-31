@@ -11,7 +11,7 @@ import { LanguagePicker } from '../ui/LanguagePicker'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons'
-import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet } from '../ui/kit'
+import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet, SheetAction } from '../ui/kit'
 import { COLOR_ORDER, SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
@@ -276,6 +276,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
     if (!ok) return
     for (const s of data.schedules) if (s.subjectId === subject.id) void store.put('schedules', { ...s, subjectId: undefined })
     for (const l of data.lessons) if (l.subjectId === subject.id) void store.put('lessons', { ...l, subjectId: undefined })
+    for (const g of data.goals) if (g.subjectId === subject.id) void store.put('goals', { ...g, subjectId: undefined })
     void store.remove('subjects', subject.id)
     toast(t.settings.subjectDeleted)
     close()
@@ -315,19 +316,21 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
               ))}
             </div>
           </Field>
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!name.trim() || duplicate}
-            onClick={() => {
-              void store.put('subjects', { ...(subject ?? { id: newId() }), name: name.trim(), color } satisfies Subject)
-              toast(subject ? t.common.saved : t.settings.subjectAdded)
-              close()
-            }}
-          >
-            {subject ? t.common.save : t.settings.addSubject}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!name.trim() || duplicate}
+              onClick={() => {
+                void store.put('subjects', { ...(subject ?? { id: newId() }), name: name.trim(), color } satisfies Subject)
+                toast(subject ? t.common.saved : t.settings.subjectAdded)
+                close()
+              }}
+            >
+              {subject ? t.common.save : t.settings.addSubject}
+            </Button>
+          </SheetAction>
           {subject && (
             <Button variant="danger" size="sm" className="w-full" onClick={() => remove(close)}>
               <IconTrash className="h-4 w-4" /> {t.settings.deleteSubject}

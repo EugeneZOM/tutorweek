@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { AppData, Lesson, Payment, Student } from '../domain/types'
+import { addTopics, editTopic, moveTopic, openTopics, topicsOf } from '../domain/goals'
+import type { AppData, Goal, Lesson, Payment, Student } from '../domain/types'
 import { EncryptedStore, type SealedRecord, type SealedRecords } from './encryptedStore'
 import { onDataError } from './errors'
 import { onLostChanges, type LostChange } from './lostChanges'
@@ -239,6 +240,23 @@ describe('two devices', () => {
     await b.sent()
     a.net.online()
     await same(a, b, (d) => expect(d.students[0]).toMatchObject({ phone: '2', prices: [{ amount: 500 }, { amount: 700 }] }))
+    expect(lost).toEqual([])
+  })
+
+  it('keep topics learnt, added and moved in one goal on both', async () => {
+    const [a, b] = await pair()
+    const goal: Goal = { id: 'g1', studentId: 's1', title: 'Exam', state: 'now', order: 1, topics: ['x', 'y', 'z'].map((id, i) => ({ id, title: id, order: i + 1 })) }
+    await a.store.put('goals', goal)
+    await vi.waitFor(() => expect(b.data().goals).toHaveLength(1))
+    a.net.offline()
+    await a.store.put('goals', editTopic(goal, 'x', { doneAt: '2026-12-01' }))
+    await b.store.put('goals', addTopics(moveTopic(goal, 'z', -1), ['new'], () => 'n'))
+    await b.sent()
+    a.net.online()
+    await same(a, b, (d) => {
+      expect(topicsOf(d.goals[0]).map((x) => x.id)).toEqual(['x', 'z', 'y', 'n'])
+      expect(openTopics(d.goals[0]).map((x) => x.id)).toEqual(['z', 'y', 'n'])
+    })
     expect(lost).toEqual([])
   })
 

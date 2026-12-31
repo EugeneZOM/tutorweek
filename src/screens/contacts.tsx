@@ -8,7 +8,7 @@ import type { Contact, Student } from '../domain/types'
 import { roleLabel, t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
-import { Button, Card, Empty, Field, Input, Section, Sheet } from '../ui/kit'
+import { Button, Card, Empty, Field, Input, Section, Sheet, SheetAction } from '../ui/kit'
 
 const ROLES = ['Мама', 'Тато', 'Бабуся', 'Дідусь']
 
@@ -196,32 +196,34 @@ function ContactSheet({ student, contact, onClose }: { student: Student; contact
           <Field label={t.common.note}>
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.contacts.notePlaceholder} />
           </Field>
-          <Button
-            variant="primary"
-            size="lg"
-            className="w-full"
-            disabled={!finalRole || finalRole === 'Інше'}
-            onClick={() => {
-              const c: Contact = {
-                id: contact && contact.id !== 'legacy' ? contact.id : newId(),
-                role: finalRole,
-                name: name.trim() || undefined,
-                phone: phone.trim() || undefined,
-                telegram: telegramName(telegram) || undefined,
-                email: email.trim() || undefined,
-                birthday: birthday || undefined,
-                note: note.trim() || undefined,
-              }
-              const list = contactsOf(student).filter((x) => x.id !== contact?.id)
-              const idx = contactsOf(student).findIndex((x) => x.id === contact?.id)
-              list.splice(idx >= 0 ? idx : list.length, 0, c)
-              saveList(list)
-              toast(contact ? t.contacts.saved : t.contacts.added)
-              close()
-            }}
-          >
-            {t.common.save}
-          </Button>
+          <SheetAction>
+            <Button
+              variant="primary"
+              size="lg"
+              className="w-full"
+              disabled={!finalRole || finalRole === 'Інше'}
+              onClick={() => {
+                const c: Contact = {
+                  id: contact && contact.id !== 'legacy' ? contact.id : newId(),
+                  role: finalRole,
+                  name: name.trim() || undefined,
+                  phone: phone.trim() || undefined,
+                  telegram: telegramName(telegram) || undefined,
+                  email: email.trim() || undefined,
+                  birthday: birthday || undefined,
+                  note: note.trim() || undefined,
+                }
+                const list = contactsOf(student).filter((x) => x.id !== contact?.id)
+                const idx = contactsOf(student).findIndex((x) => x.id === contact?.id)
+                list.splice(idx >= 0 ? idx : list.length, 0, c)
+                saveList(list)
+                toast(contact ? t.contacts.saved : t.contacts.added)
+                close()
+              }}
+            >
+              {t.common.save}
+            </Button>
+          </SheetAction>
           {contact && (
             <Button
               variant="danger"
