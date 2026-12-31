@@ -55,7 +55,7 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
                 <NameLine name={who.title} studentId={e.studentId} className="font-semibold" />
                 <div className="text-xs text-muted wrap-anywhere">
                   {t.birthdays.turns(yearsWord(e.age))}
-                  {who.sub && ` · ${who.sub}`}
+                  {who.sub && `\u00a0· ${who.sub}`}
                 </div>
               </div>
               <div className="shrink-0 text-right">

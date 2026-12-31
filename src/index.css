@@ -155,9 +155,7 @@ label {
   text-wrap: balance;
 }
 
-p,
-dd,
-li {
+body {
   text-wrap: pretty;
 }
 

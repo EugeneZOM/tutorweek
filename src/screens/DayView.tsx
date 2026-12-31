@@ -201,7 +201,7 @@ export function DayView({
                 {breakEmoji(vacation.reason) === '🏖️' ? <div className="-my-1 -ml-1 w-24 shrink-0"><BeachScene /></div> : <span className="text-3xl">{breakEmoji(vacation.reason)}</span>}
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold">{t.day.yourBreak(vacation.reason ? reasonLabel(vacation.reason) : t.day.vacationWord)}</div>
-                  <div className="text-sm text-white">{formatRange(vacation.from, vacation.to)} · {t.day.noScheduled}</div>
+                  <div className="text-sm text-white">{formatRange(vacation.from, vacation.to)}{'\u00a0· '}{t.day.noScheduled}</div>
                 </div>
               </div>
             )}
@@ -283,7 +283,7 @@ export function DayView({
                   <NameLine name={students.get(o.studentId)?.name} studentId={o.studentId} className="text-sm font-semibold text-muted" />
                   <span className="text-xs text-amber-700 dark:text-amber-400">
                     {t.day.movedTo(`${shortDay(datePart(o.start))}, ${timePart(o.start)}`)}
-                    {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${t.status[o.effectiveStatus].toLowerCase()}`}
+                    {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && `\u00a0· ${t.status[o.effectiveStatus].toLowerCase()}`}
                   </span>
                 </span>
                 <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />

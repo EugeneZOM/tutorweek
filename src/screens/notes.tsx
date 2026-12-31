@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
@@ -33,7 +34,7 @@ function useFeed(studentId?: string | null) {
 }
 
 function whenText(at: string) {
-  return `${formatDayShort(datePart(at))} ${at.slice(0, 4) !== nowStr().slice(0, 4) ? at.slice(0, 4) + ' ' : ''}· ${timePart(at)}`
+  return tidy(`${formatDayShort(datePart(at))} ${at.slice(0, 4) !== nowStr().slice(0, 4) ? at.slice(0, 4) + ' ' : ''}· ${timePart(at)}`)
 }
 
 /** Textarea + button to add a note. */
@@ -95,10 +96,10 @@ function FeedRow({ item, showStudent, onOpenNote, onOpenLesson }: { item: FeedIt
       )}
       <div className="min-w-0 flex-1">
         <div className="text-xs text-muted">
-          {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? t.notes.general} · </span>}
+          {showStudent && <span className="font-semibold text-slate-700 dark:text-slate-200">{student?.name ?? t.notes.general}{'\u00a0· '}</span>}
           {item.kind === 'lesson' ? t.notes.ofLesson(formatDayShort(datePart(item.at)), timePart(item.at)) : whenText(item.at)}
         </div>
-        <div className="mt-0.5 text-[15px] leading-snug whitespace-pre-wrap">{item.kind === 'note' ? item.note.text : item.lesson.note}</div>
+        <div className="mt-0.5 text-[15px] leading-snug whitespace-pre-wrap">{tidy((item.kind === 'note' ? item.note.text : item.lesson.note) ?? '')}</div>
       </div>
     </button>
   )
@@ -206,7 +207,7 @@ function NoteSheet({ note, onClose }: { note: Note; onClose: () => void }) {
   const [text, setText] = useState(note.text)
   const student = data.students.find((s) => s.id === note.studentId)
   return (
-    <Sheet title={t.notes.one} subtitle={`${student?.name ?? t.notes.general} · ${whenText(note.date)}`} onClose={onClose}>
+    <Sheet title={t.notes.one} subtitle={`${student?.name ?? t.notes.general}\u00a0· ${whenText(note.date)}`} onClose={onClose}>
       {(close) => (
         <div className="space-y-4">
           <textarea

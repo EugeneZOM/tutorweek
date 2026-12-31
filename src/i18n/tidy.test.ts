@@ -15,6 +15,7 @@ describe('unbreakable spaces', () => {
     expect(shown(tidy('Тривалість 20 хв — це 100 ₴'))).toBe('Тривалість 20_хв_— це_100_₴')
     expect(shown(tidy('хоча б раз на місяць'))).toBe('хоча_б раз на_місяць')
     expect(shown(tidy('ключ на Google Drive'))).toBe('ключ на_Google_Drive')
+    expect(shown(tidy('2 грудня 2026 · 12 років'))).toBe('2_грудня_2026_· 12_років')
     expect(shown(tidy('Save it to a file'))).toBe('Save it_to_a_file')
   })
   it('are not put after the end of a longer word', () => {

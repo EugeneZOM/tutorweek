@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { isCurrentSlot, studentSubjects } from './studentUtils'
 import { TrialTag } from './TrialTag'
 import { telegramName, telegramUrl, telUrl } from './contactUtils'
@@ -138,7 +139,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
         <span className="text-[15px]">
           <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
-          <span className="text-muted"> · {timePart(o.start)}</span>
+          <span className="text-muted">{'\u00a0· '}{timePart(o.start)}</span>
         </span>
         <span className="flex gap-1">
           {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
@@ -233,7 +234,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
                       <SubjectBadge subjectId={s.subjectId} />
                       {formatDuration(s.duration)}
-                      {s.from > d && ` · ${t.student.startingFrom(formatDayShort(s.from))}`}
+                      {s.from > d && `\u00a0· ${t.student.startingFrom(formatDayShort(s.from))}`}
                     </div>
                   </div>
                   <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
@@ -255,8 +256,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                 <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
                   <span className="text-[15px]">
                     <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
-                    <span className="text-muted"> · {timePart(o.start)}</span>
-                    {o.moved && <span className="text-xs text-amber-700 dark:text-amber-400"> · {t.student.moved}</span>}
+                    <span className="text-muted">{'\u00a0· '}{timePart(o.start)}</span>
+                    {o.moved && <span className="text-xs text-amber-700 dark:text-amber-400">{'\u00a0· '}{t.student.moved}</span>}
                   </span>
                   {f && f.unpaid === 0 && (f.packageId || o.price > 0) ? <Badge tone="green">{t.student.paid}</Badge> : <span className="text-sm whitespace-nowrap text-muted">{fmtMoney(o.price)}</span>}
                 </button>
@@ -306,7 +307,7 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
                       </div>
                       <div className="text-xs text-muted">
                         {formatDayDated(p.date)}
-                        {p.note && ` · ${p.note}`}
+                        {p.note && `\u00a0· ${tidy(p.note)}`}
                       </div>
                       {pkg && (
                         <div className="mt-1.5">
@@ -421,7 +422,7 @@ function BalanceHero({ studentId, b, price, ended, onPay }: { studentId: string;
     label = t.student.prepaidTitle
     // money that is not enough for a lesson, or for a student without a price
     value = b.prepaidLessons > 0 ? t.student.more(lessonsWord(b.prepaidLessons)) : fmtMoney(b.moneyLeft)
-    sub = !isPriced(b, price) ? t.student.noPriceText : b.prepaidLessons === 0 ? next : [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join(' · ')
+    sub = !isPriced(b, price) ? t.student.noPriceText : b.prepaidLessons === 0 ? next : [b.packageLeft ? t.student.fromPackageCount(b.packageLeft) : '', b.moneyLeft ? t.student.onBalance(fmtMoney(b.moneyLeft)) : ''].filter(Boolean).join('\u00a0· ')
   } else {
     tone = 'from-indigo-600 to-violet-700 shadow-indigo-500/30'
     label = t.student.balance
@@ -640,7 +641,7 @@ function PaymentSheet({ student, onClose, initialKind = 'money' }: { student: St
             <div className="-mt-2 flex flex-wrap gap-2">
               {quick.map((q) => (
                 <button key={q.label} type="button" onClick={() => setAmount(String(q.value))} className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 transition active:scale-95 dark:bg-slate-800 dark:text-slate-300">
-                  {q.label} · {fmtMoney(q.value)}
+                  {q.label}{'\u00a0· '}{fmtMoney(q.value)}
                 </button>
               ))}
             </div>

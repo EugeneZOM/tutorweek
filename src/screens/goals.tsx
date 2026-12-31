@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { useRef, useState } from 'react'
 import { newId } from '../data/store'
 import { useData } from '../data/useData'
@@ -58,7 +59,7 @@ export function StudentGoals({ studentId }: { studentId: string }) {
                   <button onClick={() => setOpen({ kind: 'goal', goal })} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
                     <span className="w-4 shrink-0 text-center text-sm font-semibold text-muted">{i + 1}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold wrap-anywhere">{goal.title}</span>
+                      <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
                       <GoalMeta goal={goal} />
                     </span>
                   </button>
@@ -87,7 +88,7 @@ export function StudentGoals({ studentId }: { studentId: string }) {
               <button key={goal.id} onClick={() => setOpen({ kind: 'goal', goal })} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
                 <Tick on />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold wrap-anywhere">{goal.title}</span>
+                  <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
                   <GoalMeta goal={goal} />
                 </span>
                 <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -126,8 +127,8 @@ function Tick({ on }: { on: boolean }) {
 }
 
 function TopicDetails({ topic }: { topic: Topic }) {
-  const text = [topic.doneAt && formatDayShortDated(topic.doneAt), topic.note].filter(Boolean).join(' · ')
-  return text ? <span className="text-xs text-muted wrap-anywhere">{text}</span> : null
+  const text = [topic.doneAt && formatDayShortDated(topic.doneAt), topic.note].filter(Boolean).join('\u00a0· ')
+  return text ? <span className="text-xs text-muted wrap-anywhere">{tidy(text)}</span> : null
 }
 
 function GoalMeta({ goal }: { goal: Goal }) {
@@ -141,7 +142,7 @@ function GoalMeta({ goal }: { goal: Goal }) {
   return (
     <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
       <SubjectBadge subjectId={goal.subjectId} />
-      {text.join(' · ')}
+      {text.join('\u00a0· ')}
     </span>
   )
 }
@@ -198,7 +199,7 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
         className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-2 pr-4 text-left"
         onClick={() => onOpen({ kind: 'topic', goal, topic, onRemove: (x) => setDeleted((list) => [...list.filter((y) => y.id !== x.id), x]) })}
       >
-        <span className={cx('text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{topic.title}</span>
+        <span className={cx('text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{tidy(topic.title)}</span>
         <TopicDetails topic={topic} />
       </button>
     </div>
@@ -208,7 +209,7 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
     <Card className="p-0">
       <button onClick={() => onOpen({ kind: 'goal', goal })} className="flex w-full items-center gap-3 px-4 pt-3.5 pb-3 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-[17px] leading-snug font-bold wrap-anywhere">{goal.title}</span>
+          <span className="block text-[17px] leading-snug font-bold wrap-anywhere">{tidy(goal.title)}</span>
           <GoalMeta goal={goal} />
         </span>
         <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
@@ -328,7 +329,7 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
                   <div className={LIST}>
                     {drafts.map((x) => (
                       <div key={x.id} className="flex min-h-12 animate-fade-in items-center gap-1 pr-1 pl-3.5">
-                        <span className="min-w-0 flex-1 py-1.5 text-[15px] leading-snug wrap-anywhere">{x.title}</span>
+                        <span className="min-w-0 flex-1 py-1.5 text-[15px] leading-snug wrap-anywhere">{tidy(x.title)}</span>
                         <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.goals.removeDraft(x.title)} onClick={() => setDrafts((list) => list.filter((y) => y.id !== x.id))}>
                           <IconX className="h-4 w-4" />
                         </button>
@@ -358,7 +359,7 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
           {goal && (listed.length > 0 || goal.state !== 'done') && (
-            <Field label={topics.length > 0 ? `${t.goals.topics} · ${t.goals.learntCount(topics.length - open.length, topics.length)}` : t.goals.topics}>
+            <Field label={topics.length > 0 ? `${t.goals.topics}\u00a0· ${t.goals.learntCount(topics.length - open.length, topics.length)}` : t.goals.topics}>
               <div className="space-y-2">
                 {listed.length > 0 && (
                   <div ref={topicRows} className={LIST}>
@@ -376,7 +377,7 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
                         </button>
                         <button type="button" className="flex min-w-0 flex-1 items-center gap-1 py-1.5 text-left" aria-label={t.goals.editTopic(topic.title)} onClick={() => setEditing(topic)}>
                           <span className="min-w-0 flex-1">
-                            <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{topic.title}</span>
+                            <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{tidy(topic.title)}</span>
                             <TopicDetails topic={topic} />
                           </span>
                           {(topic.doneAt || open.length < 2) && <IconChevronRight className="mr-2.5 h-4 w-4 shrink-0 text-slate-400" />}
@@ -453,7 +454,7 @@ function TopicSheet({ goal, topic, onRemove, onClose }: { goal: Goal; topic: Top
   const [note, setNote] = useState(topic.note ?? '')
   const [doneAt, setDoneAt] = useState(topic.doneAt ?? '')
   return (
-    <Sheet title={t.goals.topic} subtitle={goal.title} onClose={onClose}>
+    <Sheet title={t.goals.topic} subtitle={tidy(goal.title)} onClose={onClose}>
       {(close) => (
         <div className="space-y-5">
           <Field label={t.goals.topicName}>
@@ -521,7 +522,7 @@ function FinishSheet({ goal, onClose }: { goal: Goal; onClose: (from?: Goal) => 
   }
 
   return (
-    <Sheet title={t.goals.reached} subtitle={goal.title} onClose={() => onClose(setNew.current ? goal : undefined)}>
+    <Sheet title={t.goals.reached} subtitle={tidy(goal.title)} onClose={() => onClose(setNew.current ? goal : undefined)}>
       {(close) => (
         <div className="space-y-3">
           <div className="mx-auto -mt-2 w-52">
@@ -601,8 +602,8 @@ export function LessonGoals({ occurrence: o }: { occurrence: Occurrence }) {
           >
             <Tick on={!!topic.doneAt} />
             <span className="min-w-0">
-              <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{topic.title}</span>
-              {topic.note && <span className="block text-xs text-muted wrap-anywhere">{topic.note}</span>}
+              <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{tidy(topic.title)}</span>
+              {topic.note && <span className="block text-xs text-muted wrap-anywhere">{tidy(topic.note)}</span>}
             </span>
           </button>
         )
@@ -610,7 +611,7 @@ export function LessonGoals({ occurrence: o }: { occurrence: Occurrence }) {
           <div key={goal.id} className="rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-slate-800/60">
             <div className="flex items-start gap-2 text-sm font-semibold">
               <IconTarget className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
-              <span className="min-w-0 wrap-anywhere">{goal.title}</span>
+              <span className="min-w-0 wrap-anywhere">{tidy(goal.title)}</span>
             </div>
             {topics.slice(0, TOPICS_AT_ONCE).map(row)}
             <Fold open={showAll && topics.length > TOPICS_AT_ONCE}>{topics.slice(TOPICS_AT_ONCE).map(row)}</Fold>

@@ -172,7 +172,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
           <div className="space-y-2">
             <div className="text-[15px] text-slate-600 dark:text-slate-300">
               {cap(formatDayLong(datePart(o.start)))}, {timePart(o.start)}–{timePart(o.end)}
-              {o.moved && o.plannedStart && <span className="text-muted"> · {t.lesson.wasPlanned(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : `${formatDayMedium(datePart(o.plannedStart))}, ${timePart(o.plannedStart)}`)}</span>}
+              {o.moved && o.plannedStart && <span className="text-muted">{'\u00a0· '}{t.lesson.wasPlanned(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : `${formatDayMedium(datePart(o.plannedStart))}, ${timePart(o.plannedStart)}`)}</span>}
             </div>
             <div className="flex flex-wrap gap-1.5">
               <SubjectBadge subjectId={o.subjectId} />
@@ -289,7 +289,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-bold">{t.lesson.details}</span>
                 <span className="block text-xs text-muted wrap-anywhere">
-                  {[data.subjects.find((x) => x.id === subjectId)?.name, duration > 0 && formatDuration(duration), !badPrice(price) && fmtMoney(Number(price)), note.trim()].filter(Boolean).join(' · ')}
+                  {[data.subjects.find((x) => x.id === subjectId)?.name, duration > 0 && formatDuration(duration), !badPrice(price) && fmtMoney(Number(price)), note.trim()].filter(Boolean).join('\u00a0· ')}
                 </span>
               </span>
               <IconChevronRight className={cx('h-4 w-4 shrink-0 text-muted transition-transform duration-300', showMore ? '-rotate-90' : 'rotate-90')} />

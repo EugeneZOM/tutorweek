@@ -1,3 +1,4 @@
+import { tidy } from '../i18n/tidy'
 import { useMemo } from 'react'
 import { NameLine } from './TrialTag'
 import { useData } from '../data/useData'
@@ -56,7 +57,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
     const rel = inWords(minutesBetween(now, o.start))
     const dayWord = d === todayDate ? t.common.today : d === addDays(todayDate, 1) ? t.common.tomorrow : formatDayMedium(d)
     const soon = minutesBetween(now, o.start) <= 180
-    when = `${t.next.at(dayWord, timePart(o.start))}${rel && soon ? ` · ${rel}` : ''}`
+    when = `${t.next.at(dayWord, timePart(o.start))}${rel && soon ? `\u00a0· ${rel}` : ''}`
   }
   const progress = current ? Math.min(100, Math.max(0, (minutesBetween(o.start, now) / o.duration) * 100)) : 0
 
@@ -91,7 +92,7 @@ export function NextLessonCard({ onOpen, onGoTo }: { onOpen: (o: Occurrence) => 
       ) : (
         (subject || d !== todayDate) && (
           <div className="flex items-center justify-between gap-2 px-4 pb-3.5">
-            {subject && <span className="rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-semibold">{subject.name}</span>}
+            {subject && <span className="rounded-full bg-black/20 px-2.5 py-0.5 text-xs font-semibold">{tidy(subject.name)}</span>}
             {d !== todayDate && (
               <button onClick={() => onGoTo(d)} className="ml-auto rounded-full bg-black/20 px-3 py-1 text-xs font-semibold transition active:scale-95">
                 {t.next.show(parseDate(d).getDate())}

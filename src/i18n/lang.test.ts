@@ -51,6 +51,6 @@ describe('language', () => {
     const rest = JSON.stringify(demo, (key, value) => (key === 'role' || key === 'reason' ? undefined : value))
     expect(rest).not.toMatch(/\p{Script=Cyrillic}/u)
     expect(roles).toContain('Мама')
-    expect(formatDayMedium('2026-11-16')).toBe('Mon, 16 November')
+    expect(formatDayMedium('2026-11-16')).toBe('Mon, 16\u00a0November')
   })
 })
