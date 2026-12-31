@@ -96,6 +96,7 @@ export const en: Messages = {
   },
 
   conflicts: {
+    topicsGone: (list) => `Topics of this goal not learnt yet: ${list}. If you need them, add them to another goal.`,
     title: 'Some changes from this device were not applied',
     changed: (what, parts) => `${what}: a later change from another device was kept (${parts}).`,
     deleted: (what) => `${what}: deleted on another device, so the change was not saved.`,

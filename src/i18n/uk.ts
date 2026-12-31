@@ -174,6 +174,7 @@ export const uk = {
 
   /** changes made on two devices that did not both fit */
   conflicts: {
+    topicsGone: (list: string) => `Незасвоєні теми цієї мети: ${list}. Якщо вони потрібні, додайте їх до іншої мети.`,
     title: 'Не всі зміни з цього пристрою застосовано',
     changed: (what: string, parts: string) => `${what}: лишилася пізніша зміна з іншого пристрою (${parts}).`,
     deleted: (what: string) => `${what}: видалено на іншому пристрої, тому зміну не збережено.`,
