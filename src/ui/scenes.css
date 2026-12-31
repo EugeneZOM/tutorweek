@@ -1,0 +1,116 @@
+/*
+ * Moving pictures of scenes.tsx. What is drawn without the animations is the still picture for those who asked for
+ * less motion, so a loop starts from it, and what plays once ends with it.
+ */
+.scene * {
+  transform-box: fill-box;
+}
+/* out of sight nothing moves */
+.scene[data-paused] * {
+  animation-play-state: paused !important;
+}
+
+/* book: one page after another */
+.scene-page { transform-origin: left center; animation: scene-page 2.4s ease-in-out infinite; }
+@keyframes scene-page { 0%, 10% { transform: scaleX(1); } 60%, 100% { transform: scaleX(-1); } }
+
+/* sleeping cat: breathes, a "z" now and then */
+.scene-breath { transform-origin: center bottom; animation: scene-breath 4.4s ease-in-out infinite; }
+@keyframes scene-breath { 50% { transform: scaleY(1.05); } }
+.scene-z { animation: scene-z 8.8s ease-out infinite; }
+@keyframes scene-z {
+  0% { opacity: 0; transform: translate(0, 8px); }
+  18% { opacity: 1; }
+  42%, 100% { opacity: 0; transform: translate(10px, -16px); }
+}
+
+/* piggy bank: a coin, then a long rest */
+.scene-coin { opacity: 0; animation: scene-coin 8s ease-in infinite; }
+@keyframes scene-coin {
+  0% { transform: translateY(-8px); opacity: 0; }
+  5% { opacity: 1; }
+  15% { transform: translateY(36px); opacity: 1; }
+  16%, 100% { transform: translateY(36px); opacity: 0; }
+}
+.scene-pig { transform-origin: center bottom; animation: scene-pig 8s ease-out infinite; }
+@keyframes scene-pig { 0%, 14% { transform: none; } 17% { transform: scale(1.05, 0.94); } 22%, 100% { transform: none; } }
+
+/* pencil: writes a line, rests, starts anew */
+.scene-line { stroke-dasharray: 100; animation: scene-line 9s ease-in-out infinite; }
+@keyframes scene-line {
+  0%, 4% { stroke-dashoffset: 100; opacity: 1; }
+  26%, 94% { stroke-dashoffset: 0; opacity: 1; }
+  99%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+.scene-pencil { transform: translateX(76px); animation: scene-pencil 9s ease-in-out infinite; }
+@keyframes scene-pencil { 0%, 4% { transform: none; } 26%, 94% { transform: translateX(76px); } 100% { transform: none; } }
+
+/* lock: a sheet goes in, the lock closes */
+.scene-shackle { animation: scene-shackle 3.2s ease-in-out infinite; }
+@keyframes scene-shackle { 0%, 45% { transform: translateY(-9px); } 60%, 90% { transform: none; } 100% { transform: translateY(-9px); } }
+.scene-sheet { animation: scene-sheet 3.2s ease-in infinite; }
+@keyframes scene-sheet { 0% { transform: none; opacity: 0; } 12% { opacity: 1; } 42%, 100% { transform: translateX(66px); opacity: 0; } }
+
+/* flag: goes up once; the cloth waves by itself, see scenes.tsx */
+.scene-raise { animation: scene-raise 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards; }
+@keyframes scene-raise { from { transform: translateY(32px); } }
+.scene-star { transform-origin: center; animation: scene-star 0.6s cubic-bezier(0.22, 1.2, 0.36, 1) 1.5s backwards; }
+.scene-star:nth-of-type(2n) { animation-delay: 1.7s; }
+@keyframes scene-star { from { transform: scale(0); opacity: 0; } }
+
+/* paper plane: waits in the air, then flies off */
+.scene-hover { animation: scene-hover 4s ease-in-out infinite; }
+@keyframes scene-hover { 50% { transform: translateY(-7px) rotate(-3deg); } }
+.scene-fly { opacity: 0; animation: scene-fly 1.5s cubic-bezier(0.5, 0, 0.8, 0.5); }
+@keyframes scene-fly {
+  0% { transform: none; opacity: 1; }
+  20% { transform: translate(-10px, 4px); opacity: 1; }
+  90% { opacity: 1; }
+  100% { transform: translate(130px, -80px) rotate(-8deg); opacity: 0; }
+}
+
+/* magnifier: looks around */
+.scene-look { animation: scene-look 7s ease-in-out infinite; }
+@keyframes scene-look {
+  0%, 10%, 100% { transform: none; }
+  25%, 35% { transform: translate(-46px, -14px); }
+  50%, 60% { transform: translate(-34px, 20px); }
+  75%, 85% { transform: translate(4px, 16px); }
+}
+
+/* holidays: waves; each repeats itself after 40 */
+.scene-wave { animation: scene-wave 5s linear infinite; }
+.scene-wave-back { animation: scene-wave 8s linear infinite reverse; }
+@keyframes scene-wave { to { transform: translateX(-40px); } }
+
+/* plug: tries the socket now and then */
+.scene-plug { animation: scene-plug 6s ease-in-out infinite; }
+@keyframes scene-plug { 0%, 55%, 100% { transform: none; } 68% { transform: translateX(9px); } 74% { transform: translateX(6px); } 80% { transform: translateX(9px); } }
+
+/* candle */
+.scene-flame { transform-origin: center bottom; animation: scene-flame 1.3s ease-in-out infinite; }
+@keyframes scene-flame {
+  25% { transform: scale(0.88, 1.1) rotate(3deg); }
+  50% { transform: scale(1.06, 0.92) rotate(-2deg); }
+  75% { transform: scale(0.94, 1.05) rotate(-3deg); }
+}
+
+/* the day is over: the sun or the moon comes up, the windows light up. Once a day only */
+.scene-once .scene-orb { animation: scene-orb 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.3s backwards; }
+@keyframes scene-orb { from { transform: translateY(56px); } }
+.scene-once .scene-light { animation: scene-appear 0.5s ease-out 1.5s backwards; }
+.scene-once .scene-light:nth-of-type(2n) { animation-delay: 1.9s; }
+@keyframes scene-appear { from { opacity: 0; } }
+
+/* door: opens once */
+.scene-door { transform: scaleX(0.32); transform-origin: left center; animation: scene-door 1.2s cubic-bezier(0.4, 0, 0.2, 1) 0.5s backwards; }
+@keyframes scene-door { from { transform: none; } }
+.scene-glow { animation: scene-appear 1s ease-out 1s backwards; }
+
+/* a debt is paid: red turns green, a tick is drawn, then the card shows through */
+.paid-cover { animation: paid-cover 2.6s ease-in-out both; }
+@keyframes paid-cover { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.paid-red { animation: paid-red 0.6s ease-in-out 0.5s both; }
+@keyframes paid-red { to { opacity: 0; } }
+.paid-tick { stroke-dasharray: 100; animation: paid-tick 0.45s ease-out 0.9s both; }
+@keyframes paid-tick { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }

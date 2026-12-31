@@ -172,6 +172,14 @@ export const uk = {
     later: 'Пізніше',
   },
 
+  offline: {
+    title: 'Немає інтернету',
+    text: 'Можна працювати далі: зміни надішлемо, щойно з’явиться зв’язок.',
+    waiting: 'Зміни поки що лише на цьому пристрої. Надішлемо їх, щойно з’явиться зв’язок.',
+    sending: 'Надсилаємо зміни…',
+    back: 'Зв’язок є, усе надіслано',
+  },
+
   /** changes made on two devices that did not both fit */
   conflicts: {
     topicsGone: (list: string) => `Незасвоєні теми цієї мети: ${list}. Якщо вони потрібні, додайте їх до іншої мети.`,
@@ -454,6 +462,8 @@ export const uk = {
     emptyTitle: 'Занять немає',
     emptyToday: 'Сьогодні вільний день.',
     emptyOther: 'На цей день нічого не заплановано.',
+    over: 'На сьогодні все',
+    overText: (lessonCount: string) => `За плечима ${lessonCount}. Гарного відпочинку!`,
     yourVacation: 'Ваша відпустка',
     until: (date: string) => `до ${date}`,
     firstLesson: '🌱 перше заняття',
@@ -602,6 +612,9 @@ export const uk = {
   },
 
   student: {
+    first: 'Перший учень уже тут!',
+    firstText: 'На цій сторінці — його розклад, оплати, мета й нотатки.',
+    debtPaid: 'Борг погашено',
     all: 'Усі учні',
     perLesson: (money: string) => `${money} за заняття`,
     period: (from: string, to: string) => `Заняття: ${from} – ${to}`,

@@ -7,6 +7,7 @@ import { roleLabel, t } from '../i18n'
 import { cx } from '../ui/format'
 import { IconChevronRight } from '../ui/icons'
 import { Avatar, Card } from '../ui/kit'
+import { CakeScene } from '../ui/scenes'
 
 export const BIRTHDAY_LOOKAHEAD_DAYS = 7
 
@@ -72,6 +73,7 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
 
 /** Birthday entries inside a day's list. */
 export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[]; onOpenStudent: (id: string) => void }) {
+  const { now } = useData()
   if (events.length === 0) return null
   return (
     <div className="space-y-2">
@@ -83,7 +85,7 @@ export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[
             onClick={() => onOpenStudent(e.studentId)}
             className="flex w-full animate-fade-up items-center gap-3 rounded-3xl bg-linear-to-r from-pink-700 to-orange-700 px-4 py-3 text-left text-white shadow-lg shadow-pink-500/20 transition active:scale-[0.98]"
           >
-            <span className="text-2xl">🎂</span>
+            <span className="-my-1 w-12 shrink-0"><CakeScene lit={e.date === datePart(now)} /></span>
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] font-semibold tracking-wide text-white uppercase">{t.birthdays.dayLabel(yearsWord(e.age))}</span>
               <NameLine name={who.title} studentId={e.studentId} className="font-semibold" />

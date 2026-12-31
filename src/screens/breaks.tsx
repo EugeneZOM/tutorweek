@@ -12,6 +12,7 @@ import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
 import { Badge, Button, Card, Empty, Field, Fold, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { RowList } from '../ui/RowList'
 
 const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
 const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
@@ -74,7 +75,7 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
     <>
       {active.length > 0 ? (
         <Card className="p-0">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">{active.map(row)}</div>
+          <RowList items={active} className="divide-y divide-slate-100 dark:divide-slate-800">{row}</RowList>
           <Fold open={showPast} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
             {past.map(row)}
           </Fold>

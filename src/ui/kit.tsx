@@ -14,6 +14,7 @@ import {
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, confirmAction, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { FOLD_MS } from './fold'
 import { IconCheck, IconInfo, IconX } from './icons'
 import { holdPlace } from './motion'
 import { useSheetDrag } from './sheetDrag'
@@ -593,18 +594,17 @@ export function Stat({
   )
 }
 
-export function Empty({ icon, title, children, action }: { icon?: ReactNode; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ icon, scene, title, children, action }: { icon?: ReactNode; /** a picture instead of the icon */ scene?: ReactNode; title?: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="animate-fade-up rounded-3xl border-2 border-dashed border-slate-200 px-6 py-8 text-center dark:border-slate-800">
-      {icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-muted dark:bg-slate-800">{icon}</div>}
+      {scene && <div className="mx-auto -mt-3 mb-2 w-40">{scene}</div>}
+      {!scene && icon && <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-muted dark:bg-slate-800">{icon}</div>}
       {title && <div className="font-semibold text-slate-700 dark:text-slate-200">{title}</div>}
       {children && <div className="mt-1 text-sm text-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
 }
-
-const FOLD_MS = 240
 
 /** Part of a page that unfolds and folds away; `children` stay the same when closed. */
 export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {

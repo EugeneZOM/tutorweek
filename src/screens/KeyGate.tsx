@@ -6,6 +6,7 @@ import { DriveError } from '../data/driveKey'
 import { t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { Button, Card, Field, Input, Warning } from '../ui/kit'
+import { LockScene, PlaneScene, PlugScene } from '../ui/scenes'
 import { confirmKept } from './confirmKept'
 import { DeleteAccountSheet, type DeleteAccount } from './DeleteAccountSheet'
 import { RecoveryCode } from './RecoveryCode'
@@ -133,8 +134,9 @@ export function KeyGate({
     </p>
   )
 
-  const page = (title: string, text: string, children: ReactNode) => (
+  const page = (title: string, text: string, children: ReactNode, scene?: ReactNode) => (
     <div className="mx-auto flex min-h-dvh max-w-sm flex-col gap-5 px-5 pt-[max(2rem,20dvh)] pb-8">
+      {scene && <div className="mx-auto w-44">{scene}</div>}
       <div className="space-y-2 text-center">
         <h1 className="text-balance text-2xl font-bold tracking-tight">{title}</h1>
         <p className="text-[15px] leading-relaxed text-pretty text-slate-600 dark:text-slate-300">
@@ -174,6 +176,7 @@ export function KeyGate({
         >
           {t.key.retry}
         </Button>,
+        <PlaneScene />,
       )
 
     case 'setup':
@@ -258,13 +261,14 @@ export function KeyGate({
 
     case 'sealing':
       // no way to sign out from here: finishing would leave the key on a signed-out device
-      if (!phase.failed) return <Waiting title={t.key.sealingTitle} text={t.key.sealingText} />
+      if (!phase.failed) return <Waiting title={t.key.sealingTitle} text={t.key.sealingText} scene={<LockScene />} />
       return page(
         t.failure.title,
         t.key.sealingFailed,
         <Button variant="primary" size="lg" onClick={() => void seal(phase.vault)}>
           {t.key.retry}
         </Button>,
+        <PlugScene />,
       )
   }
 }

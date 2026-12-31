@@ -9,6 +9,7 @@ import { roleLabel, t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPhone, IconPlus, IconSend, IconTrash } from '../ui/icons'
 import { Button, Card, Empty, Field, Input, Section, Sheet, SheetAction } from '../ui/kit'
+import { RowList } from '../ui/RowList'
 
 const ROLES = ['Мама', 'Тато', 'Бабуся', 'Дідусь']
 
@@ -103,9 +104,9 @@ export function ContactsSection({ student }: { student: Student }) {
       {contacts.length === 0 ? (
         <Empty>{t.contacts.empty}</Empty>
       ) : (
-        <div className="space-y-2.5">
-          {contacts.map((c) => (
-            <Card key={c.id} className="space-y-2.5">
+        <RowList items={contacts} className="space-y-2.5">
+          {(c) => (
+            <Card className="space-y-2.5">
               {/* a button of its own: links must not sit inside one */}
               <button className="-m-4 flex w-[calc(100%+2rem)] items-start justify-between gap-2 p-4 text-left" onClick={() => setEditing(c)}>
                 <span className="block min-w-0">
@@ -121,8 +122,8 @@ export function ContactsSection({ student }: { student: Student }) {
               </button>
               <ContactActions phone={c.phone} telegram={c.telegram} email={c.email} />
             </Card>
-          ))}
-        </div>
+          )}
+        </RowList>
       )}
       {editing && <ContactSheet student={student} contact={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </Section>

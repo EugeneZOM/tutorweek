@@ -15,6 +15,7 @@ import { confirmAction, cx, fmtMoney, toast } from '../ui/format'
 import { IconBan, IconCheck, IconChevronRight, IconClock, IconTrash, IconUndo, IconUserX } from '../ui/icons'
 import { Avatar, Badge, Button, Field, Fold, Hint, Input, MoneyInput, Segmented, Sheet, SheetAction, Warning } from '../ui/kit'
 import { calm } from '../ui/motion'
+import { expectMoment } from '../ui/moments'
 import { DurationPicker } from './common'
 import { BreakSheet } from './breaks'
 import { chargeNote, confirmCharge } from './confirmCharge'
@@ -319,6 +320,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                   // moved into the future it is yet to happen, whatever became of it before
                   const lesson = build(moved && isFutureMove ? { status: 'planned', chargeMissed: undefined } : {})
                   if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id, lesson), now)))) return
+                  if (moved) expectMoment(`row:${lesson.id}`)
                   void store.put('lessons', lesson)
                   toast(moved ? t.lesson.movedTo(`${datePart(newStart) === datePart(o.start) ? '' : formatDayMedium(date) + ', '}${time}`) : t.lesson.changesSaved)
                   close()
@@ -587,6 +589,7 @@ export function NewLessonSheet({ date: initialDate, onClose }: { date: string; o
                 }
                 // one dated back is charged as soon as it is saved
                 if (addMinutes(start, duration) <= now && !(await confirmCharge(chargedBy(data, withLesson(data, lesson.id, lesson), now)))) return
+                expectMoment(`row:${lesson.id}`)
                 void store.put('lessons', lesson)
                 toast(t.lesson.added)
                 close()

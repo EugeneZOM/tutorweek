@@ -15,6 +15,7 @@ import { fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconNote, IconPlus, IconUsers } from '../ui/icons'
 import { NotesView } from './notes'
 import { Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Sheet, SheetAction, Warning } from '../ui/kit'
+import { expectMoment } from '../ui/moments'
 import { DurationPicker, WeekdayPicker } from './common'
 import { StudentDetail } from './StudentDetail'
 import { SubjectBadge, SubjectPicker } from './subjects'
@@ -223,6 +224,7 @@ export function StudentForm({ onClose, onCreated }: { onClose: () => void; onCre
     const schedules: Schedule[] = slots.map((s) => ({ id: newId(), studentId: id, weekday: s.weekday, time: s.time, duration: s.duration, from, subjectId }))
     const after = { ...data, students: [...data.students, student], schedules: [...data.schedules, ...schedules] }
     if (!(await confirmCharge(chargedBy(data, after, now)))) return
+    if (data.students.length === 0) expectMoment('first-student')
     void store.put('students', student)
     for (const s of schedules) void store.put('schedules', s)
     toast(t.students.added(student.name))

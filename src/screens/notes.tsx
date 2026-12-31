@@ -8,22 +8,24 @@ import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
 import { Avatar, Button, Card, Empty, Fold, Input, Section, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { MagnifierScene, PencilScene } from '../ui/scenes'
+import { RowList } from '../ui/RowList'
 import { LessonSheet } from './LessonSheet'
 
 /** A note shown in a feed: a free note or a lesson's note. */
-type FeedItem = { kind: 'note'; at: string; note: Note } | { kind: 'lesson'; at: string; lesson: Occurrence }
+type FeedItem = { id: string; at: string } & ({ kind: 'note'; note: Note } | { kind: 'lesson'; lesson: Occurrence })
 
 function useFeed(studentId?: string | null) {
   const { data, ledger } = useData()
   return useMemo(() => {
     const items: FeedItem[] = []
     for (const n of data.notes) {
-      if (studentId === undefined || (studentId === null ? !n.studentId : n.studentId === studentId)) items.push({ kind: 'note', at: n.date, note: n })
+      if (studentId === undefined || (studentId === null ? !n.studentId : n.studentId === studentId)) items.push({ id: n.id, kind: 'note', at: n.date, note: n })
     }
     if (studentId !== null) {
       for (const sl of ledger.byStudent.values()) {
         if (studentId !== undefined && sl.student.id !== studentId) continue
-        for (const o of sl.occurrences) if (o.note) items.push({ kind: 'lesson', at: o.start, lesson: o })
+        for (const o of sl.occurrences) if (o.note) items.push({ id: o.id, kind: 'lesson', at: o.start, lesson: o })
       }
     }
     return items.sort((a, b) => b.at.localeCompare(a.at))
@@ -108,14 +110,14 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
   const [all, setAll] = useState(false)
   const [editing, setEditing] = useState<Note | null>(null)
   const row = (it: (typeof feed)[number]) => (
-    <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
+    <FeedRow key={it.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
   )
   return (
     <Section title={t.notes.title}>
       <Composer key={student.id} studentId={student.id} placeholder={t.notes.newAboutStudent} />
       {feed.length > 0 && (
         <Card className="p-0">
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">{feed.slice(0, 5).map(row)}</div>
+          <RowList items={feed.slice(0, 5)} className="divide-y divide-slate-100 dark:divide-slate-800">{row}</RowList>
           <Fold open={all && feed.length > 5} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
             {feed.slice(5).map(row)}
           </Fold>
@@ -182,14 +184,14 @@ export function NotesView({ onBack }: { onBack: () => void }) {
       </div>
 
       {items.length === 0 ? (
-        <Empty icon={<IconNote className="h-6 w-6" />} title={query ? t.notes.notFound : t.notes.empty}>
+        <Empty scene={query ? <MagnifierScene /> : <PencilScene />} title={query ? t.notes.notFound : t.notes.empty}>
           {!query && t.notes.emptyText}
         </Empty>
       ) : (
-        <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-          {items.map((it) => (
-            <FeedRow key={it.kind === 'note' ? it.note.id : it.lesson.id} item={it} showStudent={filter === undefined} onOpenNote={setEditing} onOpenLesson={setLesson} />
-          ))}
+        <Card className="p-0">
+          <RowList key={`${filter} ${query}`} items={items} className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(it) => <FeedRow item={it} showStudent={filter === undefined} onOpenNote={setEditing} onOpenLesson={setLesson} />}
+          </RowList>
         </Card>
       )}
 

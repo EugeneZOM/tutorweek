@@ -95,6 +95,14 @@ export const en: Messages = {
     later: 'Later',
   },
 
+  offline: {
+    title: 'No internet',
+    text: 'You can go on working: changes will be sent once you are back online.',
+    waiting: 'Your changes are only on this device for now. They will be sent once you are back online.',
+    sending: 'Sending the changes…',
+    back: 'Back online, everything is sent',
+  },
+
   conflicts: {
     topicsGone: (list) => `Topics of this goal not learnt yet: ${list}. If you need them, add them to another goal.`,
     title: 'Some changes from this device were not applied',
@@ -434,6 +442,8 @@ export const en: Messages = {
     emptyTitle: 'No lessons',
     emptyToday: 'You are free today.',
     emptyOther: 'Nothing planned for this day.',
+    over: 'All done for today',
+    overText: (lessonCount) => `${lessonCount} behind you. Have a good rest!`,
     yourVacation: 'Your vacation',
     until: (date) => `until ${date}`,
     firstLesson: '🌱 first lesson',
@@ -585,6 +595,9 @@ export const en: Messages = {
   },
 
   student: {
+    first: 'Your first student is here!',
+    firstText: 'This page holds the schedule, payments, goals and notes.',
+    debtPaid: 'Debt paid off',
     all: 'All students',
     perLesson: (money) => `${money} per lesson`,
     period: (from, to) => `Lessons: ${from} – ${to}`,

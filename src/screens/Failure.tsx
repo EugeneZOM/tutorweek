@@ -4,6 +4,7 @@ import type { AppData } from '../domain/types'
 import { listLabels, type BrokenRecord } from '../domain/validate'
 import { t } from '../i18n'
 import { Button } from '../ui/kit'
+import { PlugScene } from '../ui/scenes'
 
 /** Shown instead of the app when it cannot work. With `data`, the user can still take a copy of it. */
 interface Props {
@@ -28,6 +29,9 @@ export function Failure({ text, data, broken = [], onRepair, onSignOut }: Props)
   }
   return (
     <div role="alert" className="mx-auto flex min-h-dvh max-w-xs flex-col items-center justify-center gap-4 px-4 text-center">
+      <div className="w-44">
+        <PlugScene />
+      </div>
       <h1 className="text-2xl font-bold tracking-tight">{t.failure.title}</h1>
       <p className="text-sm leading-relaxed text-muted">{text}</p>
       {data && (

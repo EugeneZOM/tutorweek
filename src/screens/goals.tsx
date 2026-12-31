@@ -10,6 +10,7 @@ import { confirmAction, cx, toast } from '../ui/format'
 import { IconCheck, IconChevronRight, IconPlus, IconTarget, IconTrash, IconX } from '../ui/icons'
 import { Button, Card, Empty, Field, Fold, Hint, Input, Section, Segmented, Sheet, SheetAction, ShowMore } from '../ui/kit'
 import { celebrate, useReorder } from '../ui/motion'
+import { FlagScene } from '../ui/scenes'
 import { SubjectBadge, SubjectPicker } from './subjects'
 import { TopicAdder } from './TopicAdder'
 import { useGoalEdit } from './useGoalEdit'
@@ -523,6 +524,9 @@ function FinishSheet({ goal, onClose }: { goal: Goal; onClose: (from?: Goal) => 
     <Sheet title={t.goals.reached} subtitle={goal.title} onClose={() => onClose(setNew.current ? goal : undefined)}>
       {(close) => (
         <div className="space-y-3">
+          <div className="mx-auto -mt-2 w-52">
+            <FlagScene />
+          </div>
           {left.length > 0 && (
             <div className="space-y-3 pb-2">
               <Hint>

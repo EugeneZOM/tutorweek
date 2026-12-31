@@ -17,6 +17,7 @@ import { StudentForm, StudentsView } from './screens/StudentsView'
 import { datePart } from './domain/dates'
 import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
+import { OfflineNote } from './screens/OfflineNote'
 import { NewStudentChoice } from './screens/NewStudentChoice'
 import { PrivacyPage } from './screens/PrivacyPage'
 import { TabBar, type Tab } from './screens/TabBar'
@@ -51,7 +52,9 @@ function Shell({ account }: { account?: Account }) {
 
   return (
     <div className="mx-auto min-h-dvh max-w-lg">
-      <main className="px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      {/* a page pulled sideways by a swipe must not make the screen scroll sideways */}
+      <main className="overflow-x-clip px-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-[calc(7rem+env(safe-area-inset-bottom))]">
+        <OfflineNote />
         {tab === 'day' && showBanner && (
           <div className="mb-4">
             <InstallBanner

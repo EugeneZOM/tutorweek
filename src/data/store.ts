@@ -14,6 +14,8 @@ export interface Store {
   /** how many records the account's key does not open */
   undecryptable?(): number
   discardUndecryptable?(): Promise<void>
+  /** how many changes have not reached the server; absent where there is none */
+  watchUnsent?(cb: (count: number) => void): () => void
   subscribe(cb: (data: AppData) => void): () => void
   put<T extends Doc>(collection: CollectionName, doc: T, options?: PutOptions): Promise<void>
   remove(collection: CollectionName, id: string): Promise<void>
