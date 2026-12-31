@@ -276,6 +276,7 @@ function SubjectSheet({ subject, onClose }: { subject?: Subject; onClose: () => 
     if (!ok) return
     for (const s of data.schedules) if (s.subjectId === subject.id) void store.put('schedules', { ...s, subjectId: undefined })
     for (const l of data.lessons) if (l.subjectId === subject.id) void store.put('lessons', { ...l, subjectId: undefined })
+    for (const g of data.goals) if (g.subjectId === subject.id) void store.put('goals', { ...g, subjectId: undefined })
     void store.remove('subjects', subject.id)
     toast(t.settings.subjectDeleted)
     close()

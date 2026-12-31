@@ -29,6 +29,7 @@ const TOGETHER: Record<CollectionName, string[][] | 'whole'> = {
   payments: 'whole',
   breaks: [['from', 'to', 'studentId']],
   notes: 'whole',
+  goals: [['state', 'startedAt', 'doneAt', 'studentId']],
 }
 
 const WHOLE = 'record'
@@ -36,7 +37,10 @@ const WHOLE = 'record'
 const CONTACTS = 'contacts'
 
 /** Lists whose items are parts: by what an item is known. */
-const LISTS: Record<string, string> = { prices: 'from', contacts: 'id' }
+const LISTS: Partial<Record<CollectionName, Record<string, string>>> = {
+  students: { prices: 'from', contacts: 'id' },
+  goals: { topics: 'id' },
+}
 
 /** The same text for equal values, whatever the order of their fields; empty fields are as good as missing. */
 function canonical(value: unknown): string | undefined {
@@ -68,13 +72,11 @@ function partsOf(collection: CollectionName, doc: Doc | undefined, oneContact: b
     if (Object.keys(taken).length > 0) parts.set(names[0], taken)
   }
   for (const names of together) take(names)
-  if (collection === 'students') {
-    if (oneContact) take([CONTACTS, 'contact'])
-    for (const [list, key] of Object.entries(LISTS)) {
-      if (!Array.isArray(left[list])) continue
-      for (const item of left[list] as Fields[]) parts.set(`${list}/${String(item?.[key])}`, item)
-      delete left[list]
-    }
+  if (collection === 'students' && oneContact) take([CONTACTS, 'contact'])
+  for (const [list, key] of Object.entries(LISTS[collection] ?? {})) {
+    if (!Array.isArray(left[list])) continue
+    for (const item of left[list] as Fields[]) parts.set(`${list}/${String(item?.[key])}`, item)
+    delete left[list]
   }
   for (const [name, value] of Object.entries(left)) if (value !== undefined) parts.set(name, value)
   return parts
@@ -85,15 +87,14 @@ function assemble(collection: CollectionName, id: string, parts: Map<string, unk
   const grouped = new Set([...TOGETHER[collection].map(([first]) => first), ...(oneContact ? [CONTACTS] : [])])
   const doc: Doc & Fields = { id }
   // an emptied list stays a list
-  if (collection === 'students') {
-    for (const list of Object.keys(LISTS)) {
-      if (!(oneContact && list === CONTACTS) && versions.some((v) => Array.isArray((v as Doc & Fields)[list]))) doc[list] = []
-    }
+  const lists = Object.keys(LISTS[collection] ?? {})
+  for (const list of lists) {
+    if (!(oneContact && list === CONTACTS) && versions.some((v) => Array.isArray((v as Doc & Fields)[list]))) doc[list] = []
   }
   for (const [part, value] of parts) {
     const list = part.split('/', 1)[0]
     if (grouped.has(part)) Object.assign(doc, value)
-    else if (list !== part && list in LISTS) (doc[list] as unknown[]).push(value)
+    else if (list !== part && lists.includes(list)) (doc[list] as unknown[]).push(value)
     else doc[part] = value
   }
   return doc

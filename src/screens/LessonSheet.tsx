@@ -15,6 +15,7 @@ import { Avatar, Badge, Button, Field, Hint, Input, MoneyInput, Segmented, Sheet
 import { DurationPicker } from './common'
 import { BreakSheet } from './breaks'
 import { chargeNote, confirmCharge } from './confirmCharge'
+import { LessonGoals } from './goals'
 import { SubjectBadge, SubjectPicker } from './subjects'
 
 function useOverlapWarning(id: string, date: string, time: string, duration: number) {
@@ -206,6 +207,8 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
             {timePassed && o.effectiveStatus !== 'planned' && <p className="px-1 text-xs text-muted">{t.lesson.plannedHint}</p>}
             {isFutureMove && <p className="px-1 text-xs text-muted">{t.lesson.futureHint}</p>}
           </section>
+
+          <LessonGoals occurrence={o} />
 
           <section className="space-y-3">
             <h3 className="text-[15px] font-bold">{t.lesson.moveTitle}</h3>

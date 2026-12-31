@@ -19,9 +19,9 @@ export interface Store {
   remove(collection: CollectionName, id: string): Promise<void>
 }
 
-export const COLLECTIONS: CollectionName[] = ['subjects', 'students', 'schedules', 'lessons', 'payments', 'breaks', 'notes']
+export const COLLECTIONS: CollectionName[] = ['subjects', 'students', 'schedules', 'lessons', 'payments', 'breaks', 'notes', 'goals']
 
-export const emptyData = (): AppData => ({ subjects: [], students: [], schedules: [], lessons: [], payments: [], breaks: [], notes: [] })
+export const emptyData = (): AppData => ({ subjects: [], students: [], schedules: [], lessons: [], payments: [], breaks: [], notes: [], goals: [] })
 
 export const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)
 

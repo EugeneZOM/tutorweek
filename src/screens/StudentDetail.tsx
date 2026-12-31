@@ -20,6 +20,7 @@ import { LessonSheet } from './LessonSheet'
 import { EndStudiesSheet, ResumeSheet } from './EndStudies'
 import { AboutStudent, ContactsSection } from './contacts'
 import { StudentNotes } from './notes'
+import { StudentGoals } from './goals'
 import { contactsOf, migrateContacts } from '../domain/people'
 import { BreakBadge, BreakList, BreakSheet } from './breaks'
 import { SubjectBadge, SubjectPicker } from './subjects'
@@ -227,6 +228,8 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           </Card>
         </Section>
       )}
+
+      <StudentGoals key={student.id} studentId={student.id} />
 
       <Section
         title={t.student.breaks}

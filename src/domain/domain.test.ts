@@ -13,7 +13,7 @@ const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01',
 const schedule = { id: 'sch1', studentId: 's1', weekday: 1, time: '16:00', duration: 60, from: '2026-11-02' }
 
 function data(partial: Partial<AppData> = {}): AppData {
-  return { subjects: [], students: [student], schedules: [schedule], lessons: [], payments: [], breaks: [], notes: [], ...partial }
+  return { subjects: [], students: [student], schedules: [schedule], lessons: [], payments: [], breaks: [], notes: [], goals: [], ...partial }
 }
 
 const money = (id: string, date: string, amount: number): Payment => ({ id, studentId: 's1', date, kind: 'money', amount })
@@ -1064,7 +1064,8 @@ describe('deleting a student for good', () => {
       payments: [money('a', '2026-11-03', 1), { ...money('b', '2026-11-03', 1), studentId: 's2' }],
       breaks: [{ id: 'mine', from: '2026-11-03', to: '2026-11-04' }, { id: 'own', studentId: 's1', from: '2026-11-03', to: '2026-11-04' }],
       notes: [{ id: 'n', studentId: 's1', date: '2026-11-03', text: 'x' }, { id: 'general', date: '2026-11-03', text: 'y' }],
+      goals: [{ id: 'g', studentId: 's1', title: 'x', state: 'now', order: 1, topics: [] }, { id: 'g2', studentId: 's2', title: 'x', state: 'now', order: 1, topics: [] }],
     })
-    expect(recordsOf(d, 's1').map((r) => r.id)).toEqual(['n', 'own', 'a', 'sch1', 's1'])
+    expect(recordsOf(d, 's1').map((r) => r.id)).toEqual(['g', 'n', 'own', 'a', 'sch1', 's1'])
   })
 })

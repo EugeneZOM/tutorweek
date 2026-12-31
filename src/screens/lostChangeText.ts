@@ -1,6 +1,6 @@
 import type { LostChange } from '../data/lostChanges'
 import { datePart, formatDayDated, timePart, weekdayEvery } from '../domain/dates'
-import type { AppData, Break, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
+import type { AppData, Break, Goal, Lesson, Note, Payment, Schedule, Student, Subject } from '../domain/types'
 import { t } from '../i18n'
 import { fmtMoney } from '../ui/format'
 
@@ -18,6 +18,7 @@ function what({ collection, doc }: LostChange, data: AppData): string {
     payments: () => [kind, fmtMoney((doc as Payment).amount), formatDayDated((doc as Payment).date)],
     breaks: () => [kind, formatDayDated((doc as Break).from)],
     notes: () => [kind, `“${(doc as Note).text.slice(0, 40)}${(doc as Note).text.length > 40 ? '…' : ''}”`],
+    goals: () => [kind, `“${(doc as Goal).title}”`],
   }[collection]()
   return [student, ...own].filter(Boolean).join(', ')
 }
