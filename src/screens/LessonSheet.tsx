@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useData } from '../data/useData'
 import { newId } from '../data/store'
 import { addDays, addMinutes, combine, datePart, formatDayLong, formatDayMedium, formatDayShort, formatRange, timePart, EARLIEST_START } from '../domain/dates'
-import { chargedBy, lessonsReleased, stillScheduled, withBreakChange, withLesson } from '../domain/studies'
+import { chargedBy, lessonsReleased, ownDetails, stillScheduled, withBreakChange, withLesson } from '../domain/studies'
 import { NO_SUBJECT, findOverlaps, getOccurrences, priceAt, priceToSave, type Occurrence } from '../domain/occurrences'
 import type { Break, Lesson, LessonStatus } from '../domain/types'
 import { reasonLabel, t } from '../i18n'
@@ -291,7 +291,19 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 variant="ghost"
                 size="sm"
                 onClick={async () => {
-                  if (!(await confirmCharge(chargedBy(data, withLesson(data, o.id), now)))) return
+                  const charged = chargedBy(data, withLesson(data, o.id), now)
+                  const own = ownDetails(data, o.id)
+                  const ok =
+                    own.length === 0
+                      ? await confirmCharge(charged)
+                      : await confirmAction({
+                          title: t.lesson.restoreTitle,
+                          message: [t.lesson.restoreText(own.map((k) => t.lesson.own[k]).join(', ')), chargeNote(charged)].filter(Boolean).join(' '),
+                          confirmLabel: t.lesson.restoreConfirm,
+                          cancelLabel: t.common.back,
+                          danger: true,
+                        })
+                  if (!ok) return
                   void store.remove('lessons', o.id)
                   toast(t.lesson.restored)
                   close()

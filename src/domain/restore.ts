@@ -1,6 +1,6 @@
 import { datePart } from './dates'
 import { settledStarts, settleEnd } from './occurrences'
-import { chargedBy, type Charged } from './studies'
+import { chargedBy, repricedBy, type Charged, type Repriced } from './studies'
 import type { AppData, CollectionName, DateStr, DateTimeStr, Schedule, Student } from './types'
 
 /**
@@ -87,6 +87,12 @@ function restored(data: AppData, plan: AppData): AppData {
 /** Past lessons that a restore would newly bill to students who are in the app now. */
 export function chargedByRestore(data: AppData, plan: AppData, now: DateTimeStr): Charged {
   return chargedBy(data, restored(data, plan), now)
+}
+
+/** How a restore would change the price of lessons held both before and after it: with the price list or a package. */
+export function repricedByRestore(data: AppData, plan: AppData, now: DateTimeStr): { dearer: Repriced; cheaper: number } {
+  const after = restored(data, plan)
+  return { dearer: repricedBy(data, after, now), cheaper: repricedBy(after, data, now).amount }
 }
 
 /** Lessons counted as held now that a restore would stop counting. */

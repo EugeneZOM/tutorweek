@@ -3,9 +3,9 @@ import { allocate, isPriced, refundable, studentBalance } from './billing'
 import { buildLedger, financeSummary } from './ledger'
 import { getOccurrences, NO_SUBJECT, priceToSave, scheduleLessonId, settleEnd, withPrice, settledStarts } from './occurrences'
 import { clean, emptyData } from '../data/store'
-import { chargedByRestore, planRestore, unchargedByRestore } from './restore'
+import { chargedByRestore, planRestore, repricedByRestore, unchargedByRestore } from './restore'
 import { isValidRecord } from './validate'
-import { chargedBy, repricedBy, chargedByResume, withBreakChange, withLesson, planEnd, planSlotRemoval, slotConflicts, lessonsReleased, lessonsKeptUnderBreak, lessonsUnderBreak, planResume, previousSlots, recordsOf, restorableSlots } from './studies'
+import { chargedBy, repricedBy, chargedByResume, withBreakChange, withLesson, planEnd, planSlotRemoval, slotConflicts, lessonsReleased, lessonsKeptUnderBreak, lessonsUnderBreak, ownDetails, planResume, previousSlots, recordsOf, restorableSlots } from './studies'
 import type { AppData, Lesson, Payment } from './types'
 
 const student = { id: 's1', name: 'Петрик', prices: [{ from: '2026-01-01', amount: 500 }], archived: false }
@@ -760,6 +760,23 @@ describe('a subject cleared on one lesson', () => {
   })
 })
 
+describe('what resetting a lesson to the schedule loses', () => {
+  const lesson: Lesson = { id: 'sch1_2026-11-09', studentId: 's1', scheduleId: 'sch1', plannedStart: '2026-11-09T16:00', start: '2026-11-09T18:00', duration: 60, status: 'cancelled' }
+  const own = (patch: Partial<Lesson>, subjectId?: string) =>
+    ownDetails(data({ schedules: [{ ...schedule, subjectId }], lessons: [{ ...lesson, ...patch }] }), lesson.id)
+
+  it('names what was set for this lesson only', () => {
+    expect(own({ subjectId: 'x', duration: 90, price: 0, note: 'Important' }, 'm')).toEqual(['subject', 'duration', 'price', 'note'])
+    expect(own({ subjectId: NO_SUBJECT }, 'm')).toEqual(['subject'])
+  })
+
+  it('names nothing when only the time or the status changed', () => {
+    expect(own({}, 'm')).toEqual([])
+    expect(own({ subjectId: 'm' }, 'm')).toEqual([])
+    expect(ownDetails(data(), 'none')).toEqual([])
+  })
+})
+
 describe('what a return would charge', () => {
   const ended = { ...student, endedAt: '2026-12-07' }
   const d = data({ students: [ended], schedules: [{ ...schedule, to: '2026-12-07' }] })
@@ -814,7 +831,7 @@ describe('money a change adds without new lessons showing', () => {
     // Mondays 2, 9 and 16 November
     const d = data()
     const after = withPriceList(d, withPrice(student.prices, '2026-11-09', 700, '2026-11-20'))
-    expect(repricedBy(d, after, now)).toEqual({ amount: 400, debt: 1900 })
+    expect(repricedBy(d, after, now)).toEqual({ amount: 400, debt: 1900, students: 1 })
   })
 
   it('counts nothing for a price that starts later or goes down', () => {
@@ -884,6 +901,26 @@ describe('nothing runs twice', () => {
     const after = { ...d, students: [plan.student], schedules: d.schedules.map((s) => plan.close.find((c) => c.id === s.id) ?? s) }
     const lessons = (from: string, to: string) => getOccurrences(after, from, to, '2026-12-31T00:00').length
     expect([lessons('2026-11-01', '2026-11-30'), lessons('2026-12-01', '2026-12-31')]).toEqual([8, 4])
+  })
+
+  it('does not run a day added and removed after the end beside the restored one', () => {
+    const now = '2026-12-31T00:00'
+    const back = (resumeOn: string, removed: { from: string; to: string }, endedAt = '2026-11-30') => {
+      const d = data({ students: [{ ...student, endedAt }], schedules: [{ ...schedule, to: endedAt }, { ...schedule, id: 'n1', ...removed, removed: true }] })
+      const plan = planResume(d, d.students[0], resumeOn, true)
+      const after = {
+        ...d,
+        students: [plan.student],
+        schedules: d.schedules.map((s) => plan.close.find((c) => c.id === s.id) ?? s).concat(plan.create.map((c) => ({ ...c, id: 'new' }))),
+      }
+      return getOccurrences(after, '2026-11-01', '2026-12-31', now).map((o) => o.start.slice(5, 10))
+    }
+    const mondays = ['11-02', '11-09', '11-16', '11-23', '11-30', '12-07', '12-14', '12-21', '12-28']
+    expect(back('2026-12-07', { from: '2026-12-14', to: '2026-12-22' })).toEqual(mondays)
+    // back without a gap: the old day goes on
+    expect(back('2026-12-01', { from: '2026-12-14', to: '2026-12-22' })).toEqual(mondays)
+    // both would start on the day of the return
+    expect(back('2026-12-28', { from: '2026-12-28', to: '2026-12-30' })).toEqual([...mondays.slice(0, 5), '12-28'])
   })
 
   it('a weekly day without a start begins with the own records of the student', () => {
@@ -974,6 +1011,22 @@ describe('restoring a backup', () => {
     const copy = data({ schedules: [{ ...schedule, to: '2026-11-30' }] })
     const plan = planRestore(data(), copy, '2026-12-31')
     expect(unchargedByRestore(data(), plan, now)).toEqual({ count: 4, amount: 2000 })
+  })
+
+  it('says how the price of held lessons will change', () => {
+    // nine Mondays; from 7 December, four of them, another price
+    const cheaper = data({ students: [{ ...student, prices: withPrice(student.prices, '2026-12-07', 400, '2026-12-31') }] })
+    const told = (d: AppData, copy: AppData) => repricedByRestore(d, planRestore(d, copy, '2026-12-31'), now)
+    expect(told(cheaper, data())).toEqual({ dearer: { amount: 400, debt: 4500, students: 1 }, cheaper: 0 })
+    expect(told(data(), cheaper)).toMatchObject({ dearer: { amount: 0 }, cheaper: 400 })
+    expect(told(data(), data())).toMatchObject({ dearer: { amount: 0 }, cheaper: 0 })
+    // one student each way
+    const other = (d: AppData, from: AppData): AppData => ({
+      ...d,
+      students: [...d.students, { ...from.students[0], id: 's2' }],
+      schedules: [schedule, { ...schedule, id: 'sch2', studentId: 's2' }],
+    })
+    expect(told(other(cheaper, data()), other(data(), cheaper))).toMatchObject({ dearer: { amount: 400 }, cheaper: 400 })
   })
 
   it('restores into an empty app exactly as it was, without a warning', () => {

@@ -14,12 +14,18 @@ import { settlingStore } from './settlingStore'
 import type { Store } from './store'
 import { Ctx } from './useData'
 
-/** Re-renders every minute so "past planned = done" stays current. */
+/** Re-renders every minute, and on return to the app, so "past planned = done" and today stay current. */
 function useNow() {
   const [now, setNow] = useState(nowStr)
   useEffect(() => {
-    const t = setInterval(() => setNow(nowStr()), 60_000)
-    return () => clearInterval(t)
+    const update = () => setNow(nowStr())
+    const timer = setInterval(update, 60_000)
+    // timers sleep in the background
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
   }, [])
   return now
 }

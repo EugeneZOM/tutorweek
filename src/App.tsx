@@ -15,7 +15,7 @@ import { FinanceView } from './screens/FinanceView'
 import { SettingsView, type Account } from './screens/SettingsView'
 import { StudentForm, StudentsView } from './screens/StudentsView'
 import { cx } from './ui/format'
-import { today } from './domain/dates'
+import { datePart } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
 import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
@@ -40,11 +40,14 @@ function Shell({ account }: { account?: Account }) {
   const [openStudent, setOpenStudent] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const { data } = useData()
+  const { data, now } = useData()
   const calendar = useCalendarSync(account?.calendar)
   // with demo data around, first ask what kind of student this is
   const addStudent = () => (demoCount(data) > 0 ? setChoosing(true) : setNewStudent(true))
-  const [dayDate, setDayDate] = useState(today)
+  const today = datePart(now)
+  /** the day chosen in the schedule; null is today, whatever day that becomes while the app stays open */
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  if (pickedDay === today) setPickedDay(null)
   const [installOpen, setInstallOpen] = useState(false)
   const [showBanner, setShowBanner] = useState(
     () => !isStandalone() && !bannerDismissed() && ['ios', 'android'].includes(detectPlatform()),
@@ -85,8 +88,8 @@ function Shell({ account }: { account?: Account }) {
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">
           {tab === 'day' && (
             <DayView
-              date={dayDate}
-              setDate={setDayDate}
+              date={pickedDay ?? today}
+              setDate={setPickedDay}
               onAddStudent={addStudent}
               onOpenStudent={(id) => {
                 setOpenStudent(id)

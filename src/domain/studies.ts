@@ -56,7 +56,10 @@ export function planResume(data: AppData, student: Student, resumeOn: DateStr, r
   return withoutDoubles(data, student, resumeOn, resumePlan(data, student, resumeOn, restoreSlots))
 }
 
-/** Of two days left open at the same time only the later one goes on: both would bill every week twice. */
+/**
+ * Of two days left open at the same time only the later one goes on: both would bill every week twice.
+ * A day added after the end and removed again gives way to the one that goes on: only the end kept it hidden.
+ */
 function withoutDoubles(data: AppData, student: Student, resumeOn: DateStr, plan: ResumePlan): ResumePlan {
   const open = [...data.schedules.filter((s) => s.studentId === student.id && !plan.close.some((c) => c.id === s.id)), ...plan.close, ...plan.create]
     .filter((s) => !s.to)
@@ -76,6 +79,17 @@ function withoutDoubles(data: AppData, student: Student, resumeOn: DateStr, plan
       else close.push(closed as Schedule)
     }
   })
+  const untouched = data.schedules.filter((s) => s.studentId === student.id && !close.some((c) => c.id === s.id))
+  const goOn = [...untouched.filter((s) => !s.to), ...close.filter((s) => !s.to || s.to > endDay), ...create]
+  for (const s of untouched) {
+    if (!s.to || s.to <= endDay) continue
+    const start = (s.from ?? '') > endDay ? s.from : addDays(endDay, 1)
+    const from = goOn
+      .filter((n) => n.weekday === s.weekday && n.time === s.time && (n.from ?? '') <= s.to! && (!n.to || n.to >= start))
+      .map((n) => n.from ?? '')
+      .sort()[0]
+    if (from !== undefined) close.push({ ...s, to: from > start ? addDays(from, -1) : endDay })
+  }
   return { ...plan, close, create }
 }
 
@@ -233,6 +247,22 @@ export function lessonsKeptUnderBreak(data: AppData, pause: Omit<Break, 'id'>, p
   })
 }
 
+export type OwnDetail = 'subject' | 'duration' | 'price' | 'note'
+
+/** What was set for this one lesson only, and is lost when the schedule makes it again. */
+export function ownDetails(data: AppData, lessonId: string): OwnDetail[] {
+  const l = data.lessons.find((x) => x.id === lessonId)
+  if (!l) return []
+  const slot = data.schedules.find((s) => s.id === l.scheduleId)
+  const own: Record<OwnDetail, boolean> = {
+    subject: !!l.subjectId && l.subjectId !== slot?.subjectId,
+    duration: l.duration !== slot?.duration,
+    price: l.price !== undefined,
+    note: !!l.note,
+  }
+  return (Object.keys(own) as OwnDetail[]).filter((k) => own[k])
+}
+
 /**
  * What "the student is away" does to a saved lesson, which would otherwise override the break.
  * `drop`: the schedule brings it back as paused. `cancel`: keep it, with its price and note, but not billed.
@@ -242,11 +272,9 @@ export function breakEffect(data: AppData, lessonId: string, from: DateStr, to: 
   if (!l || (l.status !== 'planned' && l.status !== 'done')) return 'none'
   const day = datePart(l.start)
   if (day < from || day > to) return 'none'
-  const slot = data.schedules.find((s) => s.id === l.scheduleId)
-  const untouched = l.price === undefined && !l.note && (!l.subjectId || l.subjectId === slot?.subjectId) && l.duration === slot?.duration
   // a moved lesson is never dropped: it would come back on its old day, outside the pause
   const moved = !!l.plannedStart && l.plannedStart !== l.start
-  return untouched && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
+  return ownDetails(data, l.id).length === 0 && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
 }
 
 const covers = (b: Break, studentId: string, day: DateStr) =>
@@ -386,16 +414,20 @@ export function chargedBy(data: AppData, after: AppData, now: DateTimeStr): Char
   return result
 }
 
+export type Repriced = Omit<Charged, 'count'>
+
 /** How much more the lessons already held cost after a change, as a price dated back does. */
-export function repricedBy(data: AppData, after: AppData, now: DateTimeStr): { amount: number; debt: number } {
+export function repricedBy(data: AppData, after: AppData, now: DateTimeStr): Repriced {
   const before = buildLedger(data, now).byStudent
-  const result = { amount: 0, debt: 0 }
+  const result = { amount: 0, debt: 0, students: 0 }
   for (const [studentId, { balance }] of buildLedger(after, now).byStudent) {
     const known = before.get(studentId)?.balance.allocations
     const more = [...balance.allocations].reduce((sum, [id, a]) => sum + a.earned - (known?.get(id)?.earned ?? a.earned), 0)
-    if (more <= 0) continue
+    // less than a kopeck is only rounding of package prices
+    if (more < 0.01) continue
     result.amount += more
     result.debt += balance.debtAmount
+    result.students += 1
   }
   return result
 }

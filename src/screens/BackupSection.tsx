@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/useData'
-import { chargedByRestore, planRestore, unchargedByRestore } from '../domain/restore'
+import { chargedByRestore, planRestore, repricedByRestore, unchargedByRestore } from '../domain/restore'
 import { COLLECTIONS } from '../data/store'
 import type { AppData } from '../domain/types'
 import { listLabels } from '../domain/validate'
-import { chargeNote } from './confirmCharge'
+import { chargeNote, repriceNote } from './confirmCharge'
 import { backupJson, backupName, lastBackupDate, lessonsCsv, markBackupDone, parseBackup, paymentsCsv, restoreBackup, saveFile } from '../data/backup'
 import { demoCount, removeDemoData } from '../data/demo'
 import { daysUntil } from '../domain/people'
@@ -45,14 +45,19 @@ export function BackupSection() {
       // the demo data goes before anything is restored
       const real = Object.fromEntries(COLLECTIONS.map((k) => [k, (data[k] as { demo?: boolean }[]).filter((r) => !r.demo)])) as unknown as AppData
       const plan = planRestore(real, parsed.data, today())
+      const charged = chargedByRestore(real, plan, now)
       const lost = unchargedByRestore(real, plan, now)
+      const { dearer, cheaper } = repricedByRestore(real, plan, now)
       const ok = await confirmAction({
         title: t.backup.restoreTitle,
         message: [
           parsed.exportedAt && t.backup.copyFrom(`${formatDayShort(parsed.exportedAt.slice(0, 10))} ${parsed.exportedAt.slice(0, 4)}`),
           t.backup.summary(c.students, c.payments, c.notes),
           t.backup.merge,
-          chargeNote(chargedByRestore(real, plan, now)),
+          chargeNote(charged),
+          // the debt is named once
+          repriceNote(charged.debt > 0 ? { ...dearer, debt: 0 } : dearer),
+          cheaper > 0 && t.charge.cheaper(fmtMoney(cheaper)),
           lost.count > 0 && t.backup.uncharged(lessonsWord(lost.count), fmtMoney(lost.amount)),
           parsed.skipped.length > 0 && t.backup.skipped(parsed.skipped.length, listLabels(parsed.skipped)),
           parsed.orphaned > 0 && t.backup.orphaned(parsed.orphaned),
