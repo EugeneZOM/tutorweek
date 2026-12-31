@@ -10,7 +10,8 @@ function what({ collection, doc }: LostChange, data: AppData): string {
   const student = data.students.find((s) => s.id === owner)?.name
   const kind = t.failure.record[collection]
   const own = {
-    students: () => [(doc as Student).name],
+    // by the name the user sees now, which may be the very change that was not applied
+    students: () => [data.students.find((s) => s.id === doc.id)?.name ?? (doc as Student).name],
     subjects: () => [kind, (doc as Subject).name],
     lessons: () => [kind, formatDayDated(datePart((doc as Lesson).start)), timePart((doc as Lesson).start)],
     schedules: () => [kind, t.dates.everyAt(weekdayEvery((doc as Schedule).weekday), (doc as Schedule).time)],
