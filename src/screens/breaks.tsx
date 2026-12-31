@@ -11,7 +11,7 @@ import { chargeNote, confirmCharge } from './confirmCharge'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, lessonsWord, toast } from '../ui/format'
 import { IconChevronRight, IconTrash } from '../ui/icons'
-import { Badge, Button, Card, Empty, Field, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { Badge, Button, Card, Empty, Field, Fold, Hint, Warning, Input, Sheet, SheetAction, ShowMore } from '../ui/kit'
 
 const STUDENT_REASONS = ['Канікули', 'Від’їзд', 'Хвороба']
 const MY_REASONS = ['Відпустка', 'Вихідні', 'Хвороба']
@@ -47,7 +47,6 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
   const list = data.breaks.filter((b) => b.studentId === studentId).sort((a, b) => b.from.localeCompare(a.from))
   const active = list.filter((b) => breakState(b, now) !== 'past').reverse()
   const past = list.filter((b) => breakState(b, now) === 'past')
-  const shown = showPast ? [...active, ...past] : active
 
   if (list.length === 0) {
     return (
@@ -56,28 +55,37 @@ export function BreakList({ studentId, onEdit }: { studentId?: string; onEdit: (
       </Empty>
     )
   }
+  const row = (b: Break) => {
+    const st = breakState(b, now)
+    return (
+      <button key={b.id} onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
+        <span className="text-2xl">{breakEmoji(b.reason)}</span>
+        <span className="min-w-0 flex-1">
+          <span className={cx('block font-semibold', st === 'past' && 'text-muted')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
+          <span className="text-xs text-muted">{formatRange(b.from, b.to)}</span>
+        </span>
+        {st === 'now' && <Badge tone="indigo">{t.breaks.now}</Badge>}
+        {st === 'future' && <Badge>{t.breaks.planned}</Badge>}
+        <IconChevronRight className="h-4 w-4 text-slate-300" />
+      </button>
+    )
+  }
   return (
     <>
-      {shown.length > 0 ? (
-        <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-          {shown.map((b) => {
-            const st = breakState(b, now)
-            return (
-              <button key={b.id} onClick={() => onEdit(b)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
-                <span className="text-2xl">{breakEmoji(b.reason)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className={cx('block font-semibold', st === 'past' && 'text-muted')}>{b.reason ? reasonLabel(b.reason) : t.common.pause}</span>
-                  <span className="text-xs text-muted">{formatRange(b.from, b.to)}</span>
-                </span>
-                {st === 'now' && <Badge tone="indigo">{t.breaks.now}</Badge>}
-                {st === 'future' && <Badge>{t.breaks.planned}</Badge>}
-                <IconChevronRight className="h-4 w-4 text-slate-300" />
-              </button>
-            )
-          })}
+      {active.length > 0 ? (
+        <Card className="p-0">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">{active.map(row)}</div>
+          <Fold open={showPast} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
+            {past.map(row)}
+          </Fold>
         </Card>
       ) : (
-        <Empty>{studentId ? t.breaks.none : t.breaks.noneMine}</Empty>
+        <>
+          <Empty>{studentId ? t.breaks.none : t.breaks.noneMine}</Empty>
+          <Fold open={showPast}>
+            <Card className="divide-y divide-slate-100 dark:divide-slate-800 p-0">{past.map(row)}</Card>
+          </Fold>
+        </>
       )}
       {past.length > 0 && <ShowMore open={showPast} onToggle={setShowPast} more={t.breaks.showPast(past.length)} less={t.breaks.hidePast} />}
     </>

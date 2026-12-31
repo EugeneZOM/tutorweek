@@ -14,7 +14,7 @@ import { roleLabel, t } from '../i18n'
 import { Rich } from '../ui/Rich'
 import { confirmAction, cx, fmtMoney, lessonsWord, toast } from '../ui/format'
 import { IconArchive, IconChevronLeft, IconPackage, IconPencil, IconPhone, IconPlus, IconSend, IconTrash, IconUndo, IconWallet } from '../ui/icons'
-import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Hint, Input, MoneyInput, Section, Sheet, SheetAction, ShowMore, Warning } from '../ui/kit'
+import { AnimatedMoney, Avatar, Badge, Button, Card, Empty, Field, Fold, Hint, Input, MoneyInput, Section, Sheet, SheetAction, ShowMore, Warning } from '../ui/kit'
 import { DurationPicker, StatusBadge, WeekdayPicker } from './common'
 import { LessonSheet } from './LessonSheet'
 import { EndStudiesSheet, ResumeSheet } from './EndStudies'
@@ -124,6 +124,22 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
   ]
     .filter((q) => q.phone || q.telegram)
     .map((q) => ({ key: q.key, label: q.label, tg: !!q.telegram, href: q.telegram ? telegramUrl(q.telegram) : telUrl(q.phone!) }))
+
+  const pastRow = (o: Occurrence) => {
+    const a = b?.allocations.get(o.id)
+    return (
+      <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
+        <span className="text-[15px]">
+          <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
+          <span className="text-muted"> · {timePart(o.start)}</span>
+        </span>
+        <span className="flex gap-1">
+          {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
+          {a && (a.unpaid > 0 ? <Badge tone="red">{t.student.notPaid}</Badge> : (a.packageId || o.price > 0) && <Badge tone="green">✓ {a.packageId ? t.student.fromPackage : t.student.paidWord}</Badge>)}
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -305,22 +321,11 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           <Empty>{t.student.noHistory}</Empty>
         ) : (
           <>
-            <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-              {(showAllLessons ? past : past.slice(0, 8)).map((o) => {
-                const a = b?.allocations.get(o.id)
-                return (
-                  <button key={o.id} className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800" onClick={() => setLesson(o)}>
-                    <span className="text-[15px]">
-                      <span className="font-medium">{formatDayDated(datePart(o.start))}</span>
-                      <span className="text-muted"> · {timePart(o.start)}</span>
-                    </span>
-                    <span className="flex gap-1">
-                      {o.effectiveStatus !== 'done' && <StatusBadge o={o} />}
-                      {a && (a.unpaid > 0 ? <Badge tone="red">{t.student.notPaid}</Badge> : (a.packageId || o.price > 0) && <Badge tone="green">✓ {a.packageId ? t.student.fromPackage : t.student.paidWord}</Badge>)}
-                    </span>
-                  </button>
-                )
-              })}
+            <Card className="p-0">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">{past.slice(0, 8).map(pastRow)}</div>
+              <Fold open={showAllLessons && past.length > 8} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
+                {past.slice(8).map(pastRow)}
+              </Fold>
             </Card>
             {past.length > 8 && <ShowMore open={showAllLessons} onToggle={setShowAllLessons} more={t.common.showAll(past.length)} less={t.common.showLess} />}
           </>

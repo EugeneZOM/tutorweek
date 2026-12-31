@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { t } from '../i18n'
 import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, confirmAction, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
+import { holdPlace } from './motion'
 import { useSheetDrag } from './sheetDrag'
 import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
 
@@ -597,6 +598,30 @@ export function Empty({ icon, title, children, action }: { icon?: ReactNode; tit
   )
 }
 
+const FOLD_MS = 240
+
+/** Part of a page that unfolds and folds away; `children` stay the same when closed. */
+export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {
+  const [state, setState] = useState<'closed' | 'moving' | 'open'>(open ? 'open' : 'closed')
+  const [wasOpen, setWasOpen] = useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    setState('moving')
+  }
+  useEffect(() => {
+    if (state !== 'moving') return
+    const timer = setTimeout(() => setState(open ? 'open' : 'closed'), FOLD_MS)
+    return () => clearTimeout(timer)
+  }, [state, open])
+  if (state === 'closed') return null
+  return (
+    <div className={cx('grid', state === 'moving' && (open ? 'animate-fold-in' : 'animate-fold-out'))} inert={!open}>
+      {/* once open, shadows of cards inside may stick out */}
+      <div className={cx('min-h-0 min-w-0', state === 'moving' && 'overflow-hidden', className)}>{children}</div>
+    </div>
+  )
+}
+
 /** Under a shortened list: shows the rest of it and folds it back. */
 export function ShowMore({ open, onToggle, more, less }: { open: boolean; onToggle: (open: boolean) => void; more: ReactNode; less: ReactNode }) {
   return (
@@ -604,10 +629,9 @@ export function ShowMore({ open, onToggle, more, less }: { open: boolean; onTogg
       className="min-h-11 w-full text-sm font-medium text-indigo-600 dark:text-indigo-400"
       aria-expanded={open}
       onClick={(e) => {
-        const button = e.currentTarget
-        onToggle(!open)
         // folding a long list pulls the page up from under the user: stay at its end
-        if (open) requestAnimationFrame(() => button.scrollIntoView({ block: 'center' }))
+        if (open) holdPlace(e.currentTarget, FOLD_MS + 60)
+        onToggle(!open)
       }}
     >
       {open ? less : more}
