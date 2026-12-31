@@ -18,10 +18,11 @@ describe('language', () => {
   })
 
   it('switches dates and plurals', () => {
-    expect([formatDayLong('2026-11-16'), lessonsWord(5), yearsWord(2)]).toEqual(['понеділок, 16 листопада', '5 занять', '2 роки'])
+    const plain = (texts: string[]) => texts.map((x) => x.replaceAll('\u00a0', ' '))
+    expect(plain([formatDayLong('2026-11-16'), lessonsWord(5), yearsWord(2)])).toEqual(['понеділок, 16 листопада', '5 занять', '2 роки'])
     setLang('en')
-    expect([formatDayLong('2026-11-16'), lessonsWord(1), lessonsWord(5), yearsWord(2)]).toEqual(['Monday, 16 November', '1 lesson', '5 lessons', '2 years'])
-    expect(formatDuration(90)).toBe('1.5 h')
+    expect(plain([formatDayLong('2026-11-16'), lessonsWord(1), lessonsWord(5), yearsWord(2)])).toEqual(['Monday, 16 November', '1 lesson', '5 lessons', '2 years'])
+    expect(plain([formatDuration(90)])).toEqual(['1.5 h'])
     expect(weekdayEvery(1)).toBe('every Monday')
   })
 

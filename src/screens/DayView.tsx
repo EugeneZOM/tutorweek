@@ -1,5 +1,5 @@
 import { STATUS_META } from './statusMeta'
-import { TrialTag } from './TrialTag'
+import { NameLine } from './TrialTag'
 import { breakEmoji } from '../domain/breakEmoji'
 import { useMemo, useState } from 'react'
 import { useData } from '../data/useData'
@@ -213,7 +213,7 @@ export function DayView({
                   >
                     <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.start)}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-semibold text-muted">{student?.name} <TrialTag studentId={o.studentId} /></span>
+                      <NameLine name={student?.name} studentId={o.studentId} className="text-sm font-semibold text-muted" />
                       <span className="text-xs text-muted">
                         {breakEmoji(b?.reason)} {b?.studentId ? (b.reason ? reasonLabel(b.reason) : t.common.pause) : t.day.yourVacation}
                         {b && ` ${t.day.until(formatRange(b.to, b.to))}`}
@@ -236,7 +236,7 @@ export function DayView({
                     {/* on the narrowest phones the room goes to the name and the badges */}
                     {student && <span className="shrink-0 max-[350px]:hidden"><Avatar name={student.name} size={38} /></span>}
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{student?.name ?? '—'} <TrialTag studentId={o.studentId} /></div>
+                      <NameLine name={student?.name ?? '—'} studentId={o.studentId} className="font-semibold" />
                       <div className="mt-1 flex flex-wrap gap-1">
                         <SubjectBadge subjectId={o.subjectId} />
                         <StatusBadge o={o} />
@@ -268,7 +268,7 @@ export function DayView({
           >
             <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.plannedStart!)}</span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-muted">{students.get(o.studentId)?.name} <TrialTag studentId={o.studentId} /></span>
+              <NameLine name={students.get(o.studentId)?.name} studentId={o.studentId} className="text-sm font-semibold text-muted" />
               <span className="text-xs text-amber-700 dark:text-amber-400">
                 {t.day.movedTo(`${shortDay(datePart(o.start))}, ${timePart(o.start)}`)}
                 {(o.effectiveStatus === 'missed' || o.effectiveStatus === 'cancelled') && ` · ${t.status[o.effectiveStatus].toLowerCase()}`}

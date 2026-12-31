@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ButtonHTMLAttributes,
+  type ComponentProps,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -53,6 +54,7 @@ export function Sheet({
   variant = 'sheet',
   role = 'dialog',
   describedBy,
+  unsaved = false,
 }: {
   title: ReactNode
   subtitle?: ReactNode
@@ -64,6 +66,8 @@ export function Sheet({
   role?: 'dialog' | 'alertdialog'
   /** id of the text that explains the dialog; the subtitle by default */
   describedBy?: string
+  /** something besides the text in the fields would be lost on closing */
+  unsaved?: boolean
 }) {
   const titleId = useId()
   const subtitleId = useId()
@@ -81,10 +85,12 @@ export function Sheet({
   const [stacked] = useState(hasLayers)
   const onCloseRef = useRef(onClose)
   const onClosingRef = useRef(onClosing)
+  const unsavedRef = useRef(unsaved)
   useEffect(() => {
     onCloseRef.current = onClose
     onClosingRef.current = onClosing
-  }, [onClose, onClosing])
+    unsavedRef.current = unsaved
+  }, [onClose, onClosing, unsaved])
 
   const [layerId] = useState(() => Symbol())
   const close = useCallback(() => {
@@ -99,7 +105,7 @@ export function Sheet({
   /** The user puts the sheet away; false if they stay. After saving, `close` is called right away. */
   const dismiss = useCallback(async () => {
     if (asking.current) return false
-    if ([...before].some(([field, value]) => typed.has(field) && field.value !== value)) {
+    if (unsavedRef.current || [...before].some(([field, value]) => typed.has(field) && field.value !== value)) {
       asking.current = true
       const ok = await confirmAction({ title: t.common.unsavedTitle, message: t.common.unsavedText, confirmLabel: t.common.close, cancelLabel: t.common.keepEditing })
       asking.current = false
@@ -225,7 +231,7 @@ export function Sheet({
             )}
           </div>
         </div>
-        <div className={cx(!dialog && 'isolate px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]')}>
+        <div className={cx(!dialog && 'isolate px-5 pt-2 pb-(--sheet-bottom)')}>
           {typeof children === 'function' ? children(close) : children}
         </div>
       </div>
@@ -243,10 +249,10 @@ export function SheetAction({ children }: { children: ReactNode }) {
   return (
     <div
       className={cx(
-        'sticky bottom-0 -mx-5 -mt-3 bg-white px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] dark:bg-slate-900 [@media(max-height:480px)]:relative',
+        'sticky bottom-0 -mx-5 -mt-3 bg-white px-5 pt-3 pb-(--sheet-bottom) dark:bg-slate-900 [@media(max-height:480px)]:relative',
         'before:pointer-events-none before:absolute before:inset-x-0 before:bottom-[calc(100%-1px)] before:h-2.5 before:bg-linear-to-t before:from-white before:to-transparent dark:before:from-slate-900',
         // its bottom padding lies over the sheet's own, or under what follows
-        '-mb-[calc(1.25rem+env(safe-area-inset-bottom))] not-last:-mb-[env(safe-area-inset-bottom)] [&~*]:relative',
+        '-mb-(--sheet-bottom) not-last:-mb-[calc(var(--sheet-bottom)-1.25rem)] [&~*]:relative',
       )}
     >
       {children}
@@ -306,7 +312,7 @@ export function Field({ label, children, hint }: { label: ReactNode; children: R
 const inputCls =
   'block w-full min-w-0 min-h-12 rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-base outline-none transition focus:border-indigo-400 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 dark:border-slate-700 dark:bg-slate-800 dark:focus:bg-slate-800'
 
-export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
+export function Input(props: ComponentProps<'input'>) {
   return <input {...props} className={cx(inputCls, props.className)} />
 }
 
@@ -643,14 +649,14 @@ export function Hint({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-2.5 rounded-2xl bg-indigo-50/80 p-3.5 text-[13px] leading-relaxed text-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200">
       <IconInfo className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-      <div className="min-w-0 wrap-anywhere">{children}</div>
+      <div className="min-w-0 text-pretty wrap-anywhere">{children}</div>
     </div>
   )
 }
 
 export function Warning({ children }: { children: ReactNode }) {
   return (
-    <div className="animate-fade-in rounded-2xl bg-amber-50 p-3.5 text-[13px] leading-relaxed text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
+    <div className="animate-fade-in rounded-2xl bg-amber-50 p-3.5 text-[13px] leading-relaxed text-pretty wrap-anywhere text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
       {children}
     </div>
   )

@@ -102,6 +102,8 @@
   /* width of the scrollbar an open sheet has hidden: the page and its fixed parts leave it free */
   --scrollbar-gap: 0px;
   --muted: #55657d;
+  /* room under the last button of a sheet: the home indicator needs less than its whole safe area */
+  --sheet-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.25rem));
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -136,6 +138,21 @@ body {
 input::placeholder,
 textarea::placeholder {
   color: var(--muted);
+}
+
+/* no single word left on the last line */
+h1,
+h2,
+h3,
+button,
+label {
+  text-wrap: balance;
+}
+
+p,
+dd,
+li {
+  text-wrap: pretty;
 }
 
 button {

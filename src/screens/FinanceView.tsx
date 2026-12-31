@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { TrialTag } from './TrialTag'
+import { NameLine } from './TrialTag'
 import { useData } from '../data/useData'
 import { formatPeriod, periodPhrase, periodRange, shiftPeriod, today, type Period } from '../domain/dates'
 import { buildLedger, financeSummary } from '../domain/ledger'
@@ -185,7 +185,7 @@ export function FinanceView({ onOpenStudent }: { onOpenStudent: (id: string) => 
               >
                 <Avatar name={d.student.name} size={36} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{d.student.name} <TrialTag studentId={d.student.id} /></span>
+                  <NameLine name={d.student.name} studentId={d.student.id} className="font-semibold" />
                   <span className="text-xs text-muted">{t.finance.owes(lessonsWord(d.count))}</span>
                 </span>
                 <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums dark:text-rose-400">{fmtMoney(d.amount)}</span>

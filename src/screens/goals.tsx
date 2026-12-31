@@ -7,13 +7,14 @@ import type { Occurrence } from '../domain/occurrences'
 import type { DateStr, Goal, Topic } from '../domain/types'
 import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
-import { IconCheck, IconChevronRight, IconPlus, IconTarget, IconTrash } from '../ui/icons'
+import { IconCheck, IconChevronRight, IconPlus, IconTarget, IconTrash, IconX } from '../ui/icons'
 import { Button, Card, Empty, Field, Fold, Hint, Input, Section, Segmented, Sheet, SheetAction, ShowMore } from '../ui/kit'
 import { celebrate, useReorder } from '../ui/motion'
 import { SubjectBadge, SubjectPicker } from './subjects'
+import { TopicAdder } from './TopicAdder'
 import { useGoalEdit } from './useGoalEdit'
 
-const AREA = 'block w-full resize-none rounded-2xl bg-slate-50 px-3.5 py-3 text-base outline-none focus:ring-4 focus:ring-indigo-500/10 dark:bg-slate-800'
+const LIST = 'divide-y divide-slate-200/70 rounded-2xl bg-slate-50 dark:divide-slate-700 dark:bg-slate-800'
 
 const validDone = (date: DateStr) => !!date && date >= EARLIEST_START && date <= today()
 
@@ -174,11 +175,8 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
   const justDone = topics.length > 0 && left === 0 && ticked.length > 0
   const removed = deleted.filter((x) => !topics.some((y) => y.id === x.id))
 
-  const add = () => {
-    const titles = parseTopics(text)
+  const add = (titles: string[]) => {
     if (titles.length > 0) edit(goal.id, (g) => addTopics(g, titles, newId))
-    setText('')
-    setAdding(false)
   }
 
   const row = (topic: Topic) => (
@@ -237,31 +235,35 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
       ))}
       <div className="space-y-2 px-4 pt-1 pb-3">
         {adding && (
-          <div className="animate-fade-in space-y-2">
-            <textarea autoFocus aria-label={t.goals.topics} value={text} onChange={(e) => setText(e.target.value)} rows={3} placeholder={t.goals.topicsPlaceholder} className={AREA} />
-            <p className="text-xs text-muted">{t.goals.topicsHint}</p>
+          <div
+            className="animate-fade-in"
+            // left empty, the field folds back into the button; a topic typed but not added stays
+            onBlur={(e) => {
+              if (!text.trim() && !e.currentTarget.contains(e.relatedTarget)) setAdding(false)
+            }}
+          >
+            <TopicAdder autoFocus text={text} onText={setText} onAdd={add} />
           </div>
         )}
         <div className="flex flex-wrap justify-between gap-2">
-          {adding ? (
-            <>
-              <Button size="sm" onClick={() => (setAdding(false), setText(''))}>
-                {t.goals.cancel}
-              </Button>
-              <Button variant="primary" size="sm" disabled={parseTopics(text).length === 0} onClick={add}>
-                {t.common.add}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setAdding(true)}>
-                <IconPlus className="h-4 w-4" /> {t.goals.addTopics}
-              </Button>
-              <Button variant={topics.length > 0 && left === 0 ? 'primary' : 'secondary'} size="sm" className={cx(justDone && 'animate-nudge')} onClick={() => onOpen({ kind: 'finish', goal })}>
-                {t.goals.reached}
-              </Button>
-            </>
+          {!adding && (
+            <Button variant="ghost" size="sm" className="-ml-3" onClick={() => setAdding(true)}>
+              <IconPlus className="h-4 w-4" /> {t.goals.addTopic}
+            </Button>
           )}
+          <Button
+            variant={topics.length > 0 && left === 0 ? 'primary' : 'secondary'}
+            size="sm"
+            className={cx('ml-auto', justDone && 'animate-nudge')}
+            onClick={() => {
+              add(parseTopics(text))
+              setText('')
+              setAdding(false)
+              onOpen({ kind: 'finish', goal })
+            }}
+          >
+            {t.goals.reached}
+          </Button>
         </div>
       </div>
     </Card>
@@ -280,24 +282,27 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
   const [topicText, setTopicText] = useState('')
   const [doneAt, setDoneAt] = useState(goal?.doneAt ?? '')
   const topics = goal ? topicsOf(goal) : []
-  /** a reached goal shows all it took; the learnt ones of a current goal are on its card */
-  const listed = goal && goal.state !== 'done' ? openTopics(goal) : topics
+  const open = goal ? openTopics(goal) : []
+  /** all of them, what is still to learn first */
+  const listed = [...open, ...topics.filter((x) => x.doneAt)]
+  /** topics of a goal not created yet */
+  const [drafts, setDrafts] = useState<{ id: string; title: string }[]>([])
   const [editing, setEditing] = useState<Topic | null>(null)
   const topicRows = useReorder(listed.map((x) => x.id))
   const valid = !!title.trim() && (goal?.state !== 'done' || validDone(doneAt))
-  /** with what the fields say */
+  /** with what the fields say, the topic typed but not added included */
   const filled = (g: Goal): Goal => addTopics({ ...g, title: title.trim(), subjectId, ...(g.state === 'done' && { doneAt }) }, parseTopics(topicText), newId)
 
   const create = () => {
     const blank: Goal = { id: newId(), studentId, title: title.trim(), subjectId, state: 'next', order: nextOrder(data, studentId), topics: [] }
-    const added = withState(addTopics(blank, parseTopics(topicText), newId), state, today())
+    const added = withState(addTopics(blank, [...drafts.map((x) => x.title), ...parseTopics(topicText)], newId), state, today())
     if (!source || openTopics(source).length === 0) return void store.put('goals', added)
     void store.put('goals', carryTopics(latest(source), added).to)
     edit(source.id, (g) => carryTopics(g, added).from)
   }
 
   return (
-    <Sheet title={goal ? t.goals.one : t.goals.newTitle} subtitle={data.students.find((s) => s.id === studentId)?.name} onClose={onClose}>
+    <Sheet title={goal ? t.goals.one : t.goals.newTitle} subtitle={data.students.find((s) => s.id === studentId)?.name} onClose={onClose} unsaved={drafts.length > 0}>
       {(close) => (
         <div className="space-y-5">
           <Field label={t.goals.title}>
@@ -317,7 +322,21 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
           )}
           {!goal && (
             <Field label={t.goals.topics} hint={t.goals.topicsHint}>
-              <textarea aria-label={t.goals.topics} value={topicText} onChange={(e) => setTopicText(e.target.value)} rows={4} placeholder={t.goals.topicsPlaceholder} className={AREA} />
+              <div className="space-y-2">
+                {drafts.length > 0 && (
+                  <div className={LIST}>
+                    {drafts.map((x) => (
+                      <div key={x.id} className="flex min-h-12 animate-fade-in items-center gap-1 pr-1 pl-3.5">
+                        <span className="min-w-0 flex-1 py-1.5 text-[15px] leading-snug wrap-anywhere">{x.title}</span>
+                        <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.goals.removeDraft(x.title)} onClick={() => setDrafts((list) => list.filter((y) => y.id !== x.id))}>
+                          <IconX className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <TopicAdder text={topicText} onText={setTopicText} onAdd={(titles) => setDrafts((list) => [...list, ...titles.map((x) => ({ id: newId(), title: x }))])} />
+              </div>
             </Field>
           )}
           {source && openTopics(source).length > 0 && (
@@ -337,26 +356,41 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
           <Field label={t.goals.subject}>
             <SubjectPicker value={subjectId} onChange={setSubjectId} />
           </Field>
-          {goal && listed.length > 0 && (
-            <Field label={t.goals.topics}>
-              <div ref={topicRows} className="divide-y divide-slate-200/70 rounded-2xl bg-slate-50 dark:divide-slate-700 dark:bg-slate-800">
-                {listed.map((topic, i) => (
-                  <div key={topic.id} className="flex min-h-12 items-center gap-1 pr-1">
-                    <button type="button" className="flex min-h-12 min-w-0 flex-1 flex-col justify-center py-1.5 pl-3.5 text-left" aria-label={t.goals.editTopic(topic.title)} onClick={() => setEditing(topic)}>
-                      <span className="text-[15px] leading-snug wrap-anywhere">{topic.title}</span>
-                      <TopicDetails topic={topic} />
-                    </button>
-                    {goal.state !== 'done' && listed.length > 1 && (
-                      <MoveButtons title={topic.title} first={i === 0} last={i === listed.length - 1} onMove={(by) => edit(goal.id, (g) => moveTopic(g, topic.id, by))} />
-                    )}
+          {goal && (listed.length > 0 || goal.state !== 'done') && (
+            <Field label={topics.length > 0 ? `${t.goals.topics} · ${t.goals.learntCount(topics.length - open.length, topics.length)}` : t.goals.topics}>
+              <div className="space-y-2">
+                {listed.length > 0 && (
+                  <div ref={topicRows} className={LIST}>
+                    {listed.map((topic, i) => (
+                      <div key={topic.id} className="flex min-h-12 items-stretch pr-1">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={!!topic.doneAt}
+                          aria-label={topic.title}
+                          className="flex shrink-0 items-center pr-3 pl-3.5 transition active:scale-90"
+                          onClick={() => edit(goal.id, (g) => toggleTopic(g, topic.id, today()))}
+                        >
+                          <Tick on={!!topic.doneAt} />
+                        </button>
+                        <button type="button" className="flex min-w-0 flex-1 items-center gap-1 py-1.5 text-left" aria-label={t.goals.editTopic(topic.title)} onClick={() => setEditing(topic)}>
+                          <span className="min-w-0 flex-1">
+                            <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{topic.title}</span>
+                            <TopicDetails topic={topic} />
+                          </span>
+                          {(topic.doneAt || open.length < 2) && <IconChevronRight className="mr-2.5 h-4 w-4 shrink-0 text-slate-400" />}
+                        </button>
+                        {!topic.doneAt && open.length > 1 && (
+                          <span className="flex items-center">
+                            <MoveButtons title={topic.title} first={i === 0} last={i === open.length - 1} onMove={(by) => edit(goal.id, (g) => moveTopic(g, topic.id, by))} />
+                          </span>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+                {goal.state !== 'done' && <TopicAdder text={topicText} onText={setTopicText} onAdd={(titles) => edit(goal.id, (g) => addTopics(g, titles, newId))} />}
               </div>
-            </Field>
-          )}
-          {goal?.state === 'next' && (
-            <Field label={t.goals.addTopics} hint={t.goals.topicsHint}>
-              <textarea aria-label={t.goals.addTopics} value={topicText} onChange={(e) => setTopicText(e.target.value)} rows={3} placeholder={t.goals.topicsPlaceholder} className={AREA} />
             </Field>
           )}
           <SheetAction>

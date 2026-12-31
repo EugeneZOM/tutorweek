@@ -9,7 +9,9 @@ import { Badge, MoneyInput } from '../ui/kit'
 const DURATIONS = [30, 45, 60, 90, 120]
 
 export function DurationPicker({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const [custom, setCustom] = useState(!DURATIONS.includes(value))
+  /** the user asked for another length; the keyboard opens only then */
+  const [other, setOther] = useState(false)
+  const custom = other || !DURATIONS.includes(value)
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
@@ -19,7 +21,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
             type="button"
             aria-pressed={!custom && value === d}
             onClick={() => {
-              setCustom(false)
+              setOther(false)
               onChange(d)
             }}
             className={cx(
@@ -33,7 +35,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
         <button
           type="button"
           aria-pressed={custom}
-          onClick={() => setCustom(true)}
+          onClick={() => setOther(true)}
           className={cx(
             'min-h-10 rounded-full px-3.5 text-sm font-semibold transition-all active:scale-95',
             custom ? 'bg-indigo-600 text-white shadow-md shadow-indigo-500/30' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
@@ -44,7 +46,7 @@ export function DurationPicker({ value, onChange }: { value: number; onChange: (
       </div>
       {custom && (
         <div className="flex animate-fade-in items-center gap-2">
-          <MoneyInput integer value={value ? String(value) : ''} onValue={(v) => onChange(Math.min(600, Number(v)))} className="w-28" autoFocus />
+          <MoneyInput integer value={value ? String(value) : ''} onValue={(v) => onChange(Math.min(600, Number(v)))} className="w-28" autoFocus={other} aria-label={t.common.duration} />
           <span className="text-sm text-muted">{t.picker.minutesUnit}</span>
         </div>
       )}

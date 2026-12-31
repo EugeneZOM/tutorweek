@@ -1,4 +1,4 @@
-import { getLang, messages, t, translated, type Lang } from '../i18n'
+import { getLang, messages, translated, type Lang } from '../i18n'
 import { breakEmoji } from './breakEmoji'
 import { addDays, datePart, parseDate } from './dates'
 import { getOccurrences } from './occurrences'
@@ -57,7 +57,7 @@ export function calendarEvents(
   now: DateTimeStr,
   { since, studentBreaks, reminder = DEFAULT_REMINDER, hideNames, lang }: CalendarOptions = {},
 ): CalendarEvent[] {
-  const words = lang ? messages(lang) : t
+  const words = messages(lang ?? getLang())
   const { from, to } = calendarWindow(datePart(now), since)
   const students = new Map(data.students.filter((s) => !s.demo).map((s) => [s.id, s]))
   const subjects = new Map(data.subjects.map((s) => [s.id, s]))

@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { TrialTag } from './TrialTag'
+import { NameLine } from './TrialTag'
 import { useData } from '../data/useData'
 import { datePart, formatDayMedium } from '../domain/dates'
 import { daysUntil, upcomingBirthdays, yearsWord, type BirthdayEvent } from '../domain/people'
@@ -51,8 +51,8 @@ export function BirthdayReminders({ onOpenStudent }: { onOpenStudent: (id: strin
             <button key={e.key} onClick={() => onOpenStudent(e.studentId)} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
               {e.isStudent ? <Avatar name={e.name} size={36} /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-pink-50 text-lg dark:bg-pink-950">🎁</div>}
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></div>
-                <div className="truncate text-xs text-muted">
+                <NameLine name={who.title} studentId={e.studentId} className="font-semibold" />
+                <div className="text-xs text-muted wrap-anywhere">
                   {t.birthdays.turns(yearsWord(e.age))}
                   {who.sub && ` · ${who.sub}`}
                 </div>
@@ -86,7 +86,7 @@ export function DayBirthdays({ events, onOpenStudent }: { events: BirthdayEvent[
             <span className="text-2xl">🎂</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] font-semibold tracking-wide text-white uppercase">{t.birthdays.dayLabel(yearsWord(e.age))}</span>
-              <span className="block truncate font-semibold">{who.title} <TrialTag studentId={e.studentId} /></span>
+              <NameLine name={who.title} studentId={e.studentId} className="font-semibold" />
               {who.sub && <span className="block truncate text-xs text-white">{who.sub}</span>}
             </span>
             <IconChevronRight className="h-4 w-4 shrink-0 text-white" />

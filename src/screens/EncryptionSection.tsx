@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { deletionProblem } from '../data/accountDeletion'
 import { t } from '../i18n'
 import { DriveError } from '../data/driveKey'
-import { Button, Card, Section } from '../ui/kit'
+import { Button } from '../ui/kit'
 import { SpareKeySheet } from './SpareKeySheet'
 
 export interface Encryption {
@@ -39,8 +39,7 @@ export function EncryptionSection({ encryption }: { encryption: Encryption }) {
   }
 
   return (
-    <Section title={`🔒 ${t.key.section}`}>
-      <Card className="space-y-3">
+    <div className="space-y-4">
         <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">{t.key.sectionText}</p>
         <dl className="space-y-2.5 text-sm leading-relaxed">
           {t.key.help.map(({ q, a }) => (
@@ -61,8 +60,7 @@ export function EncryptionSection({ encryption }: { encryption: Encryption }) {
             {result.text}
           </p>
         )}
-      </Card>
       {shown && <SpareKeySheet encryption={encryption} onClose={() => setShown(false)} />}
-    </Section>
+    </div>
   )
 }

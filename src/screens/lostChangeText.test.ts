@@ -1,7 +1,10 @@
 import { expect, it } from 'vitest'
 import { emptyData } from '../data/store'
 import type { Goal, Lesson, Payment, Schedule, Student } from '../domain/types'
-import { lostChangeText } from './lostChangeText'
+import { lostChangeText as made } from './lostChangeText'
+
+// what is not to be broken over two lines is tested in tidy.test.ts
+const lostChangeText = (...args: Parameters<typeof made>) => made(...args).replaceAll('\u00a0', ' ')
 
 const anna: Student = { id: 's1', name: 'Анна', prices: [], archived: false }
 const data = { ...emptyData(), students: [anna] }
