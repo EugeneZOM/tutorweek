@@ -20,10 +20,21 @@ To publish your own copy of the app, run these from the project folder after `np
 
 Neither file with your values goes into git. The Firebase CLI is installed in the project, so run it through `npx`.
 
+- For the encryption key, enable the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and add the `https://www.googleapis.com/auth/drive.appdata` scope in Google Auth Platform → Data Access. Without it the app works with a spare key only. `Google Drive: 403 SERVICE_DISABLED` or `accessNotConfigured` in the browser console means the API is off.
 - For Google Calendar sync, enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) and add the `https://www.googleapis.com/auth/calendar.app.created` scope in Google Auth Platform → Data Access.
 - The site ID is the same as the project ID by default.
 - If `VITE_FIREBASE_AUTH_DOMAIN` is not the standard `*.firebaseapp.com`, add the domain in Authentication → Authorized domains, and `https://<domain>/__/auth/handler` to the OAuth client's authorized redirect URIs.
+- The privacy policy at `/privacy` is a draft written for the hosted app. Before giving your copy to others, change the `privacy` texts in `src/i18n` and the contact link in `src/screens/PrivacyPage.tsx` to say who runs it and how to reach you.
 - The access rules are in `firestore.rules`: each user sees only `users/{their uid}/…`.
+
+## Security headers
+
+`firebase.json` sends a Content-Security-Policy and other security headers with every page. There is nothing to fill in: the build takes the sign-in domain from `VITE_FIREBASE_AUTH_DOMAIN` and allows only it in an iframe, so rebuild after changing that value.
+
+- Inline scripts are blocked. The app talks only to its own site, Firebase Authentication, Firestore, Google Calendar and Google Drive. If you add another service, add its address to the policy in `firebase.json`.
+- The headers skip `/__/…`: these are the Firebase sign-in pages, and the app opens one of them in an iframe.
+- On another hosting, set the same headers there: `firebase.json` works only on Firebase Hosting.
+- `npm run dev` and `npm run preview` don't send these headers. To check a build with them, run `npm run build && npx firebase emulators:start --only hosting` and look for "Content Security Policy" errors in the browser console.
 
 ## Deploying with GitHub Actions
 

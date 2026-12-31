@@ -6,6 +6,7 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 
 - `npm run dev:local` — dev server in local mode (data only in the browser). Use this for development.
 - `npm run dev` — dev server with the Firebase from `.env.local`: this is **real data**.
+- `npm run test:emulator` — access rules, sealing of old records and deleting an account on the Firestore and Auth emulators (needs Java). Run it after changing `firestore.rules` or `src/data/firebase.ts`.
 - `npm run lint && npm test && npm run build` — must all pass, with no lint warnings, before a commit.
 
 ## Layout
@@ -14,7 +15,8 @@ PWA for a private tutor: schedule, payments, student balances, finances. React +
 - `src/data/` — stores: Firestore or localStorage, behind the `Store` interface; backups.
 - `src/screens/`, `src/ui/` — screens and shared components.
 - `src/i18n/` — translations and the current language.
-- `vite.site.ts` — puts `VITE_SITE_URL` into `index.html`, generates `robots.txt` and `sitemap.xml`.
+- `vite.site.ts` — puts `VITE_SITE_URL` into `index.html`, generates `robots.txt` and `sitemap.xml`, limits iframes to the Firebase auth domain.
+- `firebase.json` — hosting and security headers. The Content-Security-Policy allows no inline scripts; a new external host must be added there.
 
 ## Rules
 

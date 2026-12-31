@@ -93,6 +93,8 @@ export interface FinanceSummary {
     unpaid: number
     /** cash received in the period that went to lessons outside it (prepay for later, old debts, or still unused) */
     receivedForOther: number
+    /** given back to students in the period */
+    refunded: number
   }
   /** Current total debt, independent of the period. */
   debtTotal: number
@@ -101,7 +103,12 @@ export interface FinanceSummary {
 
 export function financeSummary(data: AppData, ledger: Ledger, from: DateStr, to: DateStr): FinanceSummary {
   let received = 0
-  for (const p of data.payments) if (p.date >= from && p.date <= to) received += cashAmount(p)
+  let refunded = 0
+  for (const p of data.payments) {
+    if (p.date < from || p.date > to) continue
+    received += cashAmount(p)
+    if (p.kind === 'refund') refunded += p.amount
+  }
   const paymentDate = new Map(data.payments.map((p) => [p.id, p.date]))
   const gap = { paidBefore: 0, paidWithin: 0, paidAfter: 0, unpaid: 0, receivedForOther: 0 }
 
@@ -180,7 +187,8 @@ export function financeSummary(data: AppData, ledger: Ledger, from: DateStr, to:
       paidWithin: round(gap.paidWithin),
       paidAfter: round(gap.paidAfter),
       unpaid: round(gap.unpaid),
-      receivedForOther: round(received - gap.paidWithin),
+      receivedForOther: round(received + refunded - gap.paidWithin),
+      refunded: round(refunded),
     },
     debtTotal: round(debtTotal),
     debtors,

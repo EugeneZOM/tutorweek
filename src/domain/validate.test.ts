@@ -5,7 +5,7 @@ import { emptyData } from '../data/store'
 import { getOccurrences } from './occurrences'
 import { breakEffect, defaultSlotStart, hasLessonOn, lessonToKeep, planResume, lessonsUnderBreak, lessonsToDrop, planSlotRemoval, stillScheduled } from './studies'
 import type { Lesson, Schedule } from './types'
-import { findBroken, isValidRecord, planRepair } from './validate'
+import { findBroken, isValidRecord, listLabels, planRepair } from './validate'
 
 describe('backup records', () => {
   it('accepts everything the app writes', () => {
@@ -35,8 +35,9 @@ describe('backup records', () => {
     ;(data.students as unknown[]).push({ id: 'x', name: 'Bad' })
     const parsed = parseBackup(backupJson(data))
     expect(parsed.data.students.map((s) => s.id)).toEqual(['a'])
-    expect(parsed.skipped).toEqual([{ collection: 'students', id: 'x', label: 'Bad (students)' }])
+    expect(parsed.skipped).toEqual([{ collection: 'students', id: 'x', label: 'Bad' }])
     expect(findBroken(data)).toEqual(parsed.skipped)
+    expect(listLabels(parsed.skipped)).toBe('Bad (учень)')
   })
 })
 
@@ -159,6 +160,11 @@ describe('restoring with a broken student', () => {
     expect(fresh.data.payments.map((p) => p.id)).toEqual(['q'])
     expect(fresh.orphaned).toBe(1)
     expect(parseBackup(backupJson(data), new Set(['x'])).data.payments).toHaveLength(2)
+  })
+
+  it('leaves out records of a student who is in neither place', () => {
+    const lost = { ...data, payments: [...data.payments, { id: 'z', studentId: 'nobody', date: '2026-01-01', kind: 'money' as const, amount: 1 }] }
+    expect(parseBackup(backupJson(lost)).orphaned).toBe(2)
   })
 
   it('refuses a file with nothing left to restore', () => {

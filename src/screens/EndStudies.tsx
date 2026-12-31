@@ -209,7 +209,7 @@ export function ResumeSheet({ student: saved, onClose }: { student: Student; onC
             disabled={!valid}
             onClick={async () => {
               if (billed.count > 0) {
-                const ok = await confirmAction({ title: t.endStudies.billedTitle, message: billedText().replace(/\*\*/g, ''), confirmLabel: t.endStudies.billedConfirm })
+                const ok = await confirmAction({ title: t.endStudies.billedTitle, message: billedText().replace(/\*\*/g, ''), confirmLabel: t.endStudies.billedConfirm, cancelLabel: t.common.back })
                 if (!ok) return
               }
               const plan = planResume(data, student, date, restore)

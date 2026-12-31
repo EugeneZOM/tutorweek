@@ -52,23 +52,23 @@ export function parseBackup(text: string, knownStudents: ReadonlySet<string> = n
   const skipped: BrokenRecord[] = []
   for (const c of COLLECTIONS) {
     const list = (file.data as Partial<AppData>)[c] ?? []
-    if (!Array.isArray(list)) throw new Error(t.backup.damaged(c))
+    if (!Array.isArray(list)) throw new Error(t.backup.damaged)
     const good = (list as unknown[]).filter((d) => isValidRecord(c, d))
     skipped.push(...(list as unknown[]).filter((d) => !isValidRecord(c, d)).map((d) => describeRecord(c, d)))
     ;(data[c] as unknown[]) = good
     counts[c] = good.length
   }
   // payments of a student who does not get restored would be counted, yet nowhere to be seen or removed
-  const gone = new Set(skipped.flatMap((r) => (r.collection === 'students' && r.id && !knownStudents.has(r.id) ? [r.id] : [])))
+  const there = new Set([...knownStudents, ...data.students.map((s) => s.id)])
   let orphaned = 0
   for (const c of COLLECTIONS) {
-    const kept = (data[c] as { studentId?: string }[]).filter((d) => !d.studentId || !gone.has(d.studentId))
+    const kept = (data[c] as { studentId?: string }[]).filter((d) => !d.studentId || there.has(d.studentId))
     orphaned += data[c].length - kept.length
     ;(data[c] as unknown[]) = kept
     counts[c] = kept.length
   }
   // nothing usable at all: better to say so than to "restore" an empty copy
-  if (skipped.length > 0 && COLLECTIONS.every((c) => counts[c] === 0)) throw new Error(t.backup.damaged(skipped[0].collection))
+  if (skipped.length > 0 && COLLECTIONS.every((c) => counts[c] === 0)) throw new Error(t.backup.damaged)
   return { data, exportedAt: file.exportedAt, counts, skipped, orphaned }
 }
 
@@ -151,17 +151,41 @@ export async function saveFile(name: string, content: string, type: string) {
 export const backupName = (ext: string, kind = 'backup') => `tutorweek-${kind}-${today()}.${ext}`
 
 const LAST_KEY = 'tutorweek:last-backup'
+/** Each account on this device has its own date; without accounts there is just one. */
+let owner = ''
+const lastKey = () => (owner ? `${LAST_KEY}:${owner}` : LAST_KEY)
+
+/** From now on the date is this account's. One saved before accounts had their own goes to the first that signs in. */
+export function setBackupOwner(uid: string) {
+  owner = uid
+  try {
+    const old = localStorage.getItem(LAST_KEY)
+    if (old && !localStorage.getItem(lastKey())) localStorage.setItem(lastKey(), old)
+    localStorage.removeItem(LAST_KEY)
+  } catch {
+    // private mode: nothing is kept
+  }
+}
 export function lastBackupDate(): string | null {
   try {
-    return localStorage.getItem(LAST_KEY)
+    return localStorage.getItem(lastKey())
   } catch {
     return null
   }
 }
 export function markBackupDone() {
   try {
-    localStorage.setItem(LAST_KEY, today())
+    localStorage.setItem(lastKey(), today())
   } catch {
     // ignore
+  }
+}
+/** For a deleted account. */
+export function forgetBackupDate(uid: string) {
+  try {
+    localStorage.removeItem(LAST_KEY)
+    localStorage.removeItem(`${LAST_KEY}:${uid}`)
+  } catch {
+    // nothing was stored
   }
 }

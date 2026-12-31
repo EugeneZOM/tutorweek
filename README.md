@@ -99,9 +99,13 @@ Step-by-step guide: [tutorweek.web.app/install](https://tutorweek.web.app/instal
 ## Your data
 
 - **Where it is.** In the hosted app, records are stored in Google Cloud Firestore, with a copy on your device for offline work.
-- **Who can read it.** The [access rules](firestore.rules) let each user read and write only their own records. The owner of the Firebase project can still see stored data in the Firebase console. If that matters to you, [run your own copy](docs/self-hosting.md).
+- **Who can read it.** Records are encrypted on your device, and the key is kept in the app's hidden folder on your Google Drive, on your devices and in a spare key you can save from the settings. The [access rules](firestore.rules) let each user read and write only their own records. The owner of the Firebase project sees your account's email, name and photo and how many records there are and when they change, but not what is in them. Google stores both the encrypted records and, on your Drive, the key. You also trust the published app code; if that matters to you, [run your own copy](docs/self-hosting.md).
+- **Don't lose the key.** If the key is gone from Google Drive and all your devices and you have no spare key, nobody can recover the data. Backups and exported tables are not encrypted, so keep them safe.
 - **Google Calendar** is optional. The app asks for access only to the calendar it creates.
 - **Take it with you.** Save a full backup or export tables from the settings at any time.
+- **Delete it.** Settings → Delete account and all data removes the records, the key on Google Drive and the account. Files you saved and the TutorWeek calendar in Google Calendar stay with you.
+
+More in the [privacy policy](https://tutorweek.web.app/privacy).
 
 ## Self-hosting
 

@@ -1,7 +1,7 @@
 import { addDays, datePart, timePart, weekday } from './dates'
 import { buildLedger } from './ledger'
 import { getOccurrences, scheduleLessonId, type Occurrence } from './occurrences'
-import type { AppData, Break, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
+import type { AppData, Break, CollectionName, DateStr, DateTimeStr, Lesson, Schedule, Student } from './types'
 
 /** The weekly slots the student had when they stopped (to offer restoring them). */
 export function previousSlots(data: AppData, student: Student, wanted: (s: Schedule) => boolean = () => true): Schedule[] {
@@ -53,6 +53,47 @@ export interface ResumePlan {
  * optionally the previous weekly slots start again on `resumeOn`.
  */
 export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
+  return withoutDoubles(data, student, resumeOn, resumePlan(data, student, resumeOn, restoreSlots))
+}
+
+/**
+ * Of two days left open at the same time only the later one goes on: both would bill every week twice.
+ * A day added after the end and removed again gives way to the one that goes on: only the end kept it hidden.
+ */
+function withoutDoubles(data: AppData, student: Student, resumeOn: DateStr, plan: ResumePlan): ResumePlan {
+  const open = [...data.schedules.filter((s) => s.studentId === student.id && !plan.close.some((c) => c.id === s.id)), ...plan.close, ...plan.create]
+    .filter((s) => !s.to)
+    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''))
+  const endDay = student.endedAt ?? addDays(resumeOn, -1)
+  const close = [...plan.close]
+  let create = plan.create
+  open.forEach((s, i) => {
+    const next = open.slice(i + 1).find((n) => n.weekday === s.weekday && n.time === s.time)
+    if (!next) return
+    // what both have billed until the end stays (one without a start, from an early version, had begun by then)
+    const closed = { ...s, to: next.from > endDay ? addDays(next.from, -1) : endDay }
+    if (!('id' in s)) create = create.map((c) => (c === s ? closed : c))
+    else {
+      const at = close.findIndex((c) => c.id === s.id)
+      if (at >= 0) close[at] = closed as Schedule
+      else close.push(closed as Schedule)
+    }
+  })
+  const untouched = data.schedules.filter((s) => s.studentId === student.id && !close.some((c) => c.id === s.id))
+  const goOn = [...untouched.filter((s) => !s.to), ...close.filter((s) => !s.to || s.to > endDay), ...create]
+  for (const s of untouched) {
+    if (!s.to || s.to <= endDay) continue
+    const start = (s.from ?? '') > endDay ? s.from : addDays(endDay, 1)
+    const from = goOn
+      .filter((n) => n.weekday === s.weekday && n.time === s.time && (n.from ?? '') <= s.to! && (!n.to || n.to >= start))
+      .map((n) => n.from ?? '')
+      .sort()[0]
+    if (from !== undefined) close.push({ ...s, to: from > start ? addDays(from, -1) : endDay })
+  }
+  return { ...plan, close, create }
+}
+
+function resumePlan(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
   const endDay = student.endedAt ?? addDays(resumeOn, -1)
   const resumed = { ...student, endedAt: undefined, archived: false }
   /** Inside the gap there was nothing, and a weekly day that does not go on takes its lessons with it. */
@@ -206,6 +247,22 @@ export function lessonsKeptUnderBreak(data: AppData, pause: Omit<Break, 'id'>, p
   })
 }
 
+export type OwnDetail = 'subject' | 'duration' | 'price' | 'note'
+
+/** What was set for this one lesson only, and is lost when the schedule makes it again. */
+export function ownDetails(data: AppData, lessonId: string): OwnDetail[] {
+  const l = data.lessons.find((x) => x.id === lessonId)
+  if (!l) return []
+  const slot = data.schedules.find((s) => s.id === l.scheduleId)
+  const own: Record<OwnDetail, boolean> = {
+    subject: !!l.subjectId && l.subjectId !== slot?.subjectId,
+    duration: l.duration !== slot?.duration,
+    price: l.price !== undefined,
+    note: !!l.note,
+  }
+  return (Object.keys(own) as OwnDetail[]).filter((k) => own[k])
+}
+
 /**
  * What "the student is away" does to a saved lesson, which would otherwise override the break.
  * `drop`: the schedule brings it back as paused. `cancel`: keep it, with its price and note, but not billed.
@@ -215,11 +272,9 @@ export function breakEffect(data: AppData, lessonId: string, from: DateStr, to: 
   if (!l || (l.status !== 'planned' && l.status !== 'done')) return 'none'
   const day = datePart(l.start)
   if (day < from || day > to) return 'none'
-  const slot = data.schedules.find((s) => s.id === l.scheduleId)
-  const untouched = l.price === undefined && !l.note && (!l.subjectId || l.subjectId === slot?.subjectId) && l.duration === slot?.duration
   // a moved lesson is never dropped: it would come back on its old day, outside the pause
   const moved = !!l.plannedStart && l.plannedStart !== l.start
-  return untouched && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
+  return ownDetails(data, l.id).length === 0 && !moved && stillScheduled(data, l) ? 'drop' : 'cancel'
 }
 
 const covers = (b: Break, studentId: string, day: DateStr) =>
@@ -318,7 +373,8 @@ export function slotConflicts(data: AppData, slot: Omit<Schedule, 'id'>): { dupl
   const gone = new Set(data.students.filter((s) => s.archived && !s.endedAt).map((s) => s.id))
   const running = data.schedules.filter((s) => {
     if (gone.has(s.studentId)) return false
-    const last = s.to ?? ended.get(s.studentId)
+    // ending studies closes the student's own days, so one still open was added since and will go on
+    const last = s.to ?? (s.studentId === slot.studentId ? undefined : ended.get(s.studentId))
     return s.weekday === slot.weekday && (!last || (last >= slot.from && last >= s.from))
   })
   return {
@@ -358,16 +414,34 @@ export function chargedBy(data: AppData, after: AppData, now: DateTimeStr): Char
   return result
 }
 
-/** How much more the lessons already held cost after a change, as a price dated back does. */
-export function repricedBy(data: AppData, after: AppData, now: DateTimeStr): { amount: number; debt: number } {
+export interface MoneyChange extends Charged {
+  /** how much more the lessons already held cost, as after a price dated back */
+  dearer: number
+}
+
+/** Everything a change adds to what past lessons cost. The debt is that of all the students it adds to, each once. */
+export function moneyChange(data: AppData, after: AppData, now: DateTimeStr): MoneyChange {
   const before = buildLedger(data, now).byStudent
-  const result = { amount: 0, debt: 0 }
+  const result = { count: 0, amount: 0, dearer: 0, debt: 0, students: 0 }
   for (const [studentId, { balance }] of buildLedger(after, now).byStudent) {
     const known = before.get(studentId)?.balance.allocations
-    const more = [...balance.allocations].reduce((sum, [id, a]) => sum + a.earned - (known?.get(id)?.earned ?? a.earned), 0)
-    if (more <= 0) continue
-    result.amount += more
+    let count = 0
+    let more = 0
+    for (const [id, a] of balance.allocations) {
+      const held = known?.get(id)
+      if (held) more += a.earned - held.earned
+      else {
+        count += 1
+        result.amount += a.earned
+      }
+    }
+    // less than a kopeck is only rounding of package prices
+    const dearer = more < 0.01 ? 0 : more
+    if (count === 0 && dearer === 0) continue
+    result.count += count
+    result.dearer += dearer
     result.debt += balance.debtAmount
+    result.students += 1
   }
   return result
 }
@@ -410,4 +484,12 @@ export function chargedByResume(data: AppData, student: Student, resumeOn: DateS
     },
     now,
   )
+}
+
+/** Everything kept about a student, the student last: an interrupted removal must not leave records without one. */
+export function recordsOf(data: AppData, studentId: string): { collection: CollectionName; id: string }[] {
+  const own = (['notes', 'breaks', 'payments', 'lessons', 'schedules'] as const).flatMap((collection) =>
+    (data[collection] as { id: string; studentId?: string }[]).filter((r) => r.studentId === studentId).map(({ id }) => ({ collection, id })),
+  )
+  return [...own, { collection: 'students', id: studentId }]
 }

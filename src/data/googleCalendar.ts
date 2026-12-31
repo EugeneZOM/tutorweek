@@ -87,6 +87,8 @@ async function api<T>(token: string, path: string, method = 'GET', body?: unknow
 
 interface RemoteEvent {
   id: string
+  start?: { date?: string; dateTime?: string }
+  end?: { date?: string }
   extendedProperties?: { private?: { key?: string } }
 }
 
@@ -166,6 +168,11 @@ export async function syncCalendar(
     }
     existing.delete(next.id)
   }
-  for (const stale of existing.keys()) await api(token, `${path}/${stale}`, 'DELETE')
+  // Google also returns what only ends inside the window: that is history already
+  const { from } = calendarWindow(today(), since)
+  const history = new Set(
+    remote.filter((r) => (r.start?.dateTime ? new Date(r.start.dateTime) < parseDate(`${from}T00:00`) : !!r.end?.date && r.end.date <= from)).map((r) => r.id),
+  )
+  for (const stale of existing.keys()) if (!history.has(stale)) await api(token, `${path}/${stale}`, 'DELETE')
   return id
 }

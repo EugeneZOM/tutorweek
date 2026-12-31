@@ -11,6 +11,8 @@ interface DataContextValue {
   /** writes records exactly as given: for backups and removing demo data */
   rawStore: Store
   now: string
+  /** notes typed but not added yet, by student ('' for a general one): they outlive a change of tab */
+  noteDrafts: Map<string, string>
 }
 
 export const Ctx = createContext<DataContextValue | null>(null)

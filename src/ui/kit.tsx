@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
-import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
+import { avatarColor, cx, fmtMoney, initials, amountText, amountValue, confirmAction, setConfirmListener, subscribeToasts, type ConfirmRequest, type ToastItem } from './format'
 import { IconCheck, IconInfo, IconX } from './icons'
 import { useSheetDrag } from './sheetDrag'
 import { hasLayers, leaveLayer, openLayer, tabTarget } from './sheetStack'
@@ -47,6 +47,7 @@ export function Sheet({
   title,
   subtitle,
   onClose,
+  onClosing,
   children,
   variant = 'sheet',
   role = 'dialog',
@@ -55,6 +56,8 @@ export function Sheet({
   title: ReactNode
   subtitle?: ReactNode
   onClose: () => void
+  /** as soon as it starts to close; `onClose` comes after the animation */
+  onClosing?: () => void
   children: ReactNode | ((close: () => void) => ReactNode)
   variant?: 'sheet' | 'dialog'
   role?: 'dialog' | 'alertdialog'
@@ -76,18 +79,39 @@ export function Sheet({
   // over another sheet of the same colour, it takes a darker backdrop and an edge to tell them apart
   const [stacked] = useState(hasLayers)
   const onCloseRef = useRef(onClose)
+  const onClosingRef = useRef(onClosing)
   useEffect(() => {
     onCloseRef.current = onClose
-  }, [onClose])
+    onClosingRef.current = onClosing
+  }, [onClose, onClosing])
 
   const [layerId] = useState(() => Symbol())
   const close = useCallback(() => {
     leaveLayer(layerId)
     setClosing(true)
   }, [layerId])
+  /** What each field held when the user came to it. */
+  const [before] = useState(() => new Map<HTMLInputElement | HTMLTextAreaElement, string>())
+  /** Fields the user typed in: the app fills some in by itself. */
+  const [typed] = useState(() => new Set<EventTarget>())
+  const asking = useRef(false)
+  /** The user puts the sheet away; false if they stay. After saving, `close` is called right away. */
+  const dismiss = useCallback(async () => {
+    if (asking.current) return false
+    if ([...before].some(([field, value]) => typed.has(field) && field.value !== value)) {
+      asking.current = true
+      const ok = await confirmAction({ title: t.common.unsavedTitle, message: t.common.unsavedText, confirmLabel: t.common.close, cancelLabel: t.common.keepEditing })
+      asking.current = false
+      if (!ok) return false
+    }
+    close()
+    return true
+  }, [before, close, typed])
   // let the exit animation finish before the parent removes the sheet
   useEffect(() => {
-    if (closing) setTimeout(() => onCloseRef.current(), 210)
+    if (!closing) return
+    onClosingRef.current?.()
+    setTimeout(() => onCloseRef.current(), 210)
   }, [closing])
 
   useEffect(() => {
@@ -96,9 +120,18 @@ export function Sheet({
     openersOf.set(panel.parentElement!, openers)
     // the panel, not the first field: that would open the keyboard on a phone
     if (!panel.contains(document.activeElement)) panel.focus({ preventScroll: true })
+    // the panel's own events: React's would also bring those of a sheet opened from this one
+    const remember = (field: EventTarget | null) => {
+      if ((field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && panel.contains(field) && !typed.has(field)) before.set(field, field.value)
+    }
+    const onFocus = (e: FocusEvent) => remember(e.target)
+    remember(document.activeElement)
+    const onInput = (e: Event) => e.target && typed.add(e.target)
+    panel.addEventListener('focusin', onFocus)
+    panel.addEventListener('input', onInput)
     const onKey = (e: KeyboardEvent) => {
       if (!layer.isTop()) return
-      if (e.key === 'Escape') close()
+      if (e.key === 'Escape') void dismiss()
       if (e.key !== 'Tab') return
       const all = panel.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])')
       const items = [...all].filter((el) => !el.matches(':disabled') && el.getClientRects().length > 0)
@@ -111,6 +144,8 @@ export function Sheet({
     lockScroll()
     return () => {
       window.removeEventListener('keydown', onKey)
+      panel.removeEventListener('focusin', onFocus)
+      panel.removeEventListener('input', onInput)
       layer.remove()
       unlockScroll()
       // later, so that a re-run of the effect (the panel stays) doesn't move the focus
@@ -122,10 +157,10 @@ export function Sheet({
         if (opener && (!holder || holder.contains(opener))) opener.focus({ preventScroll: true })
       })
     }
-  }, [close, layerId, openers])
+  }, [before, dismiss, layerId, openers, typed])
 
   const dialog = variant === 'dialog'
-  const { dragged, handlers } = useSheetDrag(panelRef, close)
+  const { dragged, handlers } = useSheetDrag(panelRef, dismiss)
   return createPortal(
     <div
       className={cx('fixed inset-0 z-50 flex justify-center', dialog ? 'items-center p-6' : 'items-end sm:items-center')}
@@ -142,7 +177,7 @@ export function Sheet({
     >
       <div
         className={cx('absolute inset-0 backdrop-blur-[2px]', stacked ? 'bg-slate-950/60 dark:bg-black/65' : 'bg-slate-900/40', closing ? 'animate-backdrop-out' : 'animate-backdrop-in')}
-        onClick={close}
+        onClick={() => void dismiss()}
       />
       <div
         ref={panelRef}
@@ -172,7 +207,7 @@ export function Sheet({
             </div>
             {!dialog && (
               <button
-                onClick={close}
+                onClick={() => void dismiss()}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-muted transition active:scale-90 dark:bg-slate-800"
                 aria-label={t.common.close}
               >
@@ -462,7 +497,7 @@ export function InfoTitle({ title, info, light }: { title: ReactNode; info: Reac
             setOpen(!open)
           }}
           className={cx(
-            '-mt-0.5 -mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition active:scale-90',
+            'relative -mt-0.5 -mr-1 inline-flex h-7 w-7 after:absolute after:-inset-2 shrink-0 items-center justify-center rounded-full transition active:scale-90',
             light ? (open ? 'bg-black/20 text-white' : 'text-white') : open ? 'bg-indigo-100 text-indigo-600 dark:bg-indigo-950' : 'text-muted',
           )}
           aria-label={t.info}
@@ -603,7 +638,7 @@ export function ConfirmHost() {
           {req.message && <p id={messageId} className="text-[15px] leading-relaxed text-slate-600 dark:text-slate-300">{req.message}</p>}
           <div className="grid grid-cols-2 gap-2">
             <Button autoFocus onClick={close}>
-              {t.common.no}
+              {req.cancelLabel ?? t.common.no}
             </Button>
             <Button
               variant={req.danger ? 'danger' : 'primary'}

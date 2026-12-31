@@ -9,17 +9,23 @@ import { Failure } from '../screens/Failure'
 import { Notices } from '../screens/Notices'
 import { Splash } from '../screens/Splash'
 import { toast } from '../ui/format'
-import { withTrialMark } from './demo'
 import { onDataError } from './errors'
-import { emptyData, type Store } from './store'
+import { settlingStore } from './settlingStore'
+import type { Store } from './store'
 import { Ctx } from './useData'
 
-/** Re-renders every minute so "past planned = done" stays current. */
+/** Re-renders every minute, and on return to the app, so "past planned = done" and today stay current. */
 function useNow() {
   const [now, setNow] = useState(nowStr)
   useEffect(() => {
-    const t = setInterval(() => setNow(nowStr()), 60_000)
-    return () => clearInterval(t)
+    const update = () => setNow(nowStr())
+    const timer = setInterval(update, 60_000)
+    // timers sleep in the background
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
   }, [])
   return now
 }
@@ -28,27 +34,21 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
   const [data, setData] = useState<AppData | null>(null)
   const now = useNow()
 
+  const store = useMemo(() => settlingStore(rawStore), [rawStore])
   /** what was loaded last; undefined until then */
   const latest = useRef<AppData>(undefined)
   useEffect(
     () =>
-      rawStore.subscribe((d) => {
+      store.subscribe((d) => {
         latest.current = d
         setData(d)
       }),
-    [rawStore],
-  )
-  const store = useMemo<Store>(
-    () => ({
-      subscribe: (cb) => rawStore.subscribe(cb),
-      put: (name, doc) => rawStore.put(name, withTrialMark(latest.current ?? emptyData(), name, doc)),
-      remove: (name, id) => rawStore.remove(name, id),
-    }),
-    [rawStore],
+    [store],
   )
 
   const [loadFailed, setLoadFailed] = useState(false)
   const [stale, setStale] = useState(false)
+  const [sealed, setSealed] = useState(false)
   useEffect(
     () =>
       onDataError((kind) => {
@@ -56,7 +56,8 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
         if (kind === 'load') {
           if (latest.current === undefined) setLoadFailed(true)
           else setStale(true)
-        } else toast(kind === 'save' ? t.failure.saveFailed : t.failure.calendarFailed, 'error')
+        } else if (kind === 'decrypt') setSealed(true)
+        else toast(kind === 'save' ? t.failure.saveFailed : t.failure.calendarFailed, 'error')
       }),
     [],
   )
@@ -73,7 +74,7 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
           {children}
         </Provide>
       </CrashGuard>
-      <Notices store={rawStore} stale={stale} />
+      <Notices store={rawStore} stale={stale} sealed={sealed} />
     </>
   )
 }
@@ -81,5 +82,6 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
 /** Apart from DataProvider so that CrashGuard catches a failing calculation too. */
 function Provide({ data, store, rawStore, now, children }: { data: AppData; store: Store; rawStore: Store; now: string; children: ReactNode }) {
   const ledger = useMemo(() => buildLedger(data, now), [data, now])
-  return <Ctx.Provider value={{ data, ledger, store, rawStore, now }}>{children}</Ctx.Provider>
+  const [noteDrafts] = useState(() => new Map<string, string>())
+  return <Ctx.Provider value={{ data, ledger, store, rawStore, now, noteDrafts }}>{children}</Ctx.Provider>
 }

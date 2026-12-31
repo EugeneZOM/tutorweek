@@ -13,9 +13,9 @@ export function SubjectBadge({ subjectId }: { subjectId?: string }) {
   const s = data.subjects.find((x) => x.id === subjectId)
   if (!s) return null
   return (
-    <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', SUBJECT_COLORS[s.color].badge)}>
-      <span className={cx('h-1.5 w-1.5 rounded-full', SUBJECT_COLORS[s.color].dot)} />
-      {s.name}
+    <span className={cx('inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold', SUBJECT_COLORS[s.color].badge)}>
+      <span className={cx('h-1.5 w-1.5 shrink-0 rounded-full', SUBJECT_COLORS[s.color].dot)} />
+      <span className="truncate">{s.name}</span>
     </span>
   )
 }

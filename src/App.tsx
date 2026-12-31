@@ -9,16 +9,18 @@ import { useLang } from './i18n/useLang'
 import { CalendarReminder } from './screens/CalendarReminder'
 import { useCalendarSync } from './screens/useCalendarSync'
 import { CalendarOffer } from './screens/CalendarOffer'
+import { SpareKeyReminder } from './screens/SpareKeyReminder'
 import { DayView } from './screens/DayView'
 import { FinanceView } from './screens/FinanceView'
 import { SettingsView, type Account } from './screens/SettingsView'
 import { StudentForm, StudentsView } from './screens/StudentsView'
 import { cx } from './ui/format'
-import { today } from './domain/dates'
+import { datePart } from './domain/dates'
 import { IconCalendar, IconChart, IconSettings, IconUsers } from './ui/icons'
 import { ConfirmHost, Sheet, ToastHost } from './ui/kit'
 import { InstallBanner, InstallGuide, InstallPage } from './screens/InstallGuide'
 import { NewStudentChoice } from './screens/NewStudentChoice'
+import { PrivacyPage } from './screens/PrivacyPage'
 import { TrialBanner } from './screens/TrialBanner'
 import { Splash } from './screens/Splash'
 import { UpdatePrompt } from './screens/UpdatePrompt'
@@ -38,11 +40,14 @@ function Shell({ account }: { account?: Account }) {
   const [openStudent, setOpenStudent] = useState<string | null>(null)
   const [newStudent, setNewStudent] = useState(false)
   const [choosing, setChoosing] = useState(false)
-  const { data } = useData()
+  const { data, now } = useData()
   const calendar = useCalendarSync(account?.calendar)
   // with demo data around, first ask what kind of student this is
   const addStudent = () => (demoCount(data) > 0 ? setChoosing(true) : setNewStudent(true))
-  const [dayDate, setDayDate] = useState(today)
+  const today = datePart(now)
+  /** the day chosen in the schedule; null is today, whatever day that becomes while the app stays open */
+  const [pickedDay, setPickedDay] = useState<string | null>(null)
+  if (pickedDay === today) setPickedDay(null)
   const [installOpen, setInstallOpen] = useState(false)
   const [showBanner, setShowBanner] = useState(
     () => !isStandalone() && !bannerDismissed() && ['ios', 'android'].includes(detectPlatform()),
@@ -74,12 +79,17 @@ function Shell({ account }: { account?: Account }) {
             <CalendarOffer access={account.calendar} onOpen={() => setTab('settings')} />
           </div>
         )}
+        {tab === 'day' && account && (
+          <div className="mb-4 empty:hidden">
+            <SpareKeyReminder encryption={account.encryption} />
+          </div>
+        )}
         {tab === 'day' && <CalendarReminder calendar={calendar} />}
         <div key={tab + (openStudent ?? '')} className="animate-fade-in">
           {tab === 'day' && (
             <DayView
-              date={dayDate}
-              setDate={setDayDate}
+              date={pickedDay ?? today}
+              setDate={setPickedDay}
               onAddStudent={addStudent}
               onOpenStudent={(id) => {
                 setOpenStudent(id)
@@ -150,7 +160,6 @@ function Shell({ account }: { account?: Account }) {
         </Sheet>
       )}
       <ToastHost />
-      <ConfirmHost />
     </div>
   )
 }
@@ -171,6 +180,7 @@ export default function App() {
   // re-renders the whole app when the language is switched
   useLang()
   if (window.location.pathname.startsWith('/install')) return <InstallPage />
+  if (window.location.pathname.startsWith('/privacy')) return <PrivacyPage />
   return (
     <>
       {isFirebaseConfigured ? (
@@ -181,6 +191,8 @@ export default function App() {
         <LocalApp />
       )}
       <UpdatePrompt />
+      {/* here, not in the shell: signing out is confirmed on the key screen too */}
+      <ConfirmHost />
     </>
   )
 }

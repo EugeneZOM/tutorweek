@@ -1,9 +1,27 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    // Sealed on the user's device: nothing but the encrypted text gets in.
+    function isSealed() {
+      return request.resource.data.keys().hasOnly(['text']) && request.resource.data.text is string;
+    }
+
     // Each user can read and write only their own data.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    match /users/{uid}/{collection}/{id} {
+      allow read, delete: if isOwner(uid);
+      // Other collections hold plain records of old app versions until they are sealed.
+      allow create, update: if isOwner(uid) && collection != 'records' && !(collection == 'meta' && id == 'vault');
+    }
+    match /users/{uid}/records/{name} {
+      allow create, update: if isOwner(uid) && isSealed();
+    }
+    match /users/{uid}/meta/vault {
+      allow create: if isOwner(uid) && request.resource.data.keyId is string;
+      // Replacing the key would leave the data unreadable.
+      allow update: if isOwner(uid) && request.resource.data.keyId == resource.data.keyId;
     }
   }
 }
