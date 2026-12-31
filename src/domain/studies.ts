@@ -53,20 +53,22 @@ export interface ResumePlan {
  * optionally the previous weekly slots start again on `resumeOn`.
  */
 export function planResume(data: AppData, student: Student, resumeOn: DateStr, restoreSlots: boolean): ResumePlan {
-  return withoutDoubles(data, student, resumePlan(data, student, resumeOn, restoreSlots))
+  return withoutDoubles(data, student, resumeOn, resumePlan(data, student, resumeOn, restoreSlots))
 }
 
 /** Of two days left open at the same time only the later one goes on: both would bill every week twice. */
-function withoutDoubles(data: AppData, student: Student, plan: ResumePlan): ResumePlan {
+function withoutDoubles(data: AppData, student: Student, resumeOn: DateStr, plan: ResumePlan): ResumePlan {
   const open = [...data.schedules.filter((s) => s.studentId === student.id && !plan.close.some((c) => c.id === s.id)), ...plan.close, ...plan.create]
     .filter((s) => !s.to)
     .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? ''))
+  const endDay = student.endedAt ?? addDays(resumeOn, -1)
   const close = [...plan.close]
   let create = plan.create
   open.forEach((s, i) => {
     const next = open.slice(i + 1).find((n) => n.weekday === s.weekday && n.time === s.time)
     if (!next) return
-    const closed = { ...s, to: addDays(next.from, -1) }
+    // what both have billed until the end stays (one without a start, from an early version, had begun by then)
+    const closed = { ...s, to: next.from > endDay ? addDays(next.from, -1) : endDay }
     if (!('id' in s)) create = create.map((c) => (c === s ? closed : c))
     else {
       const at = close.findIndex((c) => c.id === s.id)

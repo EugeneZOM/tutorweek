@@ -856,6 +856,36 @@ describe('nothing runs twice', () => {
     expect(chargedByResume(d, d.students[0], '2026-12-07', true, now).count).toBe(4)
   })
 
+  it('keeps one of two such days saved without a start, and what was billed before', () => {
+    const now = '2026-12-31T00:00'
+    const bare = (id: string) => ({ ...schedule, id, from: undefined as never })
+    const back = { ...student, endedAt: '2026-11-30' }
+    const d = data({ students: [back], schedules: [bare('n1'), bare('n2')], payments: [money('m', '2026-11-02', 500)] })
+    const dated = { ...d, schedules: settledStarts(d, '2026-12-31') }
+    for (const resumeOn of ['2026-12-01', '2026-12-07']) {
+      for (const x of [d, dated]) {
+        const plan = planResume(x, back, resumeOn, true)
+        const after = {
+          ...x,
+          students: [plan.student],
+          schedules: x.schedules.map((s) => plan.close.find((c) => c.id === s.id) ?? s).concat(plan.create.map((c) => ({ ...c, id: 'new' }))),
+        }
+        const perDay = (from: string, to: string) => getOccurrences(after, from, to, now).length
+        expect(perDay('2026-11-01', '2026-11-30')).toBe(10)
+        expect(perDay('2026-12-01', '2026-12-31')).toBe(4)
+      }
+    }
+  })
+
+  it('keeps what two such days with different starts have billed', () => {
+    const back = { ...student, endedAt: '2026-11-30' }
+    const d = data({ students: [back], schedules: [schedule, { ...schedule, id: 'n2', from: '2026-11-16' }] })
+    const plan = planResume(d, back, '2026-12-01', true)
+    const after = { ...d, students: [plan.student], schedules: d.schedules.map((s) => plan.close.find((c) => c.id === s.id) ?? s) }
+    const lessons = (from: string, to: string) => getOccurrences(after, from, to, '2026-12-31T00:00').length
+    expect([lessons('2026-11-01', '2026-11-30'), lessons('2026-12-01', '2026-12-31')]).toEqual([8, 4])
+  })
+
   it('a weekly day without a start begins with the own records of the student', () => {
     const other = { ...student, id: 's2' }
     const bare = { ...schedule, from: undefined as never }

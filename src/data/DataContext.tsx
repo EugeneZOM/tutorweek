@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { nowStr, today } from '../domain/dates'
+import { nowStr } from '../domain/dates'
 import { buildLedger } from '../domain/ledger'
-import { settledStarts } from '../domain/occurrences'
-import type { AppData, CollectionName, Schedule } from '../domain/types'
+import type { AppData } from '../domain/types'
 import { planRepair } from '../domain/validate'
 import { t } from '../i18n'
 import { CrashGuard } from '../screens/CrashGuard'
@@ -10,9 +9,9 @@ import { Failure } from '../screens/Failure'
 import { Notices } from '../screens/Notices'
 import { Splash } from '../screens/Splash'
 import { toast } from '../ui/format'
-import { withTrialMark } from './demo'
 import { onDataError } from './errors'
-import { emptyData, type Store } from './store'
+import { settlingStore } from './settlingStore'
+import type { Store } from './store'
 import { Ctx } from './useData'
 
 /** Re-renders every minute so "past planned = done" stays current. */
@@ -29,35 +28,17 @@ export function DataProvider({ store: rawStore, onSignOut, children }: { store: 
   const [data, setData] = useState<AppData | null>(null)
   const now = useNow()
 
+  const store = useMemo(() => settlingStore(rawStore), [rawStore])
   /** what was loaded last; undefined until then */
   const latest = useRef<AppData>(undefined)
   useEffect(
     () =>
-      rawStore.subscribe((d) => {
+      store.subscribe((d) => {
         latest.current = d
         setData(d)
       }),
-    [rawStore],
+    [store],
   )
-  const store = useMemo<Store>(() => {
-    /** Before any change: it must not move a start that is only implied. Returns that of the record being changed. */
-    const settleStarts = (name: CollectionName, id: string) => {
-      const settled = settledStarts(latest.current ?? emptyData(), today())
-      for (const s of settled) if (name !== 'schedules' || s.id !== id) void rawStore.put('schedules', s)
-      return name === 'schedules' ? settled.find((s) => s.id === id)?.from : undefined
-    }
-    return {
-      subscribe: (cb) => rawStore.subscribe(cb),
-      put: (name, doc) => {
-        const start = settleStarts(name, doc.id)
-        return rawStore.put(name, withTrialMark(latest.current ?? emptyData(), name, start && !(doc as Partial<Schedule>).from ? { ...doc, from: start } : doc))
-      },
-      remove: (name, id) => {
-        settleStarts(name, id)
-        return rawStore.remove(name, id)
-      },
-    }
-  }, [rawStore])
 
   const [loadFailed, setLoadFailed] = useState(false)
   const [stale, setStale] = useState(false)
