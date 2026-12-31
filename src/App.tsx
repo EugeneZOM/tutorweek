@@ -41,6 +41,14 @@ function Shell({ account }: { account?: Account }) {
   /** the day chosen in the schedule; null is today, whatever day that becomes while the app stays open */
   const [pickedDay, setPickedDay] = useState<string | null>(null)
   if (pickedDay === today) setPickedDay(null)
+  const page = tab + (openStudent ?? '')
+  const [shown, setShown] = useState({ page, tab, student: openStudent, enter: 'animate-fade-in' })
+  if (shown.page !== page) {
+    // a student's page comes over the one it was opened from, and goes back the way it came
+    const deeper = tab === 'students' && !!openStudent
+    const back = tab === 'students' && !openStudent && shown.tab === 'students' && !!shown.student
+    setShown({ page, tab, student: openStudent, enter: deeper ? 'animate-slide-from-right' : back ? 'animate-slide-from-left' : 'animate-fade-in' })
+  }
   const [installOpen, setInstallOpen] = useState(false)
   const [showBanner, setShowBanner] = useState(
     () => !isStandalone() && !bannerDismissed() && ['ios', 'android'].includes(detectPlatform()),
@@ -78,7 +86,7 @@ function Shell({ account }: { account?: Account }) {
           </div>
         )}
         {tab === 'day' && <CalendarReminder calendar={calendar} />}
-        <div key={tab + (openStudent ?? '')} className="animate-fade-in">
+        <div key={page} className={shown.enter}>
           {tab === 'day' && (
             <DayView
               date={pickedDay ?? today}

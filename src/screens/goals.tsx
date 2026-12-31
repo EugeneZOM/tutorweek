@@ -10,7 +10,8 @@ import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCheck, IconChevronRight, IconPlus, IconTarget, IconTrash, IconX } from '../ui/icons'
 import { Button, Card, Empty, Field, Fold, Hint, Input, Section, Segmented, Sheet, SheetAction, ShowMore } from '../ui/kit'
-import { celebrate, useReorder } from '../ui/motion'
+import { SHEET_MS, celebrate } from '../ui/motion'
+import { RowList } from '../ui/RowList'
 import { FlagScene } from '../ui/scenes'
 import { SubjectBadge, SubjectPicker } from './subjects'
 import { TopicAdder } from './TopicAdder'
@@ -30,7 +31,6 @@ export function StudentGoals({ studentId }: { studentId: string }) {
   const { data } = useData()
   const { edit, latest } = useGoalEdit()
   const { now, next, done } = goalsOf(data, studentId)
-  const queue = useReorder(next.map((g) => g.id))
   const [open, setOpen] = useState<Open | null>(null)
   const [showDone, setShowDone] = useState(false)
   const close = () => setOpen(null)
@@ -44,59 +44,52 @@ export function StudentGoals({ studentId }: { studentId: string }) {
         </Button>
       }
     >
-      {now.length === 0 && <Empty icon={<IconTarget className="h-6 w-6" />}>{next.length + done.length > 0 ? t.goals.noneNow : t.goals.empty}</Empty>}
-      {now.map((goal) => (
-        <GoalCard key={goal.id} goal={goal} onOpen={setOpen} />
-      ))}
+      <RowList
+        items={now}
+        className="space-y-2.5"
+        empty={<Empty icon={<IconTarget className="h-6 w-6" />}>{next.length + done.length > 0 ? t.goals.noneNow : t.goals.empty}</Empty>}
+      >
+        {(goal) => <GoalCard goal={goal} onOpen={setOpen} />}
+      </RowList>
 
-      {next.length > 0 && (
-        <>
-          <h3 className="px-1 pt-1 text-[13px] font-semibold text-muted">{t.goals.next}</h3>
-          <Card className="p-0">
-            <div ref={queue} className="divide-y divide-slate-100 dark:divide-slate-800">
-              {next.map((goal, i) => (
-                <div key={goal.id} className="flex items-center gap-1 pr-2">
-                  <button onClick={() => setOpen({ kind: 'goal', goal })} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
-                    <span className="w-4 shrink-0 text-center text-sm font-semibold text-muted">{i + 1}</span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
-                      <GoalMeta goal={goal} />
-                    </span>
-                  </button>
-                  {next.length > 1 && (
-                    <MoveButtons
-                      title={goal.title}
-                      first={i === 0}
-                      last={i === next.length - 1}
-                      onMove={(by) => {
-                        for (const { id, order } of moveItem(next.map(latest), goal.id, by)) edit(id, (g) => ({ ...g, order }))
-                      }}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </Card>
-        </>
-      )}
+      <RowList card items={next} head={<h3 className="px-1 pt-1 text-[13px] font-semibold text-muted">{t.goals.next}</h3>} className="divide-y divide-slate-100 dark:divide-slate-800">
+        {(goal, i) => (
+          <div className="flex items-center gap-1 pr-2">
+            <button onClick={() => setOpen({ kind: 'goal', goal })} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
+              <span className="w-4 shrink-0 text-center text-sm font-semibold text-muted">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
+                <GoalMeta goal={goal} />
+              </span>
+            </button>
+            {next.length > 1 && (
+              <MoveButtons
+                title={goal.title}
+                first={i === 0}
+                last={i === next.length - 1}
+                onMove={(by) => {
+                  for (const { id, order } of moveItem(next.map(latest), goal.id, by)) edit(id, (g) => ({ ...g, order }))
+                }}
+              />
+            )}
+          </div>
+        )}
+      </RowList>
 
-      {done.length > 0 && (
-        <Fold open={showDone} className="space-y-2.5">
-          <h3 className="px-1 pt-1 text-[13px] font-semibold text-muted">{t.goals.doneTitle}</h3>
-          <Card className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-            {done.map((goal) => (
-              <button key={goal.id} onClick={() => setOpen({ kind: 'goal', goal })} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
-                <Tick on />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
-                  <GoalMeta goal={goal} />
-                </span>
-                <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-              </button>
-            ))}
-          </Card>
-        </Fold>
-      )}
+      <Fold open={showDone && done.length > 0} className="space-y-2.5">
+        <RowList card items={done} head={<h3 className="px-1 pt-1 text-[13px] font-semibold text-muted">{t.goals.doneTitle}</h3>} className="divide-y divide-slate-100 dark:divide-slate-800">
+          {(goal) => (
+            <button onClick={() => setOpen({ kind: 'goal', goal })} className="flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-slate-50 dark:active:bg-slate-800">
+              <Tick on />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold wrap-anywhere">{tidy(goal.title)}</span>
+                <GoalMeta goal={goal} />
+              </span>
+              <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+            </button>
+          )}
+        </RowList>
+      </Fold>
       {done.length > 0 && <ShowMore open={showDone} onToggle={setShowDone} more={t.goals.showDone(done.length)} less={t.goals.hideDone} />}
 
       {open?.kind === 'goal' && <GoalSheet studentId={studentId} goal={open.goal} from={open.from} onClose={close} />}
@@ -182,7 +175,7 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
   }
 
   const row = (topic: Topic) => (
-    <div key={topic.id} className="flex items-stretch">
+    <div className="flex items-stretch">
       <button
         role="checkbox"
         aria-checked={!!topic.doneAt}
@@ -219,8 +212,10 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
           <div className={cx('h-full rounded-full bg-emerald-600 transition-all duration-700', justDone && 'animate-shine')} style={{ width: `${((topics.length - left) / topics.length) * 100}%` }} />
         </div>
       )}
-      {topics.filter((x) => !x.doneAt || ticked.includes(x.id)).map(row)}
-      {learnt.length > 0 && <Fold open={showLearnt}>{learnt.map(row)}</Fold>}
+      <RowList items={topics.filter((x) => !x.doneAt || ticked.includes(x.id))}>{row}</RowList>
+      <Fold open={showLearnt && learnt.length > 0}>
+        <RowList items={learnt}>{row}</RowList>
+      </Fold>
       {learnt.length > 0 && <ShowMore open={showLearnt} onToggle={setShowLearnt} more={t.goals.showLearnt(learnt.length)} less={t.goals.hideLearnt} />}
       {topics.length > 0 && (
         <Fold open={left === 0}>
@@ -228,11 +223,14 @@ function GoalCard({ goal, onOpen }: { goal: Goal; onOpen: (open: Open) => void }
         </Fold>
       )}
       {removed.map((x) => (
-        <div key={x.id} className="flex animate-fade-in items-center justify-between gap-2 px-4 py-1 text-sm text-muted" role="status">
-          <span className="min-w-0 wrap-anywhere">{t.goals.topicDeleted(x.title)}</span>
-          <Button variant="ghost" size="sm" onClick={() => edit(goal.id, (g) => ({ ...g, topics: [...removeTopic(g, x.id).topics, x] }))}>
-            {t.goals.bringBack}
-          </Button>
+        // unfolds while the topic's own row folds away
+        <div key={x.id} className="grid animate-fold-in" style={{ animationDelay: `${SHEET_MS}ms` }} role="status">
+          <div className="flex min-h-0 min-w-0 items-center justify-between gap-2 overflow-hidden px-4 text-sm text-muted">
+            <span className="min-w-0 wrap-anywhere">{t.goals.topicDeleted(x.title)}</span>
+            <Button variant="ghost" size="sm" onClick={() => edit(goal.id, (g) => ({ ...g, topics: [...removeTopic(g, x.id).topics, x] }))}>
+              {t.goals.bringBack}
+            </Button>
+          </div>
         </div>
       ))}
       <div className="space-y-2 px-4 pt-1 pb-3">
@@ -290,7 +288,6 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
   /** topics of a goal not created yet */
   const [drafts, setDrafts] = useState<{ id: string; title: string }[]>([])
   const [editing, setEditing] = useState<Topic | null>(null)
-  const topicRows = useReorder(listed.map((x) => x.id))
   const valid = !!title.trim() && (goal?.state !== 'done' || validDone(doneAt))
   /** with what the fields say, the topic typed but not added included */
   const filled = (g: Goal): Goal => addTopics({ ...g, title: title.trim(), subjectId, ...(g.state === 'done' && { doneAt }) }, parseTopics(topicText), newId)
@@ -325,18 +322,16 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
           {!goal && (
             <Field label={t.goals.topics} hint={t.goals.topicsHint}>
               <div className="space-y-2">
-                {drafts.length > 0 && (
-                  <div className={LIST}>
-                    {drafts.map((x) => (
-                      <div key={x.id} className="flex min-h-12 animate-fade-in items-center gap-1 pr-1 pl-3.5">
-                        <span className="min-w-0 flex-1 py-1.5 text-[15px] leading-snug wrap-anywhere">{tidy(x.title)}</span>
-                        <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.goals.removeDraft(x.title)} onClick={() => setDrafts((list) => list.filter((y) => y.id !== x.id))}>
-                          <IconX className="h-4 w-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <RowList items={drafts} className={LIST} atOnce>
+                  {(x) => (
+                    <div className="flex min-h-12 animate-fade-in items-center gap-1 pr-1 pl-3.5">
+                      <span className="min-w-0 flex-1 py-1.5 text-[15px] leading-snug wrap-anywhere">{tidy(x.title)}</span>
+                      <button type="button" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90" aria-label={t.goals.removeDraft(x.title)} onClick={() => setDrafts((list) => list.filter((y) => y.id !== x.id))}>
+                        <IconX className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )}
+                </RowList>
                 <TopicAdder text={topicText} onText={setTopicText} onAdd={(titles) => setDrafts((list) => [...list, ...titles.map((x) => ({ id: newId(), title: x }))])} />
               </div>
             </Field>
@@ -361,36 +356,34 @@ function GoalSheet({ studentId, goal: opened, from, onClose }: { studentId: stri
           {goal && (listed.length > 0 || goal.state !== 'done') && (
             <Field label={topics.length > 0 ? `${t.goals.topics}\u00a0· ${t.goals.learntCount(topics.length - open.length, topics.length)}` : t.goals.topics}>
               <div className="space-y-2">
-                {listed.length > 0 && (
-                  <div ref={topicRows} className={LIST}>
-                    {listed.map((topic, i) => (
-                      <div key={topic.id} className="flex min-h-12 items-stretch pr-1">
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={!!topic.doneAt}
-                          aria-label={topic.title}
-                          className="flex shrink-0 items-center pr-3 pl-3.5 transition active:scale-90"
-                          onClick={() => edit(goal.id, (g) => toggleTopic(g, topic.id, today()))}
-                        >
-                          <Tick on={!!topic.doneAt} />
-                        </button>
-                        <button type="button" className="flex min-w-0 flex-1 items-center gap-1 py-1.5 text-left" aria-label={t.goals.editTopic(topic.title)} onClick={() => setEditing(topic)}>
-                          <span className="min-w-0 flex-1">
-                            <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{tidy(topic.title)}</span>
-                            <TopicDetails topic={topic} />
-                          </span>
-                          {(topic.doneAt || open.length < 2) && <IconChevronRight className="mr-2.5 h-4 w-4 shrink-0 text-slate-400" />}
-                        </button>
-                        {!topic.doneAt && open.length > 1 && (
-                          <span className="flex items-center">
-                            <MoveButtons title={topic.title} first={i === 0} last={i === open.length - 1} onMove={(by) => edit(goal.id, (g) => moveTopic(g, topic.id, by))} />
-                          </span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <RowList items={listed} className={LIST}>
+                  {(topic, i) => (
+                    <div className="flex min-h-12 items-stretch pr-1">
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={!!topic.doneAt}
+                        aria-label={topic.title}
+                        className="flex shrink-0 items-center pr-3 pl-3.5 transition active:scale-90"
+                        onClick={() => edit(goal.id, (g) => toggleTopic(g, topic.id, today()))}
+                      >
+                        <Tick on={!!topic.doneAt} />
+                      </button>
+                      <button type="button" className="flex min-w-0 flex-1 items-center gap-1 py-1.5 text-left" aria-label={t.goals.editTopic(topic.title)} onClick={() => setEditing(topic)}>
+                        <span className="min-w-0 flex-1">
+                          <span className={cx('block text-[15px] leading-snug wrap-anywhere', topic.doneAt && 'text-muted')}>{tidy(topic.title)}</span>
+                          <TopicDetails topic={topic} />
+                        </span>
+                        {(topic.doneAt || open.length < 2) && <IconChevronRight className="mr-2.5 h-4 w-4 shrink-0 text-slate-400" />}
+                      </button>
+                      {!topic.doneAt && open.length > 1 && (
+                        <span className="flex items-center">
+                          <MoveButtons title={topic.title} first={i === 0} last={i === open.length - 1} onMove={(by) => edit(goal.id, (g) => moveTopic(g, topic.id, by))} />
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </RowList>
                 {goal.state !== 'done' && <TopicAdder text={topicText} onText={setTopicText} onAdd={(titles) => edit(goal.id, (g) => addTopics(g, titles, newId))} />}
               </div>
             </Field>

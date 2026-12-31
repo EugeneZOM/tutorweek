@@ -220,31 +220,32 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
           </Button>
         }
       >
-        {schedules.length === 0 ? (
-          <Empty>{t.student.noRegular}</Empty>
-        ) : (
-          <Card className="p-0">
-            <RowList items={schedules} className="divide-y divide-slate-100 dark:divide-slate-800">
-              {(s) => (
-                <div className="flex items-center justify-between gap-2 px-4 py-3">
-                  <div>
-                    <div className="font-semibold first-letter:uppercase">
-                      {t.dates.everyAt(weekdayEvery(s.weekday), s.time)}
-                    </div>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
-                      <SubjectBadge subjectId={s.subjectId} />
-                      {formatDuration(s.duration)}
-                      {s.from > d && `\u00a0· ${t.student.startingFrom(formatDayShort(s.from))}`}
-                    </div>
-                  </div>
-                  <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
-                    <IconTrash className="h-4.5 w-4.5" />
-                  </button>
+        <RowList
+          card
+          items={schedules}
+          className="divide-y divide-slate-100 dark:divide-slate-800"
+          empty={
+            <Empty>{t.student.noRegular}</Empty>
+          }
+        >
+          {(s) => (
+            <div className="flex items-center justify-between gap-2 px-4 py-3">
+              <div>
+                <div className="font-semibold first-letter:uppercase">
+                  {t.dates.everyAt(weekdayEvery(s.weekday), s.time)}
                 </div>
-              )}
-            </RowList>
-          </Card>
-        )}
+                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                  <SubjectBadge subjectId={s.subjectId} />
+                  {formatDuration(s.duration)}
+                  {s.from > d && `\u00a0· ${t.student.startingFrom(formatDayShort(s.from))}`}
+                </div>
+              </div>
+              <button className="flex h-9 w-9 items-center justify-center rounded-full text-muted transition active:scale-90 active:bg-rose-50 active:text-rose-500" onClick={() => endSchedule(s)} aria-label={t.student.removeFromSchedule}>
+                <IconTrash className="h-4.5 w-4.5" />
+              </button>
+            </div>
+          )}
+        </RowList>
       </Section>
 
       {upcoming.length > 0 && (
@@ -281,57 +282,58 @@ export function StudentDetail({ student, onBack }: { student: Student; onBack: (
       </Section>
 
       <Section title={t.student.payments}>
-        {payments.length === 0 ? (
-          <Empty icon={<IconWallet className="h-6 w-6" />} title={t.student.noPayments}>
-            {t.student.noPaymentsText}
-          </Empty>
-        ) : (
-          <Card className="p-0">
-            <RowList items={payments} className="divide-y divide-slate-100 dark:divide-slate-800">
-              {(p) => {
-                const pkg = b?.packages.find((x) => x.paymentId === p.id)
-                const meta = PAYMENT_META[p.kind]
-                const kindLabel = t.student.kinds[p.kind].label
-                return (
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', meta.iconCls)}>{meta.icon}</div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="min-w-0 text-sm font-semibold">
-                          {p.kind === 'package' ? t.student.packageOf(lessonsWord(p.lessonsCount ?? 0)) : kindLabel}
-                        </span>
-                        <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400')}>
-                          {p.kind === 'refund' ? '−' : '+'}
-                          {fmtMoney(p.amount)}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted">
-                        {formatDayDated(p.date)}
-                        {p.note && `\u00a0· ${tidy(p.note)}`}
-                      </div>
-                      {pkg && (
-                        <div className="mt-1.5">
-                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                            <div
-                              className={cx('h-full animate-grow rounded-full transition-all duration-700', pkg.refunded ? 'bg-slate-300' : 'bg-indigo-500')}
-                              style={{ width: `${((pkg.total - pkg.left) / pkg.total) * 100}%` }}
-                            />
-                          </div>
-                          <div className="mt-1 text-xs text-muted">
-                            {pkg.refunded ? t.student.packageRefunded(fmtMoney(payments.reduce((sum, r) => (r.packageId === p.id ? sum + r.amount : sum), 0))) : pkg.left === 0 ? t.student.packageUsedUp : t.student.packageUsed(pkg.total - pkg.left, pkg.total, pkg.left)}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                    <button className="-m-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
-                      <IconTrash className="h-4 w-4" />
-                    </button>
+        <RowList
+          card
+          items={payments}
+          className="divide-y divide-slate-100 dark:divide-slate-800"
+          empty={
+            <Empty icon={<IconWallet className="h-6 w-6" />} title={t.student.noPayments}>
+              {t.student.noPaymentsText}
+            </Empty>
+          }
+        >
+          {(p) => {
+            const pkg = b?.packages.find((x) => x.paymentId === p.id)
+            const meta = PAYMENT_META[p.kind]
+            const kindLabel = t.student.kinds[p.kind].label
+            return (
+              <div className="flex items-center gap-3 px-4 py-3">
+                <div className={cx('flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl', meta.iconCls)}>{meta.icon}</div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="min-w-0 text-sm font-semibold">
+                      {p.kind === 'package' ? t.student.packageOf(lessonsWord(p.lessonsCount ?? 0)) : kindLabel}
+                    </span>
+                    <span className={cx('shrink-0 whitespace-nowrap font-bold tabular-nums', p.kind === 'refund' ? 'text-rose-700 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400')}>
+                      {p.kind === 'refund' ? '−' : '+'}
+                      {fmtMoney(p.amount)}
+                    </span>
                   </div>
-                )
-              }}
-            </RowList>
-          </Card>
-        )}
+                  <div className="text-xs text-muted">
+                    {formatDayDated(p.date)}
+                    {p.note && `\u00a0· ${tidy(p.note)}`}
+                  </div>
+                  {pkg && (
+                    <div className="mt-1.5">
+                      <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div
+                          className={cx('h-full animate-grow rounded-full transition-all duration-700', pkg.refunded ? 'bg-slate-300' : 'bg-indigo-500')}
+                          style={{ width: `${((pkg.total - pkg.left) / pkg.total) * 100}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 text-xs text-muted">
+                        {pkg.refunded ? t.student.packageRefunded(fmtMoney(payments.reduce((sum, r) => (r.packageId === p.id ? sum + r.amount : sum), 0))) : pkg.left === 0 ? t.student.packageUsedUp : t.student.packageUsed(pkg.total - pkg.left, pkg.total, pkg.left)}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button className="-m-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-muted transition active:scale-90 active:text-rose-500" onClick={() => deletePayment(p)} aria-label={t.student.deletePayment}>
+                  <IconTrash className="h-4 w-4" />
+                </button>
+              </div>
+            )
+          }}
+        </RowList>
       </Section>
 
       <AboutStudent student={student} onEdit={() => setSheet('edit')} />

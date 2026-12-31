@@ -8,7 +8,7 @@ import type { Note, Student } from '../domain/types'
 import { t } from '../i18n'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconCalendar, IconChevronLeft, IconNote, IconSearch, IconTrash } from '../ui/icons'
-import { Avatar, Button, Card, Empty, Fold, Input, Section, Sheet, SheetAction, ShowMore } from '../ui/kit'
+import { Avatar, Button, Card, Empty, Input, Section, Sheet, SheetAction, ShowMore } from '../ui/kit'
 import { MagnifierScene, PencilScene } from '../ui/scenes'
 import { RowList } from '../ui/RowList'
 import { LessonSheet } from './LessonSheet'
@@ -111,19 +111,19 @@ export function StudentNotes({ student, onOpenLesson }: { student: Student; onOp
   const [all, setAll] = useState(false)
   const [editing, setEditing] = useState<Note | null>(null)
   const row = (it: (typeof feed)[number]) => (
-    <FeedRow key={it.id} item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
+    <FeedRow item={it} onOpenNote={setEditing} onOpenLesson={onOpenLesson} />
   )
   return (
     <Section title={t.notes.title}>
       <Composer key={student.id} studentId={student.id} placeholder={t.notes.newAboutStudent} />
-      {feed.length > 0 && (
-        <Card className="p-0">
-          <RowList items={feed.slice(0, 5)} className="divide-y divide-slate-100 dark:divide-slate-800">{row}</RowList>
-          <Fold open={all && feed.length > 5} className="divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800">
-            {feed.slice(5).map(row)}
-          </Fold>
-        </Card>
-      )}
+      <RowList
+        card
+        items={feed}
+        className="divide-y divide-slate-100 dark:divide-slate-800"
+        rest={{ limit: 5, open: all, className: 'divide-y divide-slate-100 dark:divide-slate-800 border-t border-slate-100 dark:border-slate-800' }}
+      >
+        {row}
+      </RowList>
       {feed.length > 5 && <ShowMore open={all} onToggle={setAll} more={t.common.showAll(feed.length)} less={t.common.showLess} />}
       {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
     </Section>
@@ -184,17 +184,19 @@ export function NotesView({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      {items.length === 0 ? (
-        <Empty scene={query ? <MagnifierScene /> : <PencilScene />} title={query ? t.notes.notFound : t.notes.empty}>
-          {!query && t.notes.emptyText}
-        </Empty>
-      ) : (
-        <Card className="p-0">
-          <RowList key={`${filter} ${query}`} items={items} className="divide-y divide-slate-100 dark:divide-slate-800">
-            {(it) => <FeedRow item={it} showStudent={filter === undefined} onOpenNote={setEditing} onOpenLesson={setLesson} />}
-          </RowList>
-        </Card>
-      )}
+      <RowList
+        card
+        key={`${filter} ${query}`}
+        items={items}
+        className="divide-y divide-slate-100 dark:divide-slate-800"
+        empty={
+          <Empty scene={query ? <MagnifierScene /> : <PencilScene />} title={query ? t.notes.notFound : t.notes.empty}>
+            {!query && t.notes.emptyText}
+          </Empty>
+        }
+      >
+        {(it) => <FeedRow item={it} showStudent={filter === undefined} onOpenNote={setEditing} onOpenLesson={setLesson} />}
+      </RowList>
 
       {editing && <NoteSheet note={editing} onClose={() => setEditing(null)} />}
       {lesson && <LessonSheet occurrence={lesson} onClose={() => setLesson(null)} />}

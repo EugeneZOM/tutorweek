@@ -10,7 +10,7 @@ import { Rich } from '../ui/Rich'
 import { cx, fmtMoney, lessonsWord } from '../ui/format'
 import { SUBJECT_COLORS } from '../ui/subjectColors'
 import { IconChevronLeft, IconChevronRight } from '../ui/icons'
-import { AnimatedMoney, Avatar, Card, Empty, InfoTitle, Section, Segmented } from '../ui/kit'
+import { AnimatedMoney, Avatar, Card, Empty, Fold, InfoTitle, Section, Segmented } from '../ui/kit'
 import { PiggyScene } from '../ui/scenes'
 import { useSwipe } from '../ui/swipe'
 
@@ -275,8 +275,8 @@ function GapCard({ f }: { f: FinanceSummary }) {
         </span>
         <IconChevronRight className={cx('h-5 w-5 shrink-0 text-muted transition-transform duration-300', open && 'rotate-90')} />
       </button>
-      {open && (
-        <div className="animate-fade-in space-y-4 px-4 pb-4">
+      <Fold open={open}>
+        <div className="space-y-4 px-4 pb-4">
           <p className="text-[13px] leading-relaxed text-slate-600 dark:text-slate-300">
             <Rich text={t.finance.gap.explain} />
           </p>
@@ -321,7 +321,7 @@ function GapCard({ f }: { f: FinanceSummary }) {
             </div>
           )}
         </div>
-      )}
+      </Fold>
     </Card>
   )
 }

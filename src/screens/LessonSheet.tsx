@@ -209,6 +209,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                         // called off where it was: a time tried out in the fields was not agreed on
                         ...(tile.status === 'cancelled' && { start: o.start, duration: o.duration }),
                       })
+                      expectMoment(`status:${o.id}`)
                       void store.put('lessons', lesson)
                       toast(t.lesson.statusToast[tile.status])
                       close()
@@ -236,6 +237,7 @@ export function LessonSheet({ occurrence: o, onClose }: { occurrence: Occurrence
                 disabled={isFutureMove || incomplete}
                 onClick={() => {
                   const next = !(o.status === 'missed' && o.charged)
+                  expectMoment(`status:${o.id}`)
                   void store.put('lessons', build({ status: 'missed', chargeMissed: next || undefined }))
                   toast(next ? t.lesson.willBeCharged : t.lesson.notCharged)
                   close()

@@ -206,70 +206,74 @@ export function DayView({
               </div>
             )}
 
-            {dayLessons.length === 0 && movedAway.length === 0 ? (
-              <Empty icon={<IconCalendar className="h-6 w-6" />} scene={!vacation && <CatScene />} title={t.day.emptyTitle}>
-                {date === todayDate ? t.day.emptyToday : t.day.emptyOther}
-              </Empty>
-            ) : (
-              <RowList items={dayLessons} className="space-y-2.5">
-                {(o, i) => {
-                  const student = students.get(o.studentId)
-                  if (o.effectiveStatus === 'paused') {
-                    const b = o.breakId ? breaksById.get(o.breakId) : undefined
-                    return (
-                      <button
-                        style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}
-                        onClick={() => setSelected(o)}
-                        className="flex w-full animate-fade-up items-center gap-3 rounded-3xl border-2 border-dashed border-slate-200 px-4 py-3 text-left transition active:scale-[0.98] dark:border-slate-800"
-                      >
-                        <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.start)}</span>
-                        <span className="min-w-0 flex-1">
-                          <NameLine name={student?.name} studentId={o.studentId} className="text-sm font-semibold text-muted" />
-                          <span className="text-xs text-muted">
-                            {breakEmoji(b?.reason)} {b?.studentId ? (b.reason ? reasonLabel(b.reason) : t.common.pause) : t.day.yourVacation}
-                            {b && ` ${t.day.until(formatRange(b.to, b.to))}`}
-                          </span>
-                        </span>
-                        <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-                      </button>
-                    )
-                  }
-                  const unpaid = ledger.byStudent.get(o.studentId)?.balance.allocations.get(o.id)?.unpaid ?? 0
-                  const off = o.status === 'cancelled' || o.status === 'missed'
+            <RowList
+              items={dayLessons}
+              className="space-y-2.5"
+              empty={
+                movedAway.length === 0 && (
+                  <Empty icon={<IconCalendar className="h-6 w-6" />} scene={!vacation && <CatScene />} title={t.day.emptyTitle}>
+                    {date === todayDate ? t.day.emptyToday : t.day.emptyOther}
+                  </Empty>
+                )
+              }
+            >
+              {(o, i) => {
+                const student = students.get(o.studentId)
+                if (o.effectiveStatus === 'paused') {
+                  const b = o.breakId ? breaksById.get(o.breakId) : undefined
                   return (
-                    <Card delay={i} onClick={() => setSelected(o)} className="relative overflow-hidden">
-                      <span className={cx('absolute inset-y-3 left-0 w-1 rounded-r-full', STATUS_META[o.effectiveStatus].bar)} />
-                      <div className={cx('flex items-center gap-3 pl-1', off && 'text-muted')}>
-                        <div className="w-14 shrink-0">
-                          <div className={cx('text-lg leading-tight font-bold tabular-nums', off && 'line-through')}>{timePart(o.start)}</div>
-                          <div className="text-xs text-muted">{formatDuration(o.duration)}</div>
-                        </div>
-                        {/* on the narrowest phones the room goes to the name and the badges */}
-                        {student && <span className="shrink-0 max-[350px]:hidden"><Avatar name={student.name} size={38} /></span>}
-                        <div className="min-w-0 flex-1">
-                          <NameLine name={student?.name ?? '—'} studentId={o.studentId} className="font-semibold" />
-                          <div className="mt-1 flex flex-wrap gap-1">
-                            <SubjectBadge subjectId={o.subjectId} />
-                            <StatusBadge o={o} />
-                            {spans.get(o.studentId)?.first === o.id && <Badge tone="green">{t.day.firstLesson}</Badge>}
-                            {spans.get(o.studentId)?.last === o.id && <Badge>{t.day.lastLesson}</Badge>}
-                            {o.moved && o.plannedStart && (
-                              <Badge tone="amber">
-                                {t.day.movedFrom(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : shortDay(datePart(o.plannedStart)))}
-                              </Badge>
-                            )}
-                            {unpaid > 0 && <Badge tone="red">{t.day.unpaid}</Badge>}
-                            {!o.scheduleId && <Badge>{t.day.extra}</Badge>}
-                          </div>
-                          {o.note && <div className="mt-1 truncate text-xs text-muted">{o.note}</div>}
-                        </div>
-                        <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
-                      </div>
-                    </Card>
+                    <button
+                      style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}
+                      onClick={() => setSelected(o)}
+                      className="flex w-full animate-fade-up items-center gap-3 rounded-3xl border-2 border-dashed border-slate-200 px-4 py-3 text-left transition active:scale-[0.98] dark:border-slate-800"
+                    >
+                      <span className="w-14 shrink-0 text-sm font-semibold text-muted tabular-nums line-through">{timePart(o.start)}</span>
+                      <span className="min-w-0 flex-1">
+                        <NameLine name={student?.name} studentId={o.studentId} className="text-sm font-semibold text-muted" />
+                        <span className="text-xs text-muted">
+                          {breakEmoji(b?.reason)} {b?.studentId ? (b.reason ? reasonLabel(b.reason) : t.common.pause) : t.day.yourVacation}
+                          {b && ` ${t.day.until(formatRange(b.to, b.to))}`}
+                        </span>
+                      </span>
+                      <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                    </button>
                   )
-                }}
-              </RowList>
-            )}
+                }
+                const unpaid = ledger.byStudent.get(o.studentId)?.balance.allocations.get(o.id)?.unpaid ?? 0
+                const off = o.status === 'cancelled' || o.status === 'missed'
+                return (
+                  <Card delay={i} onClick={() => setSelected(o)} className="relative overflow-hidden">
+                    <span className={cx('absolute inset-y-3 left-0 w-1 rounded-r-full transition-colors delay-200 duration-500', STATUS_META[o.effectiveStatus].bar)} />
+                    <div className={cx('flex items-center gap-3 pl-1', off && 'text-muted')}>
+                      <div className="w-14 shrink-0">
+                        <div className={cx('text-lg leading-tight font-bold tabular-nums', off && 'line-through')}>{timePart(o.start)}</div>
+                        <div className="text-xs text-muted">{formatDuration(o.duration)}</div>
+                      </div>
+                      {/* on the narrowest phones the room goes to the name and the badges */}
+                      {student && <span className="shrink-0 max-[350px]:hidden"><Avatar name={student.name} size={38} /></span>}
+                      <div className="min-w-0 flex-1">
+                        <NameLine name={student?.name ?? '—'} studentId={o.studentId} className="font-semibold" />
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          <SubjectBadge subjectId={o.subjectId} />
+                          <StatusBadge o={o} />
+                          {spans.get(o.studentId)?.first === o.id && <Badge tone="green">{t.day.firstLesson}</Badge>}
+                          {spans.get(o.studentId)?.last === o.id && <Badge>{t.day.lastLesson}</Badge>}
+                          {o.moved && o.plannedStart && (
+                            <Badge tone="amber">
+                              {t.day.movedFrom(datePart(o.plannedStart) === datePart(o.start) ? timePart(o.plannedStart) : shortDay(datePart(o.plannedStart)))}
+                            </Badge>
+                          )}
+                          {unpaid > 0 && <Badge tone="red">{t.day.unpaid}</Badge>}
+                          {!o.scheduleId && <Badge>{t.day.extra}</Badge>}
+                        </div>
+                        {o.note && <div className="mt-1 truncate text-xs text-muted">{o.note}</div>}
+                      </div>
+                      <IconChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                    </div>
+                  </Card>
+                )
+              }}
+            </RowList>
             {isOver && <DayOver count={active.length} night={now.slice(11) >= '17:00'} day={date} />}
 
             {movedAway.map((o) => (

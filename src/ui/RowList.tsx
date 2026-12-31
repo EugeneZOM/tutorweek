@@ -1,12 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { FOLD_MS } from './fold'
-import { calm } from './motion'
+import { cx } from './format'
+import { Card, Fold } from './kit'
+import { SHEET_MS, calm } from './motion'
 import { takeMoment } from './moments'
+import { keepGone, rowsOf, type ShownRow } from './rows'
 
-/** With more rows gone at once it is another list rather than a deletion. */
-const FOLDED_AT_ONCE = 3
-/** A change is mostly made in a sheet over the list: it needs this long to close. */
-const SHEET_MS = 200
 const SOFT = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 
 /** The row flies up to its place and is lit for a moment. */
@@ -19,61 +18,118 @@ function light(row: HTMLElement, isNew: boolean) {
   setTimeout(() => row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), delay + 60)
 }
 
+/** The row slides to its place from `by` pixels away. */
+function slide(row: HTMLElement, by: number) {
+  // the one going down pales on its way, or the texts would run into each other
+  const midway = by < 0 ? [{ opacity: 0.15, offset: 0.25 }] : []
+  row.animate([{ transform: `translateY(${by}px)`, opacity: 1 }, ...midway, { transform: 'none', opacity: 1 }], { duration: 300, easing: SOFT })
+}
+
+interface Props<T> {
+  items: T[]
+  className?: string
+  children: (item: T, index: number) => ReactNode
+  /** the rows are on one card */
+  card?: boolean
+  /** above the list while it has rows */
+  head?: ReactNode
+  /** instead of the list once its last row is gone */
+  empty?: ReactNode
+  /** rows after the first `limit` are folded away until `open` */
+  rest?: { limit: number; open: boolean; className?: string }
+  /** rows go right away: they are deleted in the list itself, not in a sheet over it */
+  atOnce?: boolean
+}
+
 /**
  * A list of records: a deleted row folds away, the others slide to their new places, and one the user has just
  * added or moved (moment `row:<id>`) is lit up. Another list (another day, a filter) needs another `key`.
  */
-export function RowList<T extends { id: string }>({ items, className, children }: { items: T[]; className?: string; children: (item: T, index: number) => ReactNode }) {
+export function RowList<T extends { id: string }>({ items, className, children, card, head, empty, rest, atOnce }: Props<T>) {
   const box = useRef<HTMLDivElement>(null)
-  const seen = useRef<{ items: T[]; tops: Map<string, number> } | null>(null)
-  const [gone, setGone] = useState<{ item: T; after?: string }[]>([])
+  const seen = useRef<{ ids: string[]; tops: Map<string, number> } | null>(null)
+  const [last, setLast] = useState(items)
+  const [rows, setRows] = useState(() => rowsOf(items))
+  if (items !== last) {
+    setLast(items)
+    setRows(calm() ? rowsOf(items) : keepGone(rows, items))
+  }
+  const restOpen = !!rest?.open
+  const wait = atOnce ? 0 : SHEET_MS
 
   useLayoutEffect(() => {
-    const rows = new Map([...box.current!.children].flatMap((el) => (el instanceof HTMLElement && el.dataset.row ? [[el.dataset.row, el] as const] : [])))
-    const from = rows.values().next().value?.offsetTop ?? 0
-    const tops = new Map([...rows].map(([id, el]) => [id, el.offsetTop - from]))
+    // only its own rows: a row may hold another list
+    const lists = [box.current?.children[0], box.current?.children[1]?.firstElementChild]
+    const all = lists.flatMap((x) => [...(x?.children ?? [])] as HTMLElement[])
+    const els = new Map(all.flatMap((el) => (el.dataset.row ? [[el.dataset.row, el] as const] : [])))
+    const from = (box.current?.firstElementChild as HTMLElement | null)?.offsetTop ?? 0
+    const tops = new Map([...els].map(([id, el]) => [id, el.offsetTop - from]))
+    const ids = rows.filter((x) => !x.out).map((x) => x.item.id)
     const before = seen.current
-    seen.current = { items, tops }
+    seen.current = { ids, tops }
     if (calm()) return
-    const removed = before?.items.filter((x) => !rows.has(x.id)) ?? []
-    if (before && removed.length > 0) {
-      if (removed.length <= FOLDED_AT_ONCE) {
-        setGone(removed.map((item) => ({ item, after: before.items.slice(0, before.items.indexOf(item)).findLast((x) => rows.has(x.id))?.id })))
-      }
-    } else if (before && (before.items.length !== items.length || before.items.some((x, i) => x.id !== items[i].id))) {
-      for (const [id, el] of rows) {
+    const changed = before && (before.ids.length !== ids.length || before.ids.some((id, i) => id !== ids[i]))
+    const folding = rows.some((x) => x.out)
+    if (changed && (folding || before.ids.every((id) => ids.includes(id)))) {
+      for (const [id, el] of els) {
         const by = (before.tops.get(id) ?? tops.get(id)!) - tops.get(id)!
-        if (by !== 0) el.animate([{ transform: `translateY(${by}px)` }, { transform: 'none' }], { duration: 320, easing: SOFT })
+        if (by !== 0) slide(el, by)
+        // the next one of a shortened list comes in while the deleted one goes
+        else if (folding && !restOpen && !before.tops.has(id) && before.ids.includes(id)) {
+          el.animate([{ height: 0, opacity: 0, overflow: 'hidden' }, { height: `${el.offsetHeight}px`, opacity: 1, overflow: 'hidden' }], { duration: FOLD_MS, delay: wait, easing: SOFT, fill: 'backwards' })
+        }
       }
     }
-    for (const [id, el] of rows) if (takeMoment(`row:${id}`)) light(el, !!before && !before.tops.has(id))
-  }, [items])
+    for (const [id, el] of els) if (takeMoment(`row:${id}`)) light(el, !!before && !before.tops.has(id))
+  }, [rows, restOpen, wait])
 
   useEffect(() => {
-    if (gone.length === 0) return
-    const timer = setTimeout(() => setGone([]), SHEET_MS + FOLD_MS)
+    if (!rows.some((x) => x.out)) return
+    const timer = setTimeout(() => setRows((list) => list.filter((x) => !x.out)), wait + FOLD_MS)
     return () => clearTimeout(timer)
-  }, [gone])
+  }, [rows, wait])
 
-  const folding = (after?: string) =>
-    gone
-      .filter((g) => g.after === after && !items.some((x) => x.id === g.item.id))
-      .map(({ item }) => (
-        // drawn anew for its way out: its own entrance must not play again
-        <div key={`gone-${item.id}`} inert aria-hidden="true" className="grid animate-fold-out" style={{ animationDelay: `${SHEET_MS}ms` }}>
-          <div className="min-h-0 min-w-0 overflow-hidden **:animate-none!">{children(item, 0)}</div>
-        </div>
-      ))
-
-  return (
-    <div ref={box} className={className}>
-      {folding()}
-      {items.map((item, i) => [
-        <div key={item.id} data-row={item.id} className="scroll-mt-24 scroll-mb-32">
-          {children(item, i)}
-        </div>,
-        ...folding(item.id),
-      ])}
+  /** the last rows are going: the whole list folds, and what stands for an empty one unfolds in its place */
+  const ending = rows.length > 0 && items.length === 0
+  const delay = { animationDelay: `${wait}ms` }
+  const row = ({ item, index, out }: ShownRow<T>) => (
+    <div
+      key={item.id}
+      data-row={out ? undefined : item.id}
+      inert={out}
+      aria-hidden={out || undefined}
+      className={cx('scroll-mt-24 scroll-mb-32', out && !ending && 'grid animate-fold-out')}
+      style={out && !ending ? delay : undefined}
+    >
+      <div className={cx(out && 'min-h-0 min-w-0 overflow-hidden')}>{children(item, index)}</div>
     </div>
+  )
+  const limit = rest?.limit ?? Infinity
+  const list = (
+    <div ref={box}>
+      <div className={className}>{rows.filter((x) => x.index < limit).map(row)}</div>
+      {rest && (
+        <Fold open={rest.open && items.length > limit} className={rest.className}>
+          {rows.filter((x) => x.index >= limit).map(row)}
+        </Fold>
+      )}
+    </div>
+  )
+  return (
+    <>
+      {rows.length > 0 && (
+        <div className={cx(ending && 'grid animate-fold-out')} style={ending ? delay : undefined}>
+          <div className={cx('space-y-2.5', ending && 'min-h-0 min-w-0 overflow-hidden')}>
+            {head}
+            {card ? <Card className="p-0">{list}</Card> : list}
+          </div>
+        </div>
+      )}
+      {items.length === 0 && empty && (
+        <div className={cx(ending && 'grid animate-fold-in')} style={ending ? delay : undefined}>
+          <div className={cx(ending && 'min-h-0 min-w-0 overflow-hidden')}>{empty}</div>
+        </div>
+      )}
+    </>
   )
 }

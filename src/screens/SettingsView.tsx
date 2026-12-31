@@ -14,6 +14,7 @@ import { Rich } from '../ui/Rich'
 import { confirmAction, cx, toast } from '../ui/format'
 import { IconChevronRight, IconPlus, IconSparkles, IconTrash } from '../ui/icons'
 import { Button, Card, Empty, Field, Hint, Input, Section, Segmented, Sheet, SheetAction, Warning } from '../ui/kit'
+import { RowList } from '../ui/RowList'
 import { COLOR_ORDER, SUBJECT_COLORS, nextColor } from '../ui/subjectColors'
 import { SubjectDot } from './subjects'
 import { BackupSection } from './BackupSection'
@@ -159,16 +160,12 @@ export function SettingsView({
       {open === 'subjects' && (
         <Sheet title={t.settings.subjects} onClose={close}>
           <div className="space-y-4">
-            {subjects.length === 0 ? (
-              <Empty title={t.settings.noSubjects}>{t.settings.noSubjectsText}</Empty>
-            ) : (
-              <Rows>
-                {subjects.map((s) => {
-                  const n = usage(s.id)
-                  return <Row key={s.id} icon={<SubjectDot subject={s} className="h-3.5 w-3.5" />} title={s.name} value={n ? t.settings.studentsInSchedule(n) : t.settings.unused} onClick={() => setEditing(s)} />
-                })}
-              </Rows>
-            )}
+            <RowList card items={subjects} className="overflow-hidden rounded-3xl divide-y divide-slate-100 dark:divide-slate-800" empty={<Empty title={t.settings.noSubjects}>{t.settings.noSubjectsText}</Empty>}>
+              {(s) => {
+                const n = usage(s.id)
+                return <Row icon={<SubjectDot subject={s} className="h-3.5 w-3.5" />} title={s.name} value={n ? t.settings.studentsInSchedule(n) : t.settings.unused} onClick={() => setEditing(s)} />
+              }}
+            </RowList>
             <Button className="w-full" onClick={() => setEditing('new')}>
               <IconPlus className="h-4 w-4" /> {t.settings.addSubject}
             </Button>

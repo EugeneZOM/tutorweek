@@ -1,27 +1,8 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
-
 /** The styles in index.css stop their own animations; those started from code ask here. */
 export const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Rows of the returned element slide to their new places when `ids`, one for each row, change their order. */
-export function useReorder(ids: string[]): RefObject<HTMLDivElement | null> {
-  const ref = useRef<HTMLDivElement>(null)
-  const seen = useRef<{ ids: string[]; tops: Map<string, number> }>({ ids: [], tops: new Map() })
-  useLayoutEffect(() => {
-    const rows = [...(ref.current?.children ?? [])] as HTMLElement[]
-    const { ids: old, tops } = seen.current
-    seen.current = { ids, tops: new Map(ids.map((id, i) => [id, rows[i]?.offsetTop ?? 0])) }
-    const moved = old.length === ids.length && ids.every((id) => tops.has(id)) && ids.some((id, i) => id !== old[i])
-    if (!moved || calm()) return
-    ids.forEach((id, i) => {
-      const by = tops.get(id)! - (rows[i]?.offsetTop ?? 0)
-      // the row going down pales on its way, or the texts would run into each other
-      const midway = by < 0 ? [{ opacity: 0.15, offset: 0.25 }] : []
-      if (by !== 0) rows[i]?.animate([{ transform: `translateY(${by}px)`, opacity: 1 }, ...midway, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' })
-    })
-  })
-  return ref
-}
+/** A change is mostly made in a sheet over the page: what shows it there waits for the sheet to close. */
+export const SHEET_MS = 200
 
 /** Keeps an element where it is on the screen while the content above it folds. */
 export function holdPlace(el: HTMLElement, ms: number) {

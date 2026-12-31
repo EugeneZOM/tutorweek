@@ -1,10 +1,12 @@
 import { STATUS_META } from './statusMeta'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDuration, weekdayShort } from '../domain/dates'
 import type { Occurrence } from '../domain/occurrences'
 import { t } from '../i18n'
 import { cx } from '../ui/format'
 import { Badge, MoneyInput } from '../ui/kit'
+import { SHEET_MS, calm } from '../ui/motion'
+import { takeMoment } from '../ui/moments'
 
 const DURATIONS = [30, 45, 60, 90, 120]
 
@@ -81,7 +83,18 @@ export function WeekdayPicker({ selected, onToggle }: { selected: number[]; onTo
 }
 
 export function StatusBadge({ o }: { o: Occurrence }) {
-  const m = STATUS_META[o.effectiveStatus]
-  if (o.effectiveStatus === 'missed' && o.charged) return <Badge tone="amber">{t.paidMiss}</Badge>
-  return <Badge tone={m.tone}>{t.status[o.effectiveStatus]}</Badge>
+  const ref = useRef<HTMLSpanElement>(null)
+  const paidMiss = o.effectiveStatus === 'missed' && o.charged
+  // changed by the user just now: it bounces once the lesson's sheet has gone
+  useEffect(() => {
+    if (!takeMoment(`status:${o.id}`) || calm()) return
+    ref.current?.animate([{ transform: 'none' }, { transform: 'scale(1.22)', offset: 0.4 }, { transform: 'scale(0.95)', offset: 0.7 }, { transform: 'none' }], { duration: 420, delay: SHEET_MS, easing: 'ease-out' })
+  }, [o.id, o.effectiveStatus, paidMiss])
+  return (
+    <span ref={ref} className="inline-flex">
+      <Badge tone={paidMiss ? 'amber' : STATUS_META[o.effectiveStatus].tone} className="transition-colors delay-200 duration-500">
+        {paidMiss ? t.paidMiss : t.status[o.effectiveStatus]}
+      </Badge>
+    </span>
+  )
 }
